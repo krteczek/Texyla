@@ -1,0 +1,10 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+
+parameters:
+    level: 10
+    paths:
+        - Texyla/PHP
+        - tests/PHP
+    treatPhpDocTypesAsCertain: true
+    tmpDir: var/phpstan
