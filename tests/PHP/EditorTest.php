@@ -13,7 +13,7 @@ final class EditorTest extends TestCase
 {
     public function testGetConfigJsonReturnsVersionedJson(): void
     {
-        $json = new Editor()->getConfigJson();
+        $json = (new Editor())->getConfigJson();
         $decoded = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
         self::assertIsArray($decoded);
@@ -31,7 +31,7 @@ final class EditorTest extends TestCase
             allowedTags: ['strong' => [], 'a' => ['href']],
         );
 
-        $json = new Editor()->getConfigJson($editorConfig, $texyConfig);
+        $json = (new Editor())->getConfigJson($editorConfig, $texyConfig);
         $decoded = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
         self::assertIsArray($decoded);
@@ -44,7 +44,7 @@ final class EditorTest extends TestCase
 
     public function testGetAttributesContainsMarker(): void
     {
-        $attributes = new Editor()->getAttributes();
+        $attributes = (new Editor())->getAttributes();
 
         self::assertArrayHasKey('data-texyla', $attributes);
         self::assertSame('1', $attributes['data-texyla']);
@@ -54,7 +54,7 @@ final class EditorTest extends TestCase
     {
         $editorConfig = new EditorConfig(buttons: ['bold'], theme: 'default');
 
-        $attributes = new Editor()->getAttributes($editorConfig);
+        $attributes = (new Editor())->getAttributes($editorConfig);
 
         self::assertArrayHasKey('data-texyla-config', $attributes);
         $value = $attributes['data-texyla-config'];
@@ -75,4 +75,26 @@ final class EditorTest extends TestCase
         $expectedEscaped = htmlspecialchars($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         self::assertSame($expectedEscaped, $attributes['data-texyla-config']);
     }
-}
+
+    public function testGetConfigJsonContainsNewEditorConfigFields(): void
+    {
+        $editorConfig = new EditorConfig(
+            theme: 'dark',
+            endpointUrl: '/api/preview',
+            assetsBaseUrl: '/assets/texyla',
+            debug: true,
+        );
+
+        $json = (new Editor())->getConfigJson($editorConfig);
+        $decoded = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertIsArray($decoded);
+        self::assertIsArray($decoded['editor']);
+        self::assertSame('dark', $decoded['editor']['theme']);
+        self::assertSame('/api/preview', $decoded['editor']['endpointUrl']);
+        self::assertSame('/assets/texyla', $decoded['editor']['assetsBaseUrl']);
+        self::assertTrue($decoded['editor']['debug']);
+    }
+
+
+    }

@@ -10,22 +10,34 @@ namespace Texyla\Config;
 final class EditorConfig
 {
     /**
-     * @param list<string> $buttons
+     * @param list<string> $buttons  Volitelné – toolbar se primárně řídí allowedSyntax.
      */
     public function __construct(
         public readonly array $buttons = [],
         public readonly string $theme = 'default',
+        public readonly string $endpointUrl = '/texyla/preview',
+        public readonly string $assetsBaseUrl = '/texyla',
+        public readonly bool $debug = false,
     ) {
     }
 
     /**
-     * @return array{buttons: list<string>, theme: string}
+     * @return array{
+     *     buttons: list<string>,
+     *     theme: string,
+     *     endpointUrl: string,
+     *     assetsBaseUrl: string,
+     *     debug: bool,
+     * }
      */
     public function toArray(): array
     {
         return [
             'buttons' => $this->buttons,
             'theme' => $this->theme,
+            'endpointUrl' => $this->endpointUrl,
+            'assetsBaseUrl' => $this->assetsBaseUrl,
+            'debug' => $this->debug,
         ];
     }
 }
