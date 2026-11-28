@@ -1,0 +1,19 @@
+Demo text pro Texylu
+====================
+
+Toto je **ukázka** Texy syntaxe. Můžete použít *kurzívu*, `inline kód`,
+nebo [odkaz](https://example.com).
+
+Seznam:
+
+- první položka
+- druhá položka
+- třetí položka
+
+> Citace je také povolená.
+
+Tabulka:
+
+| Sloupec 1 | Sloupec 2 |
+|-----------|-----------|
+| hodnota   | hodnota   |
