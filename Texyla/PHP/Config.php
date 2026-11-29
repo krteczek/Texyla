@@ -6,6 +6,11 @@ namespace Texyla;
 
 use Texy\Texy;
 
+if (!defined('TEXYLA_ENTRY')) {
+    http_response_code(403);
+    exit;
+}
+
 /**
  * Extrakce a aplikace serializovatelné konfigurace Texy 4.
  *

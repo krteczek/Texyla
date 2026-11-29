@@ -6,6 +6,12 @@ namespace Texyla;
 
 use Texy\Texy;
 
+if (!defined('TEXYLA_ENTRY')) {
+    http_response_code(403);
+    exit;
+}
+
+
 /**
  * Připravuje HTML atributy pro textarea.
  */
