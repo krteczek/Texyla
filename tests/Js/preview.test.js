@@ -2,25 +2,15 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 function baseConfig() {
     return {
-        version: 1,
-        editor: {
-            buttons: [],
-            theme: 'default',
-            endpointUrl: '/texyla/preview',
-            assetsBaseUrl: '/texyla',
-            debug: false,
-        },
-        texy: {
-            allowedSyntax: {},
-            htmlPolicy: {},
-            config: {},
-        },
+        allowedSyntax: {},
+        config: {},
+        htmlPolicy: {},
     };
 }
 
 let moduleCounter = 0;
 
-async function setupEditor(config) {
+async function setupEditor(config, attrs = {}) {
     window.TexylaButtons = {};
     window.TexylaOrder = [];
 
@@ -29,10 +19,12 @@ async function setupEditor(config) {
     const ta = document.createElement('textarea');
     ta.setAttribute('data-texyla', '1');
     ta.setAttribute('data-texyla-config', JSON.stringify(config));
+    ta.setAttribute('data-endpoint', attrs.endpoint || '/texyla/preview');
+    ta.setAttribute('data-theme', attrs.theme || 'default');
+    ta.setAttribute('data-assets-base', attrs.assetsBase || '/texyla');
     ta.value = 'Hello';
     document.body.appendChild(ta);
 
-    // Unikátní query string → Vitest načte modul znovu
     await import('../../Texyla/Js/texyla.js?t=' + (++moduleCounter));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -59,7 +51,7 @@ describe('Texyla preview', () => {
         });
         global.fetch = fetchMock;
 
-        await setupEditor(baseConfig());
+        await setupEditor(baseConfig(), { endpoint: '/texyla/preview' });
 
         const btn = document.querySelector('.texyla-preview-btn');
         btn.click();
@@ -74,7 +66,7 @@ describe('Texyla preview', () => {
         const body = JSON.parse(options.body);
         expect(body.version).toBe(1);
         expect(body.text).toBe('Hello');
-        expect(body.texyConfig).toEqual(baseConfig().texy);
+        expect(body.texyConfig).toEqual(baseConfig());
 
         expect(document.querySelector('.texyla-preview-rendered').innerHTML).toBe('<p>Hello</p>');
     });
@@ -86,7 +78,7 @@ describe('Texyla preview', () => {
             statusText: 'Internal Server Error',
         });
 
-        const ta = await setupEditor(baseConfig());
+        const ta = await setupEditor(baseConfig(), { endpoint: '/texyla/preview' });
         ta.value = 'Draft text';
 
         document.querySelector('.texyla-preview-btn').click();
@@ -102,7 +94,7 @@ describe('Texyla preview', () => {
             json: async () => { throw new Error('bad json'); },
         });
 
-        await setupEditor(baseConfig());
+        await setupEditor(baseConfig(), { endpoint: '/texyla/preview' });
         document.querySelector('.texyla-preview-btn').click();
         await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -121,7 +113,7 @@ describe('Texyla preview', () => {
             }),
         });
 
-        await setupEditor(baseConfig());
+        await setupEditor(baseConfig(), { endpoint: '/texyla/preview' });
         document.querySelector('.texyla-preview-btn').click();
         await new Promise((resolve) => setTimeout(resolve, 0));
 

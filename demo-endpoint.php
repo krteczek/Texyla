@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+define('TEXYLA_ENTRY', true);
+
 require __DIR__ . '/vendor/autoload.php';
 
-use Texyla\Endpoint;
-
-(new Endpoint())->handle();
+(new Texyla\Endpoint())->handle();

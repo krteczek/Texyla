@@ -170,4 +170,19 @@ final class EndpointTest extends TestCase
         $response = $this->decodeResponse($output);
         $this->assertErrorCode($response, 'INVALID_CONFIG');
     }
+
+    public function testRenderMethodUsesSameConfig(): void
+    {
+        $endpoint = new Endpoint(
+            new StringRequestBodyReader(''),
+            new CapturingResponseEmitter(),
+        );
+
+        $html = $endpoint->render("Nadpis\n======", [
+            'allowedSyntax' => ['heading/underlined' => true],
+        ]);
+
+        self::assertStringContainsString('<h1>', $html);
+        self::assertStringContainsString('Nadpis', $html);
+    }
 }

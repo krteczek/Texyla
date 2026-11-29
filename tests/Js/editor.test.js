@@ -1,38 +1,39 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-function createTextarea(config) {
+function createTextarea(config, attrs = {}) {
     const ta = document.createElement('textarea');
     ta.setAttribute('data-texyla', '1');
     ta.setAttribute('data-texyla-config', JSON.stringify(config));
+    ta.setAttribute('data-endpoint', attrs.endpoint || '/texyla/preview');
+    ta.setAttribute('data-theme', attrs.theme || 'default');
+    ta.setAttribute('data-assets-base', attrs.assetsBase || '/texyla');
     document.body.appendChild(ta);
     return ta;
 }
 
 function baseConfig(overrides = {}) {
     return {
-        version: 1,
-        editor: {
-            buttons: [],
-            theme: 'default',
-            endpointUrl: '/texyla/preview',
-            assetsBaseUrl: '/texyla',
-            debug: false,
+        allowedSyntax: {
+            'phrase/strong': true,
+            'phrase/em': true,
         },
-        texy: {
-            allowedSyntax: {
-                'phrase/strong': true,
-                'phrase/em': true,
-            },
-            htmlPolicy: {},
-            config: {},
-        },
+        config: {},
+        htmlPolicy: {},
         ...overrides,
     };
+}
+
+let moduleCounter = 0;
+
+async function loadTexyla() {
+    await import('../../Texyla/Js/texyla.js?t=' + (++moduleCounter));
+    await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe('Texyla editor', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
+        vi.resetModules();
     });
 
     it('initializes editor over textarea with data-texyla attribute', async () => {
@@ -43,9 +44,7 @@ describe('Texyla editor', () => {
         window.TexylaOrder = ['phrase/strong', 'phrase/em'];
 
         createTextarea(baseConfig());
-        await import('../../Texyla/Js/texyla.js');
-
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await loadTexyla();
 
         expect(document.querySelector('.texyla-wrap')).not.toBeNull();
         expect(document.querySelectorAll('.texyla-toolbar__btn').length).toBe(2);
@@ -59,8 +58,7 @@ describe('Texyla editor', () => {
         ta.setAttribute('data-texyla', '1');
         document.body.appendChild(ta);
 
-        await import('../../Texyla/Js/texyla.js?missing');
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await loadTexyla();
 
         expect(document.querySelector('.texyla-notice')).not.toBeNull();
     });
@@ -74,8 +72,7 @@ describe('Texyla editor', () => {
         ta.setAttribute('data-texyla-config', '{not json');
         document.body.appendChild(ta);
 
-        await import('../../Texyla/Js/texyla.js?invalid');
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await loadTexyla();
 
         expect(document.querySelector('.texyla-notice')).not.toBeNull();
     });

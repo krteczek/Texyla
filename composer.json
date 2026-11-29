@@ -26,12 +26,9 @@
         }
     },
     "scripts": {
-        "stan": "phpstan analyse",
-        "test": "phpunit",
-        "check": [
-            "@stan",
-            "@test"
-        ]
+        "stan": "@php vendor/bin/phpstan analyse",
+        "test": "@php vendor/bin/phpunit",
+        "check": ["@stan", "@test"]
     },
     "config": {
         "sort-packages": true,
