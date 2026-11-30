@@ -1,3 +1,4 @@
+
 /**
  * Texyla Classic
  *
@@ -23,8 +24,20 @@
     --texyla-warn-text: #660;
     --texyla-warn-border: #cc0;
 
+    /* Rozměry editoru */
+    --texyla-editor-max-width: 48rem;
+    --texyla-editor-width: 100%;
+    --texyla-editor-height: 12em;
+
+    /* Rozměry toolbaru */
+    --texyla-toolbar-height: 24px;
+    --texyla-button-size: 24px;
+    --texyla-icon-size: 16px;
+    --texyla-separator-width: 5px;
+
     box-sizing: border-box;
-    max-width: 48rem;
+    width: var(--texyla-editor-width);
+    max-width: var(--texyla-editor-max-width);
     margin: 1em 0;
     padding: 4px;
 
@@ -51,9 +64,9 @@
     align-items: center;
     gap: 0;
 
-    min-height: 30px;
+    min-height: var(--texyla-toolbar-height);
     margin: 0;
-    padding: 0 0 0 5px;
+    padding: 0 0 0 4px;
 
     background: var(--texyla-bg);
     border: none;
@@ -66,11 +79,11 @@
     align-items: center;
     justify-content: center;
 
-    flex: 0 0 30px;
-    width: 30px;
-    min-width: 30px;
-    height: 30px;
-    min-height: 30px;
+    flex: 0 0 var(--texyla-button-size);
+    width: var(--texyla-button-size);
+    min-width: var(--texyla-button-size);
+    height: var(--texyla-button-size);
+    min-height: var(--texyla-button-size);
 
     margin: 0;
     padding: 0;
@@ -135,10 +148,10 @@
 
 .texyla-theme-classic .texyla-toolbar__separator {
     display: block;
-    flex: 0 0 5px;
+    flex: 0 0 var(--texyla-separator-width);
 
-    width: 5px;
-    height: 30px;
+    width: var(--texyla-separator-width);
+    height: var(--texyla-toolbar-height);
 
     margin: 0;
     padding: 0;
@@ -152,11 +165,17 @@
    Textarea
    ========================================================= */
 
-.texyla-theme-classic textarea.texyla {
+/*
+ * Editor přidává atribut data-texyla přímo na textarea.
+ * Nepoužíváme třídu .texyla, protože ji HTML ani JavaScript
+ * v současné implementaci nepřidávají.
+ */
+
+.texyla-theme-classic textarea[data-texyla] {
     display: block;
 
     width: 100%;
-    min-height: 12em;
+    min-height: var(--texyla-editor-height);
 
     margin: 4px 0;
     padding: 6px 8px;
@@ -172,7 +191,7 @@
     resize: vertical;
 }
 
-.texyla-theme-classic textarea.texyla:focus {
+.texyla-theme-classic textarea[data-texyla]:focus {
     outline: none;
     border-color: var(--texyla-focus);
     box-shadow: 0 0 0 3px var(--texyla-focus-ring);
