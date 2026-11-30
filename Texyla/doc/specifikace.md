@@ -1,0 +1,253 @@
+# Texyla – specifikace nové JavaScriptové části
+
+**Verze:** 0.1 – pracovní návrh  
+**Projekt:** Texyla  
+**Technologie:** PHP 8.4+, Texy 4.0, JavaScript  
+**Stav:** Zadání pro návrh a následnou implementaci
+
+---
+
+## 1. Základní rozhodnutí
+
+Nová JavaScriptová část Texyly vznikne **od čistého začátku**.
+
+Současný `texyla.js` nebude předmětem refaktoringu ani mechanického rozdělení na moduly. Bude sloužit pouze jako historický zdroj informací a inspirace.
+
+Zachováme užitečné znalosti, funkce a zkušenosti, nikoli nutně současnou implementaci.
+
+Cílem je vytvořit čistou, přehlednou, izolovanou a rozšiřitelnou JavaScriptovou knihovnu.
+
+## 2. Izolace JavaScriptu
+
+Texyla musí mít vlastní uzavřený prostor, který nebude kolidovat s okolním JavaScriptem.
+
+Základní pravidla:
+
+- Jediný globální identifikátor knihovny bude `window.Texyla`.
+- Žádné další globální proměnné.
+- Všechny interní funkce, konstanty a moduly zůstanou v uzavřeném prostoru.
+- Texyla nebude rozšiřovat cizí objekty ani prototypy.
+- Nebude záviset na jQuery ani jiné externí JavaScriptové knihovně.
+- Pokud `window.Texyla` již existuje, knihovna jej nesmí tiše přepsat.
+- Veřejné API bude jasně definované a oddělené od interní implementace.
+
+Izolace se týká také CSS, DOM selektorů a vlastních událostí. Vlastní názvy budou používat prefix `texyla-`.
+
+## 3. Instance editoru
+
+Knihovna musí podporovat více editorů na jedné stránce.
+
+Každá instance bude mít vlastní:
+
+- konfiguraci,
+- stav,
+- výběr textu,
+- toolbar,
+- dialogy,
+- náhled,
+- téma.
+
+Instance nesmí nechtěně ovlivňovat jinou instanci.
+
+Globální objekt `Texyla` představuje knihovnu, nikoli konkrétní editor.
+
+## 4. Konfigurace a Texy
+
+Texy je autoritou pro informace o povolené syntaxi.
+
+Texyla nebude sama odhadovat, co je povoleno. Dostane konfiguraci od PHP části a podle ní sestaví odpovídající uživatelské rozhraní.
+
+Ověřený současný tok konfigurace:
+
+1. `Texyla\Config::extract($texy)` získá konfiguraci instance Texy.
+2. `Editor::getAttributes()` připraví atributy editoru.
+3. Konfigurace se předá v `data-texyla-config`.
+4. JavaScript ji načte a zpracuje.
+5. `config.allowedSyntax` určuje dostupné syntaktické možnosti.
+
+Nová implementace musí tento princip zachovat, případně po dohodě upravit datový kontrakt.
+
+### Vyhodnocování syntaxe
+
+- `syntax`: všechny uvedené syntaktické prvky musí být povolené.
+- `syntaxAny`: musí být povolený alespoň jeden z uvedených prvků.
+- Pokud potřebná syntaxe není povolena, příslušná akce nebude dostupná.
+
+Automatické rozpoznávání URL a e-mailů zajišťuje Texy. **Nebudou proto existovat odpovídající tlačítka v toolbaru.**
+
+## 5. Uživatelské rozhraní
+
+Funkčnost editoru musí být oddělena od jeho vzhledu.
+
+Základní prvky:
+
+- toolbar,
+- tlačítka,
+- rozbalovací nabídky,
+- dialogy,
+- textová plocha,
+- náhled,
+- informační a chybová hlášení.
+
+### Tlačítka
+
+Tlačítko reprezentuje konkrétní akci.
+
+Akce může například:
+
+- obalit vybraný text syntaxí,
+- vložit nový obsah,
+- otevřít dialog,
+- otevřít rozbalovací nabídku,
+- změnit stav editoru.
+
+### Rozbalovací nabídky
+
+Některé související akce budou sdruženy pod společné tlačítko.
+
+Příklady:
+
+- různé typy seznamů,
+- typy bloků,
+- odkazy,
+- obrázky.
+
+Dropdown je součást uživatelského rozhraní, nikoli součást syntaxe Texy.
+
+### Dialogy
+
+Dialogy budou mít společný technický mechanismus.
+
+Jednotlivé akce ale budou definovat vlastní:
+
+- pole,
+- výchozí hodnoty,
+- validaci,
+- způsob sestavení výsledné syntaxe.
+
+Příklady dialogů:
+
+- odkaz – text odkazu a URL,
+- obrázek – URL, alternativní text a případné další vlastnosti,
+- tabulka – řádky, sloupce a záhlaví,
+- kódový blok – jazyk a obsah,
+- nadpis – typ syntaxe a úroveň.
+
+## 6. Nadpisy
+
+Dostupnost nadpisů se odvozuje z `allowedSyntax`.
+
+Rozlišujeme dvě samostatné syntaxe:
+
+- `heading/surrounded`
+- `heading/underlined`
+
+Pokud je povolena pouze jedna, nabídne se pouze odpovídající způsob zápisu. Pokud nejsou povoleny žádné, ovládání nadpisů nebude dostupné.
+
+Dostupnost syntaxe není totéž co úroveň nadpisu H1–H6.
+
+Před implementací je nutné ověřit význam a přenos nastavení:
+
+- `headingTop`
+- `headingBalancing`
+- `headingMoreMeansHigher`
+
+## 7. Témata
+
+Téma ovlivňuje pouze vzhled editoru. Nesmí měnit jeho funkčnost.
+
+Plánovaná témata:
+
+- **Classic** – výchozí téma distribuované s Texylou.
+- **Default** – stávající samostatné téma, nikoli automaticky přejmenované Classic.
+- **Modern** – budoucí modernější vzhled.
+
+`classic1` je záložní kopie a nesmí se měnit.
+
+Všechna témata používají společnou funkčnost, ale mohou mít vlastní podobu toolbaru, ikon, dropdownů a dialogů.
+
+## 8. Náhled
+
+Náhled komunikuje s PHP endpointem.
+
+Musí správně zpracovat:
+
+- úspěšnou odpověď,
+- HTTP chybu,
+- neplatný JSON,
+- chybu serveru,
+- neplatnou odpověď podle očekávaného kontraktu.
+
+Komunikace a zpracování odpovědi musí být oddělené od vykreslování náhledu.
+
+## 9. Veřejné API
+
+Veřejné API bude dostupné přes `window.Texyla`.
+
+Musí umožnit zejména:
+
+- inicializaci editoru,
+- získání instance,
+- práci s více instancemi,
+- případné ukončení instance,
+- bezpečnou kontrolu již inicializovaných editorů.
+
+Konkrétní názvy metod a jejich parametry budou navrženy před implementací.
+
+## 10. Předběžné rozdělení odpovědností
+
+Následující rozdělení je pracovní návrh, nikoli definitivní architektura:
+
+- Core – veřejné API a koordinace.
+- Config – načtení a kontrola konfigurace.
+- Editor – práce s textovou plochou a obsahem.
+- Selection – práce s výběrem textu a kurzorem.
+- Toolbar – sestavení a správa toolbaru.
+- Actions – jednotlivé akce a jejich provedení.
+- Dialogs – společný mechanismus dialogů.
+- Preview – komunikace s endpointem a vykreslení náhledu.
+- Theme – načtení a aplikace tématu.
+- Events – vlastní události a komunikace mezi částmi.
+
+Finální rozdělení vznikne až po dokončení návrhu chování a datových rozhraní.
+
+## 11. Zásady implementace
+
+- Žádné zbytečné závislosti.
+- Žádné skryté globální proměnné.
+- Žádné vzájemné závislosti mezi tématem a funkčností.
+- Žádné předpokládání povolené syntaxe bez kontroly konfigurace.
+- Každá instance musí být samostatná.
+- Moduly musí mít jasně vymezenou odpovědnost.
+- Chyby musí být srozumitelně předávány a zobrazovány.
+- Veřejné API musí být stabilní a dokumentované.
+
+## 12. Co zatím není rozhodnuto
+
+Před implementací je nutné upřesnit:
+
+1. Distribuční formát JavaScriptu – IIFE, UMD nebo ES modul.
+2. Přesnou podobu veřejného API.
+3. Datový formát definic tlačítek a akcí.
+4. Kompletní mapu syntaxí a jejich závislostí.
+5. Datový kontrakt dialogů.
+6. Životní cyklus instance.
+7. Chování při dynamickém přidávání a odebírání editorů.
+8. Přesný kontrakt komunikace s PHP endpointem.
+9. Způsob načítání témat při více instancích.
+
+## 13. Pracovní postup
+
+1. Dokončit a ověřit mapu funkcí, syntaxí a tlačítek.
+2. Navrhnout veřejné API a životní cyklus instance.
+3. Navrhnout rozhraní jednotlivých modulů.
+4. Stanovit datové kontrakty.
+5. Připravit minimální funkční základ.
+6. Postupně implementovat jednotlivé části.
+7. Ověřit více instancí, izolaci, konfiguraci a témata.
+8. Doplnit testy a dokumentaci.
+
+**Důležité:** Současný JavaScript je historická reference. Nová implementace se nebude muset přizpůsobovat jeho vnitřní struktuře.
+
+**Změny v GitHubu se provádějí až po výslovném schválení.**
+
