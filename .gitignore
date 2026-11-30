@@ -7,6 +7,8 @@ composer.lock
 package-lock.json
 npm-debug.log*
 yarn-error.log*
+*.log
+.DS_Store
 
 # PHPStan
 /var/
@@ -25,3 +27,4 @@ Thumbs.db
 # Local
 .env
 .env.local
+

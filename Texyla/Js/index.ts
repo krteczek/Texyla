@@ -1,0 +1,54 @@
+import { Library } from './library.js';
+
+/**
+ * Tady vzniká jediný globální objekt window.Texyla.
+ * Pokud už existuje, knihovna ho NESMÍ přepsat.
+ */
+
+interface TexylaGlobal {
+  readonly version: string;
+  init(textarea: HTMLTextAreaElement, options?: object): object;
+  initAll(root?: ParentNode, options?: object): object[];
+  getInstance(textarea: HTMLTextAreaElement): object | null;
+  getInstances(): ReadonlyArray<object>;
+  destroy(textarea: HTMLTextAreaElement): void;
+  destroyAll(): void;
+}
+
+const VERSION = '0.2.0';
+
+declare global {
+  interface Window {
+    Texyla?: TexylaGlobal;
+  }
+}
+
+function install(): void {
+  if (typeof window === 'undefined') {
+    throw new Error('Texyla: vyžaduje prohlížečové prostředí (window).');
+  }
+
+  if (window.Texyla !== undefined) {
+    throw new Error(
+      'Texyla: window.Texyla již existuje. Knihovna jej nesmí přepsat.'
+    );
+  }
+
+  const library = new Library();
+
+  const api: TexylaGlobal = {
+    version: VERSION,
+    init: (textarea, options) => library.init(textarea, options ?? {}),
+    initAll: (root, options) => library.initAll(root ?? document, options ?? {}),
+    getInstance: (textarea) => library.getInstance(textarea),
+    getInstances: () => library.getInstances(),
+    destroy: (textarea) => library.destroy(textarea),
+    destroyAll: () => library.destroyAll()
+  };
+
+  window.Texyla = api;
+}
+
+install();
+
+export type { TexylaEditor, TexylaConfig, TexylaOptions } from './types.js';

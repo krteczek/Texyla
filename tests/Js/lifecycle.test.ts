@@ -1,0 +1,84 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+
+/**
+ * Testy životního cyklu — idempotence init/destroy, izolace instancí.
+ */
+
+let dom: JSDOM;
+let window: Window;
+let document: Document;
+
+beforeEach(() => {
+  dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
+    url: 'http://localhost/'
+  });
+  window = dom.window as unknown as Window;
+  document = window.document;
+  (globalThis as any).window = window;
+  (globalThis as any).document = document;
+  (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
+  vi.resetModules();
+});
+
+function makeTextarea(config: object = { allowedSyntax: [] }): HTMLTextAreaElement {
+  const textarea = document.createElement('textarea');
+  textarea.setAttribute('data-texyla-config', JSON.stringify(config));
+  document.body.appendChild(textarea);
+  return textarea;
+}
+
+async function loadLibrary(): Promise<any> {
+  await import('../../Texyla/Js/index.js');
+  return (window as any).Texyla;
+}
+
+describe('životní cyklus', () => {
+  it('init vrátí instanci a getInstance ji najde', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+
+    const editor = Texyla.init(ta);
+
+    expect(editor).toBeDefined();
+    expect(Texyla.getInstance(ta)).toBe(editor);
+  });
+
+  it('opakovaný init vrátí stejnou instanci', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+
+    const first = Texyla.init(ta);
+    const second = Texyla.init(ta);
+
+    expect(second).toBe(first);
+    expect(Texyla.getInstances().length).toBe(1);
+  });
+
+  it('destroy je idempotentní', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+
+    const editor = Texyla.init(ta);
+    editor.destroy();
+    expect(() => editor.destroy()).not.toThrow();
+  });
+
+  it('init nad ne-textarea vyhodí TypeError', async () => {
+    const Texyla = await loadLibrary();
+    const div = document.createElement('div');
+
+    expect(() => Texyla.init(div as any)).toThrow(TypeError);
+  });
+
+  it('setValue/getValue fungují', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+
+    const editor = Texyla.init(ta);
+    editor.setValue('Ahoj světe');
+
+    expect(editor.getValue()).toBe('Ahoj světe');
+    expect(ta.value).toBe('Ahoj světe');
+  });
+});
