@@ -1,8 +1,8 @@
 # Texyla – specifikace veřejného API
 
-**Verze:** 1.0 – návrh veřejného API  
+**Verze:** 1.1  
 **Projekt:** Texyla  
-**Stav:** Schválený minimalistický směr, detaily kontraktů k dopracování
+**Stav:** Schválený minimalistický směr; otevřené zůstávají pouze výslovně uvedené detaily kontraktů.
 
 ---
 
@@ -34,7 +34,7 @@ Pokud `window.Texyla` již existuje, nová knihovna jej nesmí přepsat ani s n�
 
 ## 3. Rozhraní globálního objektu
 
-Navržené veřejné rozhraní:
+Schválené veřejné rozhraní:
 
 ```javascript
 window.Texyla = {
@@ -57,7 +57,7 @@ Vrací verzi knihovny Texyla.
 
 ### `init(textarea, options)`
 
-Inicializuje jeden editor nad existující HTML textarea.
+Synchronně inicializuje jeden editor nad existující HTML textarea.
 
 Parametry:
 
@@ -70,7 +70,9 @@ Výsledek:
 - při opakovaném zavolání nad již inicializovanou textarea vrátí existující instanci,
 - nevytvoří druhou instanci nad stejným elementem.
 
-Neplatný vstup musí být bezpečně odmítnut.
+Po úspěšném návratu je editor připravený k použití.
+
+Při chybě inicializace metoda vyvolá výjimku (`throw`). Před jejím vyvoláním musí Texyla uklidit prostředky vytvořené během neúspěšné inicializace.
 
 ### `initAll(root, options)`
 
@@ -81,11 +83,15 @@ Parametry:
 - `root` – kořenový DOM element, ve kterém se mají editory hledat; pokud není zadán, použije se výchozí dokument.
 - `options` – nepovinné společné možnosti inicializace.
 
-Výsledek:
+Požadavky:
 
-- vrátí seznam inicializovaných nebo již existujících instancí,
 - nesmí vytvářet duplicitní instance,
-- musí umožnit inicializaci editorů v konkrétní části stránky.
+- musí umožnit inicializaci editorů v konkrétní části stránky,
+- chyba jedné textarea nesmí zastavit inicializaci dalších,
+- úspěšně vytvořené instance musí zůstat funkční,
+- chyby nesmějí být tiše ignorovány.
+
+Přesný návratový formát a způsob předávání chyb budou stanoveny samostatným kontraktem. Musí být možné zjistit, která textarea selhala a proč.
 
 ### `getInstance(textarea)`
 
@@ -109,23 +115,25 @@ Při ukončení musí:
 - odebrat vlastní posluchače událostí,
 - ukončit vlastní procesy a požadavky, pokud je to možné,
 - uvolnit prostředky instance,
-- zachovat původní textarea a její obsah.
+- obnovit původní stav textarea při zachování jejího aktuálního obsahu.
 
 Po ukončení musí být možné stejnou textarea znovu inicializovat.
 
-Pokud instance neexistuje, operace musí bezpečně skončit bez vedlejších účinků.
+Pokud instance neexistuje nebo již byla ukončena, operace musí bezpečně skončit bez vedlejších účinků.
 
 ### `destroyAll()`
 
-Ukončí všechny aktivní instance knihovny Texyla.
+Pokusí se ukončit všechny aktivní instance knihovny Texyla.
 
 Provede stejné uvolnění prostředků jako `destroy()` pro každou instanci.
+
+Chyba při ukončení jedné instance nesmí zabránit pokusu o ukončení ostatních.
 
 ## 4. Rozhraní instance editoru
 
 Každá inicializovaná textarea získá vlastní objekt instance.
 
-Navržené veřejné rozhraní:
+Schválené veřejné rozhraní:
 
 ```javascript
 editor.getValue()
@@ -145,9 +153,11 @@ Vrátí aktuální textový obsah editoru.
 
 ### `setValue(text)`
 
-Nastaví nový textový obsah editoru.
+Nastaví nový textový obsah editoru a promítne jej do textové plochy.
 
-Změna musí být správně promítnuta do textové plochy. Chování vůči události `input` a automatickému obnovení náhledu bude upřesněno v implementačním kontraktu.
+Metoda sama nevyžádá aktualizaci náhledu.
+
+Pokud okolní aplikace potřebuje po programové změně obsahu obnovit náhled, musí následně explicitně zavolat `refreshPreview()`.
 
 ### `focus()`
 
@@ -155,7 +165,7 @@ Zaměří textovou plochu editoru.
 
 ### `refreshPreview()`
 
-Vyžádá aktualizaci náhledu obsahu.
+Vyžádá aktualizaci náhledu aktuálního obsahu editoru.
 
 Metoda musí respektovat aktuální konfiguraci a endpoint dané instance.
 
@@ -169,7 +179,36 @@ Ukončí konkrétní instanci.
 
 Funkčně odpovídá globální metodě `Texyla.destroy()` pro danou instanci.
 
-## 5. Oddělení knihovny a instance
+Opakované volání musí být bezpečné a idempotentní.
+
+## 5. Programové změny obsahu a náhled
+
+Texyla nebude automaticky sledovat programové změny hodnoty textarea prováděné okolní aplikací.
+
+Platí jednotné pravidlo:
+
+- `editor.setValue(text)` pouze nastaví obsah.
+- Přímé `textarea.value = text` pouze změní hodnotu textarea.
+- Ani jedna z těchto operací sama neobnoví náhled.
+- Okolní aplikace musí obnovu vyžádat explicitně.
+
+Příklad:
+
+```javascript
+editor.setValue('Nový obsah');
+editor.refreshPreview();
+```
+
+Nebo:
+
+```javascript
+textarea.value = 'Nový obsah';
+editor.refreshPreview();
+```
+
+Běžné psaní uživatele uvnitř editoru může nadále používat standardní automatický mechanismus aktualizace náhledu.
+
+## 6. Oddělení knihovny a instance
 
 Je nutné důsledně rozlišovat:
 
@@ -191,25 +230,6 @@ Je nutné důsledně rozlišovat:
 - vlastní stav a téma.
 
 Jedna instance nesmí měnit stav jiné instance.
-
-## 6. Události
-
-Pro komunikaci s okolním prostředím se použijí standardní DOM události.
-
-Vlastní události budou mít prefix `texyla-`.
-
-Předběžně se počítá s událostmi:
-
-- `texyla-ready`
-- `texyla-destroy`
-- `texyla-change`
-- `texyla-preview-start`
-- `texyla-preview-success`
-- `texyla-preview-error`
-
-Události budou navázány na příslušnou textarea, aby bylo jednoznačné, které instance se týkají.
-
-Konkrétní obsah `event.detail`, okamžik vyvolání a přesný seznam událostí budou popsány v samostatné specifikaci událostí.
 
 ## 7. Možnosti inicializace (`options`)
 
@@ -234,14 +254,16 @@ Minimalistické API nebude poskytovat veřejné metody pro:
 - obalování vybraného textu,
 - přímé spouštění tlačítek,
 - otevírání interních dialogů,
-- manipulaci s toolbaru,
+- manipulaci s toolbarem,
 - přímé ovládání interních modulů,
 - změnu interní konfigurace,
 - přístup k interním DOM elementům editoru.
 
 Tyto funkce zůstávají interní součástí knihovny.
 
-Pokud se v budoucnu objeví skutečná potřeba rozšířit veřejné API, bude to samostatné rozhodnutí. Není cílem předem zveřejnit každou interní funkci.
+V první verzi nebude knihovna poskytovat ani vlastní veřejné DOM události. Okolní aplikace může používat své vlastní události a standardní DOM mechanismy.
+
+Pokud se v budoucnu objeví skutečná potřeba rozšířit veřejné API, bude to samostatné rozhodnutí.
 
 ## 9. Zásady kompatibility
 
@@ -251,7 +273,7 @@ Změny interní implementace nesmí vyžadovat změny v kódu, který používá
 
 Změny veřejného API musí být vědomé, zdokumentované a odpovídat verzování knihovny.
 
-## 10. Co je rozhodnuto a co zbývá dopracovat
+## 10. Rozhodnuto a k dopracování
 
 ### Rozhodnuto
 
@@ -259,20 +281,24 @@ Změny veřejného API musí být vědomé, zdokumentované a odpovídat verzov�
 - Minimalistické veřejné API.
 - Oddělení knihovny a jednotlivých instancí.
 - Podpora více editorů na jedné stránce.
-- Veřejné metody pro inicializaci, získání instance a ukončení.
-- Základní metody instance pro práci s obsahem a náhledem.
+- Synchronní `init()`.
+- Opakované `init()` vrací existující instanci.
+- `init()` při chybě vyvolá výjimku a uklidí vytvořené prostředky.
+- `initAll()` pokračuje i po chybě jedné instance.
+- `destroy()` je idempotentní.
+- `setValue()` samo neobnovuje náhled.
+- Programová změna `textarea.value` sama neobnovuje náhled.
+- Aktualizace náhledu po programové změně je explicitní.
+- Žádné veřejné vlastní DOM události v první verzi.
 - Žádné veřejné ovládání jednotlivých tlačítek a dialogů.
 - Žádné zpřístupnění interních modulů.
 
 ### K dopracování
 
-- Přesný návratový kontrakt a chybové stavy metod.
+- Přesný návratový kontrakt a chybové stavy `initAll()`.
 - Přesný obsah `options`.
-- Chování při dynamickém přidávání editorů.
-- Přesná definice životního cyklu instance.
-- Obsah a okamžiky vyvolání událostí.
-- Chování při chybě inicializace.
-- Přesný kontrakt při opakovaném `destroy()`.
+- Přesné chování při neplatném vstupu.
+- Postup při opakovaném `init()` po neúspěšné inicializaci.
 
 ## 11. Závěrečné pravidlo
 

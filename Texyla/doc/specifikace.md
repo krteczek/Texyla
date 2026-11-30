@@ -1,9 +1,9 @@
 # Texyla – specifikace nové JavaScriptové části
 
-**Verze:** 0.1 – pracovní návrh  
+**Verze:** 0.2  
 **Projekt:** Texyla  
 **Technologie:** PHP 8.4+, Texy 4.0, JavaScript  
-**Stav:** Zadání pro návrh a následnou implementaci
+**Stav:** Základní směr a pravidla jsou schválené; některé technické kontrakty se dopracují před implementací.
 
 ---
 
@@ -31,7 +31,7 @@ Základní pravidla:
 - Pokud `window.Texyla` již existuje, knihovna jej nesmí tiše přepsat.
 - Veřejné API bude jasně definované a oddělené od interní implementace.
 
-Izolace se týká také CSS, DOM selektorů a vlastních událostí. Vlastní názvy budou používat prefix `texyla-`.
+Izolace se týká také CSS a DOM selektorů. Vlastní CSS třídy a selektory budou používat prefix `texyla-`.
 
 ## 3. Instance editoru
 
@@ -180,21 +180,55 @@ Musí správně zpracovat:
 
 Komunikace a zpracování odpovědi musí být oddělené od vykreslování náhledu.
 
+Požadavky na náhled musí být izolované v rámci konkrétní instance. Zastaralá odpověď nesmí přepsat novější výsledek a odpověď nesmí měnit DOM již ukončené instance.
+
+### Programové změny obsahu
+
+Texyla nebude sledovat změny hodnoty textarea prováděné okolní aplikací.
+
+Platí:
+
+- `editor.setValue(text)` nastaví obsah, ale samo neobnoví náhled.
+- Přímá změna `textarea.value` sama neobnoví náhled.
+- Okolní aplikace musí po programové změně explicitně zavolat `editor.refreshPreview()`.
+
+Běžné psaní uživatele v editoru může nadále používat standardní automatický mechanismus aktualizace náhledu.
+
 ## 9. Veřejné API
 
 Veřejné API bude dostupné přes `window.Texyla`.
 
-Musí umožnit zejména:
+Schválený minimalistický směr zahrnuje:
 
-- inicializaci editoru,
+- inicializaci jednoho editoru,
+- inicializaci více editorů,
 - získání instance,
-- práci s více instancemi,
-- případné ukončení instance,
-- bezpečnou kontrolu již inicializovaných editorů.
+- získání seznamu instancí,
+- ukončení jedné nebo všech instancí.
 
-Konkrétní názvy metod a jejich parametry budou navrženy před implementací.
+Instance nabídne základní metody pro práci s obsahem, zaměření editoru, aktualizaci náhledu, získání původní textarea a ukončení instance.
 
-## 10. Předběžné rozdělení odpovědností
+Přesný kontrakt je popsán v samostatném dokumentu `api.md`.
+
+## 10. Životní cyklus instance
+
+Životní cyklus musí definovat:
+
+- synchronní inicializaci,
+- chování při opakovaném volání `init()`,
+- chybové stavy a úklid prostředků,
+- inicializaci více editorů,
+- explicitní inicializaci dynamicky přidaných editorů,
+- programové změny obsahu,
+- bezpečné ukončení instance,
+- zachování původní textarea,
+- izolaci asynchronních požadavků.
+
+Texyla nebude automaticky sledovat změny DOM pomocí `MutationObserver`. Dynamicky přidané editory inicializuje okolní aplikace explicitním voláním veřejného API.
+
+Podrobnosti stanovuje `lifecycle.md`.
+
+## 11. Předběžné rozdělení odpovědností
 
 Následující rozdělení je pracovní návrh, nikoli definitivní architektura:
 
@@ -207,47 +241,44 @@ Následující rozdělení je pracovní návrh, nikoli definitivní architektura
 - Dialogs – společný mechanismus dialogů.
 - Preview – komunikace s endpointem a vykreslení náhledu.
 - Theme – načtení a aplikace tématu.
-- Events – vlastní události a komunikace mezi částmi.
 
-Finální rozdělení vznikne až po dokončení návrhu chování a datových rozhraní.
+Finální rozdělení vznikne až po dokončení návrhu chování a datových rozhraní. Nejde o povinnost vytvořit každý modul jako samostatný soubor.
 
-## 11. Zásady implementace
+## 12. Zásady implementace
 
 - Žádné zbytečné závislosti.
 - Žádné skryté globální proměnné.
+- Žádné rozšiřování cizích objektů nebo prototypů.
 - Žádné vzájemné závislosti mezi tématem a funkčností.
 - Žádné předpokládání povolené syntaxe bez kontroly konfigurace.
 - Každá instance musí být samostatná.
 - Moduly musí mít jasně vymezenou odpovědnost.
-- Chyby musí být srozumitelně předávány a zobrazovány.
+- Chyby musí být srozumitelně předávány.
 - Veřejné API musí být stabilní a dokumentované.
+- Vlastní DOM události nejsou součástí první verze.
 
-## 12. Co zatím není rozhodnuto
+## 13. Co zbývá dopracovat
 
 Před implementací je nutné upřesnit:
 
 1. Distribuční formát JavaScriptu – IIFE, UMD nebo ES modul.
-2. Přesnou podobu veřejného API.
-3. Datový formát definic tlačítek a akcí.
-4. Kompletní mapu syntaxí a jejich závislostí.
-5. Datový kontrakt dialogů.
-6. Životní cyklus instance.
-7. Chování při dynamickém přidávání a odebírání editorů.
-8. Přesný kontrakt komunikace s PHP endpointem.
-9. Způsob načítání témat při více instancích.
+2. Datový formát definic tlačítek a akcí.
+3. Kompletní mapu syntaxí a jejich závislostí.
+4. Datový kontrakt dialogů.
+5. Přesný kontrakt chyb a hromadné inicializace.
+6. Přesný kontrakt komunikace s PHP endpointem.
+7. Způsob načítání témat při více instancích.
 
-## 13. Pracovní postup
+## 14. Pracovní postup
 
 1. Dokončit a ověřit mapu funkcí, syntaxí a tlačítek.
-2. Navrhnout veřejné API a životní cyklus instance.
-3. Navrhnout rozhraní jednotlivých modulů.
-4. Stanovit datové kontrakty.
-5. Připravit minimální funkční základ.
-6. Postupně implementovat jednotlivé části.
-7. Ověřit více instancí, izolaci, konfiguraci a témata.
-8. Doplnit testy a dokumentaci.
+2. Navrhnout rozhraní jednotlivých částí.
+3. Stanovit datové kontrakty.
+4. Připravit minimální funkční základ.
+5. Postupně implementovat jednotlivé části.
+6. Ověřit více instancí, izolaci, konfiguraci a témata.
+7. Doplnit testy a dokumentaci.
 
 **Důležité:** Současný JavaScript je historická reference. Nová implementace se nebude muset přizpůsobovat jeho vnitřní struktuře.
 
 **Změny v GitHubu se provádějí až po výslovném schválení.**
-
