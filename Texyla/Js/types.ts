@@ -1,10 +1,8 @@
 /**
  * Veřejné typy a datové kontrakty.
- * Zatím jen to, co je schválené v dokumentech.
- * Další kontrakty (akce, dialogy, syntaxe) sem přibudou podle mapy.
  */
 
-/** Stavy životního cyklu instance. Interní — není součástí veřejného API. */
+/** Stavy životního cyklu instance. Interní. */
 export type LifecycleState =
   | 'created'
   | 'initializing'
@@ -25,17 +23,43 @@ export interface SyntaxAnyRule {
 
 export type SyntaxRule = SyntaxAllRule | SyntaxAnyRule;
 
-/** Konfigurace předaná z PHP přes data-texyla-config. */
-export interface TexylaConfig {
-  /** Seznam povolených syntaxí Texy (autorita). */
+/** Varování z PHP — neznámé syntaxe apod. */
+export interface TexylaWarning {
+  code: 'unknown-syntax' | 'unknown-texy-syntax';
+  message: string;
+  syntax: string;
+}
+
+/** Blok `config` z PHP `Config::extract()`. */
+export interface TexylaTexyConfig {
+  locale: string;
+  typography: boolean;
+  hyphenation: boolean;
+  hyphenationWordLimit: number;
+  headingTop: number;
+  headingIds: boolean;
+  headingIdPrefix: string;
+  mergeLines: boolean;
+}
+
+/** Blok `htmlPolicy` z PHP `Config::extract()`. */
+export interface TexylaHtmlPolicy {
+  allowedTags: boolean | Record<string, boolean | string | string[]>;
+  allowedClasses: boolean | string[];
+  allowedStyles: boolean | string[];
+}
+
+/** Celý payload z PHP `Config::extract()` (data-texyla-config). */
+export interface TexylaConfigPayload {
   allowedSyntax: string[];
-  /** Další pole podle potřeby — doplníme podle mapy. */
-  [key: string]: unknown;
+  warnings: TexylaWarning[];
+  config: TexylaTexyConfig;
+  htmlPolicy: TexylaHtmlPolicy;
 }
 
 /** Možnosti inicializace (options) — obsah se dopracuje. */
 export interface TexylaOptions {
-  // Zatím prázdné — přesný obsah bude doplněn podle kontraktu.
+  // Zatím prázdné.
 }
 
 /** Veřejné rozhraní instance editoru (viz api.md). */
