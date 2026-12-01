@@ -10,100 +10,123 @@ use Texyla\Config;
 
 final class ConfigTest extends TestCase
 {
-    public function testExtractReturnsSerializableData(): void
+    public function testLoadValidSyntaxKeysReturnsList(): void
+    {
+        $keys = Config::loadValidSyntaxKeys();
+
+        self::assertContains('phrase/strong', $keys);
+        self::assertContains('phrase/em', $keys);
+        self::assertContains('phrase/code', $keys);
+        self::assertContains('heading/underlined', $keys);
+        self::assertContains('heading/surrounded', $keys);
+    }
+
+    public function testLoadValidSyntaxKeysCachesResult(): void
+    {
+        $a = Config::loadValidSyntaxKeys();
+        $b = Config::loadValidSyntaxKeys();
+        self::assertSame($a, $b);
+    }
+
+    public function testExtractReturnsListOfStrings(): void
     {
         $texy = new Texy();
+        $texy->allowedSyntax = [];
+        $texy->allowedSyntax['phrase/strong'] = true;
+        $texy->allowedSyntax['phrase/em'] = true;
+        $texy->allowedSyntax['phrase/code'] = false;
+
+        $config = Config::extract($texy);
+
+        self::assertSame(['phrase/strong', 'phrase/em'], $config['allowedSyntax']);
+        self::assertSame([], $config['warnings']);
+    }
+
+    public function testExtractFiltersCustomSyntaxToWarnings(): void
+    {
+        $texy = new Texy();
+        $texy->allowedSyntax = [];
+        $texy->allowedSyntax['blog/mention'] = true; // uživatelská syntaxe
         $texy->allowedSyntax['phrase/strong'] = true;
 
         $config = Config::extract($texy);
 
-        self::assertArrayHasKey('allowedSyntax', $config);
-        self::assertArrayHasKey('config', $config);
-        self::assertArrayHasKey('htmlPolicy', $config);
-        self::assertTrue($config['allowedSyntax']['phrase/strong']);
+        self::assertSame(['phrase/strong'], $config['allowedSyntax']);
+        self::assertCount(1, $config['warnings']);
+        self::assertSame('unknown-syntax', $config['warnings'][0]['code']);
+        self::assertSame('blog/mention', $config['warnings'][0]['syntax']);
+        self::assertStringContainsString('Z důvodu bezpečnosti', $config['warnings'][0]['message']);
     }
 
-    public function testApplyDisablesEverythingByDefault(): void
+    public function testExtractEmptyAllowedSyntax(): void
     {
         $texy = new Texy();
+        $texy->allowedSyntax = [];
 
-        // Po apply s prázdným config musí být vše false.
-        Config::apply($texy, []);
+        $config = Config::extract($texy);
 
-        self::assertNotEmpty($texy->allowedSyntax);
-
-        foreach ($texy->allowedSyntax as $enabled) {
-            self::assertFalse($enabled);
-        }
-
-        self::assertFalse($texy->htmlPolicy->allowedTags);
-        self::assertFalse($texy->htmlPolicy->allowedClasses);
-        self::assertFalse($texy->htmlPolicy->allowedStyles);
+        self::assertSame([], $config['allowedSyntax']);
+        self::assertSame([], $config['warnings']);
     }
 
-    public function testApplyEnablesOnlyWhatIsConfigured(): void
+    public function testApplyListEnablesOnlyListed(): void
     {
         $texy = new Texy();
-
         Config::apply($texy, [
-            'allowedSyntax' => [
-                'phrase/strong' => true,
-            ],
+            'allowedSyntax' => ['phrase/strong', 'phrase/em'],
         ]);
 
         self::assertTrue($texy->allowedSyntax['phrase/strong']);
+        self::assertTrue($texy->allowedSyntax['phrase/em']);
+        self::assertFalse($texy->allowedSyntax['phrase/code']);
+    }
+
+    public function testApplyEmptyListDisablesAll(): void
+    {
+        $texy = new Texy();
+        Config::apply($texy, ['allowedSyntax' => []]);
+
+        self::assertFalse($texy->allowedSyntax['phrase/strong']);
         self::assertFalse($texy->allowedSyntax['phrase/em']);
-        self::assertFalse($texy->allowedSyntax['heading/surrounded']);
     }
 
-    public function testApplyRejectsInvalidAllowedSyntax(): void
+    public function testApplyUnknownSyntaxThrows(): void
     {
+        $texy = new Texy();
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('unknown syntax');
+
+        Config::apply($texy, [
+            'allowedSyntax' => ['phrase/neexistuje'],
+        ]);
+    }
+
+    public function testApplyCustomSyntaxThrows(): void
+    {
+        $texy = new Texy();
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('unknown syntax');
+
+        Config::apply($texy, [
+            'allowedSyntax' => ['blog/mention'], // není v JSONu → chyba
+        ]);
+    }
+
+    public function testApplyNonStringThrows(): void
+    {
+        $texy = new Texy();
         $this->expectException(\InvalidArgumentException::class);
 
-        Config::apply(new Texy(), ['allowedSyntax' => 'not-an-array']);
+        Config::apply($texy, ['allowedSyntax' => [42]]);
     }
 
-    public function testApplyRejectsInvalidAllowedSyntaxValue(): void
+    public function testApplyAssociativeArrayThrows(): void
     {
+        $texy = new Texy();
         $this->expectException(\InvalidArgumentException::class);
 
-        Config::apply(new Texy(), ['allowedSyntax' => ['phrase/strong' => 'yes']]);
-    }
-
-    public function testApplyRejectsInvalidConfig(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        Config::apply(new Texy(), ['config' => 'not-an-array']);
-    }
-
-    public function testApplyRejectsInvalidHtmlPolicy(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        Config::apply(new Texy(), ['htmlPolicy' => 'not-an-array']);
-    }
-
-    public function testToJsonProducesValidHtmlSafeJson(): void
-    {
-        $original = ['foo' => '<script>"x"</script>'];
-
-        $json = Config::toJson($original);
-
-        // HTML citlivé znaky nesmí být ve výstupu přímo.
-        self::assertStringNotContainsString('<', $json);
-        self::assertStringNotContainsString('>', $json);
-        self::assertStringNotContainsString("'", $json);
-
-        // Uvozovky uvnitř hodnoty jsou zakódované JSON_HEX_QUOT.
-        self::assertStringContainsString('\u0022', $json);
-
-        // Strukturální uvozovky JSON zůstávají zachované.
-        self::assertStringContainsString('"foo"', $json);
-
-        $decoded = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
-
-        self::assertIsArray($decoded);
-        self::assertSame($original, $decoded);
+        Config::apply($texy, [
+            'allowedSyntax' => ['phrase/strong' => true],
+        ]);
     }
 }

@@ -71,7 +71,7 @@ final class EndpointTest extends TestCase
             'version' => 1,
             'text' => "Nadpis\n======",
             'texyConfig' => [
-                'allowedSyntax' => ['heading/underlined' => true],
+                'allowedSyntax' => ['heading/underlined'],
             ],
         ]);
 
@@ -162,7 +162,7 @@ final class EndpointTest extends TestCase
             'version' => 1,
             'text' => '',
             'texyConfig' => [
-                'allowedSyntax' => ['heading' => 'yes'],
+                'allowedSyntax' => ['heading'],
             ],
         ]);
 
@@ -179,7 +179,7 @@ final class EndpointTest extends TestCase
         );
 
         $html = $endpoint->render("Nadpis\n======", [
-            'allowedSyntax' => ['heading/underlined' => true],
+            'allowedSyntax' => ['heading/underlined'],
         ]);
 
         self::assertStringContainsString('<h1>', $html);
