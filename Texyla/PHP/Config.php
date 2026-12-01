@@ -14,95 +14,63 @@ if (!defined('TEXYLA_ENTRY')) {
 final class Config
 {
     /**
-     * Explicitní seznam všech syntaxí Texy 4 (zdroj: vendor/texy/texy/src/Syntax.php).
+     * Cache pro loadValidSyntaxKeys().
+     *
+     * @var list<string>|null
      */
-    private const ALL_SYNTAXES = [
-        // Block – delimited (/--xxx)
-        'blocks',
-        'block/default',
-        'block/pre',
-        'block/code',
-        'block/html',
-        'block/text',
-        'block/texysource',
-        'block/comment',
-        'block/div',
-        // Block – struktury
-        'fenced-code',
-        'blockquote',
-        'figure',
-        'heading/underlined',
-        'heading/surrounded',
-        'horizline',
-        'list',
-        'list/decimal',
-        'list/roman',
-        'list/alpha',
-        'list/definition',
-        'table',
-        // Block – referenční definice
-        'image/definition',
-        'link/definition',
-        'link/reference',
-        // Inline – formátování textu
-        'phrase/strong',
-        'phrase/strong+em',
-        'phrase/em',
-        'phrase/em-alt',
-        'phrase/ins',
-        'phrase/del',
-        'phrase/sup',
-        'phrase/sup-alt',
-        'phrase/sub',
-        'phrase/sub-alt',
-        'phrase/span',
-        'phrase/span-alt',
-        'phrase/acronym',
-        'phrase/acronym-alt',
-        'phrase/code',
-        'phrase/quote',
-        'phrase/notexy',
-        'phrase/escaped-asterix',
-        // Inline – odkazy
-        'phrase/link',
-        'phrase/quicklink',
-        'phrase/wikilink',
-        'phrase/markdown',
-        'link/url',
-        'link/email',
-        // Inline – obrázky
-        'image',
-        // Inline – speciální
-        'emoticon',
-        'html/tag',
-        'html/comment',
-        'html/entity',
-        'script',
-    ];
+    private static ?array $validSyntaxKeysCache = null;
 
     /**
-     * Syntaxe, které Texyla umí ovládat v UI.
-     * Zatím jen ty, které jsou v TexylaButtonMap.
-     * Až mapa poroste, poroste i tento seznam.
+     * Načte registr platných syntaxí Texy 4.
      *
-     * @var list<string>
+     * Zdroj: Texyla/config/valid-syntax-keys.json — jediný zdroj pravdy
+     * pro PHP i JS/TS. Obsahuje všechny nativní syntaxe Texy 4.
+     *
+     * @return list<string>
+     *
+     * @throws \RuntimeException při chybě načtení nebo neplatné struktuře
      */
-    private const KNOWN_SYNTAXES = [
-        'phrase/strong',
-        'phrase/strong+em',
-        'phrase/em',
-        'phrase/em-alt',
-        'phrase/ins',
-        'phrase/del',
-        'phrase/sup',
-        'phrase/sup-alt',
-        'phrase/sub',
-        'phrase/sub-alt',
-        'phrase/code',
-        'phrase/quote',
-        'phrase/acronym',
-        'phrase/acronym-alt',
-    ];
+    public static function loadValidSyntaxKeys(): array
+    {
+        if (self::$validSyntaxKeysCache !== null) {
+            return self::$validSyntaxKeysCache;
+        }
+
+        $path = __DIR__ . '/../config/valid-syntax-keys.json';
+        $raw = @file_get_contents($path);
+        if ($raw === false) {
+            throw new \RuntimeException(
+                sprintf('Nelze načíst registr syntaxí: %s', $path),
+            );
+        }
+
+        try {
+            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \RuntimeException(
+                sprintf('Neplatný JSON v registru syntaxí: %s', $e->getMessage()),
+                0,
+                $e,
+            );
+        }
+
+        if (!is_array($data) || !array_is_list($data)) {
+            throw new \RuntimeException('Registr syntaxí musí být pole.');
+        }
+
+        $result = [];
+        foreach ($data as $i => $key) {
+            if (!is_string($key)) {
+                throw new \RuntimeException(
+                    sprintf('Položka %d v registru syntaxí musí být řetězec.', $i),
+                );
+            }
+            $result[] = $key;
+        }
+
+        self::$validSyntaxKeysCache = $result;
+        return $result;
+    }
 
     /**
      * Extrahuje serializovatelnou konfiguraci z Texy instance.
@@ -140,8 +108,9 @@ final class Config
     }
 
     /**
-     * Převede asociativní pole syntaxí na seznam pouze povolených (true),
-     * vyfiltruje neznámé Texyla syntaxe a zaznamená je do warnings.
+     * Převede asociativní pole syntaxí na seznam pouze povolených (true).
+     * Uživatelské syntaxe (mimo valid-syntax-keys.json) vyfiltruje
+     * a zaznamená do warnings.
      *
      * @param array<string, bool> $allowedSyntax
      * @param list<array{code: string, message: string, syntax: string}> $warnings (předáváno odkazem)
@@ -149,6 +118,7 @@ final class Config
      */
     private static function extractAllowedSyntax(array $allowedSyntax, array &$warnings): array
     {
+        $validKeys = self::loadValidSyntaxKeys();
         $result = [];
 
         foreach ($allowedSyntax as $name => $enabled) {
@@ -156,31 +126,18 @@ final class Config
                 continue;
             }
 
-            if (!in_array($name, self::ALL_SYNTAXES, true)) {
-                $warnings[] = [
-                    'code' => 'unknown-texy-syntax',
-                    'message' => sprintf(
-                        'Syntaxe "%s" je povolena, ale Texy 4 ji nezná. Bude ignorována.',
-                        $name,
-                    ),
-                    'syntax' => $name,
-                ];
-                continue;
-            }
-
-            if (!in_array($name, self::KNOWN_SYNTAXES, true)) {
+            if (in_array($name, $validKeys, true)) {
+                $result[] = $name;
+            } else {
                 $warnings[] = [
                     'code' => 'unknown-syntax',
                     'message' => sprintf(
-                        'Syntaxe "%s" je povolena v Texy, ale Texyla ji nezná. V editoru pro ni nebude tlačítko.',
+                        'Syntaxe "%s" je povolena ve vašem nastavení Texy, ale Texyla ji nezná. Z důvodu bezpečnosti byla ignorována.',
                         $name,
                     ),
                     'syntax' => $name,
                 ];
-                continue;
             }
-
-            $result[] = $name;
         }
 
         return $result;
@@ -195,33 +152,25 @@ final class Config
      */
     public static function apply(Texy $texy, array $config): void
     {
-        // 1. Výchozí stav: vše zakázáno
         $texy->allowedSyntax = self::createDefaultDisabledSyntaxes();
         $texy->htmlPolicy->allowedTags = false;
         $texy->htmlPolicy->allowedClasses = false;
         $texy->htmlPolicy->allowedStyles = false;
 
-        // 2. Validace a aplikace allowedSyntax
         if (array_key_exists('allowedSyntax', $config)) {
             self::applyAllowedSyntax($texy, $config['allowedSyntax']);
         }
 
-        // 3. Validace a aplikace config
         if (array_key_exists('config', $config)) {
             self::applyTexyConfig($texy, $config['config']);
         }
 
-        // 4. Validace a aplikace htmlPolicy
         if (array_key_exists('htmlPolicy', $config)) {
             self::applyHtmlPolicy($texy, $config['htmlPolicy']);
         }
-
-        // 5. Neznámé klíče na top level – ignorujeme (pro hostitelská metadata).
     }
 
     /**
-     * Serializuje konfiguraci do JSON.
-     *
      * @param array<string, mixed> $config
      */
     public static function toJson(array $config): string
@@ -244,11 +193,9 @@ final class Config
     private static function createDefaultDisabledSyntaxes(): array
     {
         $result = [];
-
-        foreach (self::ALL_SYNTAXES as $name) {
+        foreach (self::loadValidSyntaxKeys() as $name) {
             $result[$name] = false;
         }
-
         return $result;
     }
 
@@ -257,16 +204,13 @@ final class Config
      */
     private static function applyAllowedSyntax(Texy $texy, mixed $value): void
     {
-        if (!is_array($value)) {
-            throw new \InvalidArgumentException('allowedSyntax must be an array.');
-        }
-
-        // Ověříme, že jde o list<string> (ne asociativní pole).
-        if (!array_is_list($value)) {
+        if (!is_array($value) || !array_is_list($value)) {
             throw new \InvalidArgumentException(
-                'allowedSyntax must be a list of strings, not an associative array.',
+                'allowedSyntax must be a list of strings.',
             );
         }
+
+        $validKeys = self::loadValidSyntaxKeys();
 
         foreach ($value as $name) {
             if (!is_string($name)) {
@@ -275,7 +219,7 @@ final class Config
                 );
             }
 
-            if (!in_array($name, self::ALL_SYNTAXES, true)) {
+            if (!in_array($name, $validKeys, true)) {
                 throw new \InvalidArgumentException(
                     sprintf('allowedSyntax contains unknown syntax "%s".', $name),
                 );
@@ -285,5 +229,154 @@ final class Config
         }
     }
 
-    // ... applyTexyConfig(), applyHtmlPolicy(), validateAllowedTags(), validateStringList() beze změny
+    /**
+     * @param mixed $value
+     */
+    private static function applyTexyConfig(Texy $texy, mixed $value): void
+    {
+        if (!is_array($value)) {
+            throw new \InvalidArgumentException('config must be an object.');
+        }
+
+        $boolProps = ['typography', 'hyphenation', 'headingIds', 'mergeLines'];
+
+        foreach ($boolProps as $prop) {
+            if (!array_key_exists($prop, $value)) {
+                continue;
+            }
+            if (!is_bool($value[$prop])) {
+                throw new \InvalidArgumentException(
+                    sprintf('config.%s must be a boolean.', $prop),
+                );
+            }
+            $texy->config->$prop = $value[$prop];
+        }
+
+        if (array_key_exists('locale', $value)) {
+            if (!is_string($value['locale'])) {
+                throw new \InvalidArgumentException('config.locale must be a string.');
+            }
+            $texy->config->locale = $value['locale'];
+        }
+
+        if (array_key_exists('headingTop', $value)) {
+            if (!is_int($value['headingTop'])) {
+                throw new \InvalidArgumentException('config.headingTop must be an integer.');
+            }
+            $texy->config->headingTop = $value['headingTop'];
+        }
+
+        if (array_key_exists('headingIdPrefix', $value)) {
+            if (!is_string($value['headingIdPrefix'])) {
+                throw new \InvalidArgumentException('config.headingIdPrefix must be a string.');
+            }
+            $texy->config->headingIdPrefix = $value['headingIdPrefix'];
+        }
+
+        if (array_key_exists('hyphenationWordLimit', $value)) {
+            if (!is_int($value['hyphenationWordLimit'])) {
+                throw new \InvalidArgumentException('config.hyphenationWordLimit must be an integer.');
+            }
+            $texy->config->hyphenationWordLimit = $value['hyphenationWordLimit'];
+        }
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private static function applyHtmlPolicy(Texy $texy, mixed $value): void
+    {
+        if (!is_array($value)) {
+            throw new \InvalidArgumentException('htmlPolicy must be an object.');
+        }
+
+        if (array_key_exists('allowedTags', $value)) {
+            $tags = $value['allowedTags'];
+            if (is_bool($tags)) {
+                $texy->htmlPolicy->allowedTags = $tags;
+            } elseif (is_array($tags)) {
+                $texy->htmlPolicy->allowedTags = self::validateAllowedTags($tags);
+            } else {
+                throw new \InvalidArgumentException('htmlPolicy.allowedTags must be a boolean or object.');
+            }
+        }
+
+        if (array_key_exists('allowedClasses', $value)) {
+            $classes = $value['allowedClasses'];
+            if (is_bool($classes)) {
+                $texy->htmlPolicy->allowedClasses = $classes;
+            } elseif (is_array($classes)) {
+                $texy->htmlPolicy->allowedClasses = self::validateStringList(
+                    $classes,
+                    'htmlPolicy.allowedClasses',
+                );
+            } else {
+                throw new \InvalidArgumentException('htmlPolicy.allowedClasses must be a boolean or array.');
+            }
+        }
+
+        if (array_key_exists('allowedStyles', $value)) {
+            $styles = $value['allowedStyles'];
+            if (is_bool($styles)) {
+                $texy->htmlPolicy->allowedStyles = $styles;
+            } elseif (is_array($styles)) {
+                $texy->htmlPolicy->allowedStyles = self::validateStringList(
+                    $styles,
+                    'htmlPolicy.allowedStyles',
+                );
+            } else {
+                throw new \InvalidArgumentException('htmlPolicy.allowedStyles must be a boolean or array.');
+            }
+        }
+    }
+
+    /**
+     * @param array<mixed, mixed> $value
+     * @return array<array<int, string>|bool|string>
+     */
+    private static function validateAllowedTags(array $value): array
+    {
+        $result = [];
+        foreach ($value as $tag => $attrs) {
+            if (!is_string($tag)) {
+                throw new \InvalidArgumentException('htmlPolicy.allowedTags keys must be strings.');
+            }
+
+            if (is_bool($attrs) || is_string($attrs)) {
+                $result[$tag] = $attrs;
+            } elseif (is_array($attrs)) {
+                $list = [];
+                foreach ($attrs as $attr) {
+                    if (!is_string($attr)) {
+                        throw new \InvalidArgumentException(
+                            sprintf('htmlPolicy.allowedTags["%s"] must contain only strings.', $tag),
+                        );
+                    }
+                    $list[] = $attr;
+                }
+                $result[$tag] = $list;
+            } else {
+                throw new \InvalidArgumentException(
+                    sprintf('htmlPolicy.allowedTags["%s"] must be a boolean, string, or array.', $tag),
+                );
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * @param array<mixed, mixed> $value
+     * @return list<string>
+     */
+    private static function validateStringList(array $value, string $path): array
+    {
+        $result = [];
+        foreach ($value as $item) {
+            if (!is_string($item)) {
+                throw new \InvalidArgumentException(sprintf('%s must contain only strings.', $path));
+            }
+            $result[] = $item;
+        }
+        return $result;
+    }
 }
