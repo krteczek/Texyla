@@ -51,4 +51,4 @@ function install(): void {
 
 install();
 
-export type { TexylaEditor, TexylaConfig, TexylaOptions } from './types.js';
+export type { TexylaEditor, TexylaTexyConfig, TexylaOptions } from './types.js';

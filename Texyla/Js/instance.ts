@@ -1,4 +1,4 @@
-import type { TexylaConfig, TexylaEditor, TexylaOptions } from './types.js';
+import type { TexylaConfigPayload, TexylaEditor, TexylaOptions } from './types.js';
 import { Lifecycle } from './lifecycle.js';
 
 /**
@@ -7,7 +7,7 @@ import { Lifecycle } from './lifecycle.js';
  */
 export class Instance implements TexylaEditor {
   readonly textarea: HTMLTextAreaElement;
-  readonly config: TexylaConfig;
+  readonly config: TexylaConfigPayload;
   readonly options: TexylaOptions;
   readonly lifecycle: Lifecycle;
 
@@ -20,7 +20,7 @@ export class Instance implements TexylaEditor {
 
   constructor(
     textarea: HTMLTextAreaElement,
-    config: TexylaConfig,
+    config: TexylaConfigPayload,
     options: TexylaOptions,
     onDestroyed?: (instance: Instance) => void
   ) {

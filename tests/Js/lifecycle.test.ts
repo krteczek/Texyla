@@ -9,9 +9,29 @@ let dom: JSDOM;
 let window: Window;
 let document: Document;
 
+const VALID_CONFIG = {
+  allowedSyntax: [] as string[],
+  warnings: [],
+  config: {
+    locale: 'cs',
+    typography: true,
+    hyphenation: false,
+    hyphenationWordLimit: 0,
+    headingTop: 1,
+    headingIds: true,
+    headingIdPrefix: '',
+    mergeLines: true,
+  },
+  htmlPolicy: {
+    allowedTags: false,
+    allowedClasses: false,
+    allowedStyles: false,
+  },
+};
+
 beforeEach(() => {
   dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
-    url: 'http://localhost/'
+    url: 'http://localhost/',
   });
   window = dom.window as unknown as Window;
   document = window.document;
@@ -21,7 +41,7 @@ beforeEach(() => {
   vi.resetModules();
 });
 
-function makeTextarea(config: object = { allowedSyntax: [] }): HTMLTextAreaElement {
+function makeTextarea(config: object = VALID_CONFIG): HTMLTextAreaElement {
   const textarea = document.createElement('textarea');
   textarea.setAttribute('data-texyla-config', JSON.stringify(config));
   document.body.appendChild(textarea);

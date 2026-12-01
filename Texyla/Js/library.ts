@@ -1,4 +1,4 @@
-import type { TexylaConfig, TexylaEditor, TexylaOptions } from './types.js';
+import type { TexylaConfigPayload, TexylaEditor, TexylaOptions } from './types.js';
 import { Instance } from './instance.js';
 import { readConfigFromTextarea } from './config.js';
 
@@ -21,7 +21,7 @@ export class Library {
       return existing;
     }
 
-    const config: TexylaConfig = readConfigFromTextarea(textarea);
+    const config: TexylaConfigPayload = readConfigFromTextarea(textarea);
 
     // Callback pro úklid evidence — volá se z instance.destroy().
     const instance = new Instance(textarea, config, options, (inst) => {
