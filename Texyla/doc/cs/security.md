@@ -1,62 +1,154 @@
-```markdown
-# Bezpečnost
 
-## `TEXYLA_ENTRY`
+# Bezpečnost Texyly
 
-PHP soubory v balíčku `Texyla/PHP/` (kromě `functions.php`) kontrolují, zda je definována konstanta `TEXYLA_ENTRY`:
+## 1. Účel a odpovědnost
 
-```php
-if (!defined('TEXYLA_ENTRY')) {
-    http_response_code(403);
-    exit;
-}
-```
+Texyla je editor textu založený na syntaxi Texy 4.
 
-**Hostitelská aplikace musí definovat `TEXYLA_ENTRY` ve svém vstupním skriptu** před použitím Texyly:
+Jejím úkolem je umožnit uživateli upravovat text a zobrazovat jeho průběžný náhled. Texyla není systém pro ukládání, správu ani publikování obsahu.
 
-```php
-define('TEXYLA_ENTRY', true);
-require __DIR__ . '/vendor/autoload.php';
-```
+Bezpečnostní odpovědnost je rozdělena mezi Texylu, Texy a hostitelskou aplikaci.
 
-To zabraňuje přímému HTTP přístupu k PHP souborům balíčku.
+### Texyla
 
-**Poznámka:** `functions.php` je výjimka – načítá se přes `composer.json` `files` autoload při každém `require vendor/autoload.php`. Kdyby měl kontrolu, rozbil by se autoload.
+Texyla zajišťuje:
 
-## Výchozí stav: vše zakázáno
+- uživatelské rozhraní editoru,
+- práci s textem v textarea,
+- načítání a kontrolu konfigurace editoru,
+- předávání textu k vytvoření náhledu,
+- zobrazení výsledku náhledu.
 
-`Config::apply()` vždy začíná s **vše zakázáno**:
+Texyla sama neurčuje, zda je obsah vhodný pro publikování.
 
-- `allowedSyntax` = všechny syntaxe `false`
-- `htmlPolicy->allowedTags` = `false`
-- `htmlPolicy->allowedClasses` = `false`
-- `htmlPolicy->allowedStyles` = `false`
+### Texy
 
-Povolí se jen to, co je explicitně v konfiguraci.
+Texy zpracovává vstupní text podle své konfigurace.
 
-## Co endpoint nepodporuje
+Konfigurace Texy určuje, které syntaxe jsou povolené a jak se zpracovávají HTML prvky.
 
-Endpoint **nepřijímá**:
+Texyla nesmí považovat uživatelský text za důvěryhodný pouze proto, že prošel editorem.
 
-- Callbacky (closure)
-- Vlastní renderery
-- Vlastní syntaxe
-- AST průchody
+### Hostitelská aplikace
 
-To znamená, že přes JSON nelze propašovat spustitelný kód. I když útočník pošle nevalidní JSON, endpoint vrátí chybu a nic nespustí.
+Hostitelská aplikace odpovídá za:
 
-## Doporučení pro hostitelskou aplikaci
+- oprávnění uživatele upravovat obsah,
+- ukládání obsahu,
+- rozhodnutí, zda a kde bude obsah publikován,
+- bezpečné produkční vykreslení obsahu,
+- ochranu svých databázových a aplikačních rozhraní.
 
-1. **Definujte `TEXYLA_ENTRY`** ve vstupním skriptu.
-2. **Omezte přístup k endpointu** – pokud možno na stejnou doménu, s CSRF tokenem.
-3. **Používejte bezpečný režim** pro komentáře:
+## 2. Ukládání obsahu
 
-```php
-$texy = new Texy();
-\Texy\Configurator::safeMode($texy);
-```
+Texyla sama obsah neukládá do databáze ani do jiného trvalého úložiště.
 
-4. **Nepovolujte `html/tag`**, pokud nechcete, aby uživatelé psali HTML.
-5. **Nepovolujte `script`** (directives) vždy.
-6. **Používejte `allowedTags`** s minimální sadou tagů a atributů.
-```
+Upravený text zůstává obsahem textarea.
+
+Pokud hostitelská aplikace obsah ukládá, ukládá text z textarea prostřednictvím vlastního ukládacího mechanismu.
+
+Výsledek náhledu není určen k ukládání jako náhrada původního textu.
+
+Hostitelská aplikace musí zachovat rozdíl mezi:
+
+- zdrojovým textem určeným k úpravám,
+- dočasným HTML výsledkem náhledu,
+- produkčně vykresleným obsahem.
+
+## 3. Náhled (Preview)
+
+Náhled je dočasný výsledek zpracování textu pomocí Texy.
+
+Slouží pouze k vizuální kontrole obsahu během editace.
+
+Náhled:
+
+- není produkčním vykreslením,
+- není důkazem, že je obsah bezpečný pro publikování,
+- není určen jako uložená podoba obsahu,
+- nesmí nahrazovat bezpečnostní kontrolu hostitelské aplikace.
+
+Hostitelská aplikace nesmí automaticky považovat HTML z náhledu za důvěryhodný produkční obsah.
+
+Produkční zpracování musí probíhat samostatně podle bezpečnostní politiky hostitelské aplikace.
+
+## 4. Konfigurace syntaxí
+
+Texyla používá registr známých syntaxí:
+
+`Texyla/config/valid-syntax-keys.json`
+
+Tento soubor je společným zdrojem identifikátorů syntaxí pro PHP a TypeScript.
+
+PHP při extrakci konfigurace z Texy:
+
+1. Zjistí, které syntaxe jsou v instanci Texy povolené.
+2. Porovná je s registrem známých syntaxí.
+3. Neznámé syntaxe vyřadí.
+4. O neznámých syntaxích vytvoří varování `unknown-syntax`.
+
+TypeScript při načítání konfigurace:
+
+1. Zkontroluje strukturu seznamu `allowedSyntax`.
+2. Porovná každou položku se stejným registrem.
+3. Odmítne neznámé identifikátory.
+4. Odmítne duplicitní identifikátory.
+
+Neznámá syntaxe se nesmí tiše přijmout.
+
+Při aplikaci konfigurace na Texy PHP rovněž odmítá syntaxe, které nejsou v registru.
+
+## 5. HTML policy
+
+HTML policy určuje, které HTML značky, atributy, třídy a styly může Texy zpracovávat.
+
+Výchozí nastavení musí být restriktivní.
+
+Povolení HTML prvků musí být výslovné a musí vycházet z konfigurace hostitelské aplikace.
+
+Samotná existence HTML policy v konfiguraci neznamená, že je výsledný HTML obsah bezpečný pro libovolné použití.
+
+Hostitelská aplikace odpovídá za to, že konfigurace odpovídá jejímu způsobu použití a bezpečnostním požadavkům.
+
+## 6. Validace konfigurace
+
+Konfigurace předaná JavaScriptové části editoru je nedůvěryhodný vstup.
+
+TypeScript proto kontroluje:
+
+- přítomnost všech povinných částí payloadu,
+- správné datové typy,
+- přesnou strukturu objektů,
+- povolené identifikátory syntaxí,
+- duplicity syntaxí,
+- strukturu varování,
+- vnořené hodnoty HTML policy.
+
+Neplatná konfigurace způsobí chybu inicializace.
+
+Texyla nesmí neplatnou konfiguraci tiše nahradit výchozími hodnotami.
+
+## 7. Produkční vykreslení
+
+Hostitelská aplikace nesmí používat výsledek Preview jako automaticky důvěryhodný produkční HTML výstup.
+
+Produkční vykreslení zajišťuje hostitelská aplikace sama.
+
+Musí při něm použít vlastní konfiguraci Texy a bezpečnostní pravidla odpovídající konkrétnímu kontextu publikování.
+
+Odpovědnost za bezpečné zobrazení obsahu na veřejné stránce zůstává na hostitelské aplikaci.
+
+## 8. Shrnutí bezpečnostních hranic
+
+| Oblast | Odpovědnost |
+|---|---|
+| Editace textu | Texyla |
+| Kontrola konfigurace editoru | Texyla |
+| Zpracování syntaxe Texy | Texy |
+| Dočasný náhled | Texyla + Texy |
+| Ukládání zdrojového textu | Hostitelská aplikace |
+| Oprávnění uživatelů | Hostitelská aplikace |
+| Produkční vykreslení | Hostitelská aplikace |
+| Bezpečnost publikovaného obsahu | Hostitelská aplikace |
+
+Texyla je nástroj pro editaci. Není náhradou bezpečnostních mechanismů hostitelské aplikace.
