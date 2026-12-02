@@ -1,3 +1,4 @@
+
 /**
  * Veřejné typy a datové kontrakty.
  */
@@ -23,9 +24,9 @@ export interface SyntaxAnyRule {
 
 export type SyntaxRule = SyntaxAllRule | SyntaxAnyRule;
 
-/** Varování z PHP — neznámé syntaxe apod. */
+/** Varování předané z PHP. */
 export interface TexylaWarning {
-  code: 'unknown-syntax' | 'unknown-texy-syntax';
+  code: 'unknown-syntax';
   message: string;
   syntax: string;
 }
