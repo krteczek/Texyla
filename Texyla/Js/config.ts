@@ -1,5 +1,5 @@
 
-import {
+import type {
   TexylaConfigPayload,
   TexylaHtmlPolicy,
   TexylaTexyConfig,
@@ -258,12 +258,20 @@ function parseHtmlPolicy(value: unknown): TexylaHtmlPolicy {
  * allowedTags:
  * - boolean
  * - objekt, jehož hodnoty jsou boolean, string nebo pole stringů
+ *
+ * PHP může prázdné pole allowedTags serializovat jako JSON [].
+ * V tomto konkrétním poli představuje prázdné pole prázdnou mapu značek.
+ * Neprázdná pole jsou nadále odmítnuta.
  */
 function parseAllowedTags(
   value: unknown,
 ): TexylaHtmlPolicy['allowedTags'] {
   if (typeof value === 'boolean') {
     return value;
+  }
+
+  if (Array.isArray(value) && value.length === 0) {
+    return {};
   }
 
   if (!isObject(value)) {
