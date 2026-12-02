@@ -1,4 +1,4 @@
-import type { TexylaConfigPayload, TexylaEditor, TexylaOptions } from './types.js';
+import type { TexylaConfigPayload, TexylaEditor, TexylaError, TexylaOptions } from './types.js';
 import { Lifecycle } from './lifecycle.js';
 
 /**
@@ -10,13 +10,15 @@ export class Instance implements TexylaEditor {
   readonly config: TexylaConfigPayload;
   readonly options: TexylaOptions;
   readonly lifecycle: Lifecycle;
-
   /**
    * Callback, který instance zavolá po svém ukončení.
    * Slouží knihovně k úklidu evidence — díky němu funguje
    * editor.destroy() i Texyla.destroy(textarea) stejně.
    */
   private readonly onDestroyed: ((instance: Instance) => void) | undefined;
+  private readonly errors: TexylaError[] = [];
+
+
 
   constructor(
     textarea: HTMLTextAreaElement,
@@ -32,10 +34,15 @@ export class Instance implements TexylaEditor {
   }
 
   /** Synchronní inicializace — volá se z knihovny, ne přímo. */
-  init(): void {
+    init(): void {
     this.lifecycle.transitionTo('initializing');
 
     try {
+      // Převedeme warnings z PHP na chyby instance.
+      for (const warning of this.config.warnings) {
+        this.addError(warning.code, warning.message, 'warning');
+      }
+
       // Sem půjdou kroky 6–10 z lifecycle.md:
       //   - vytvoření DOM struktury editoru
       //   - sestavení toolbaru podle allowedSyntax
@@ -109,11 +116,46 @@ export class Instance implements TexylaEditor {
   }
 
   refreshPreview(): void {
-    // Sem půjde komunikace s PHP endpointem přes AbortController.
-    // Zatím prázdné.
+    // TODO: implementovat v budoucí etapě.
+    // Bude potřebovat:
+    //   - data-endpoint z textarea
+    //   - fetch s AbortController
+    //   - zpracování JSON odpovědi
   }
 
   getElement(): HTMLTextAreaElement {
     return this.textarea;
+  }
+
+    // ── Chyby a varování ──────────────────────────────────────────
+
+  /**
+   * Přidá chybu nebo varování do seznamu instance.
+   *
+   * Chyby žijí pouze v paměti — při obnovení stránky se ztratí.
+   * Žádné cookies, žádné localStorage.
+   */
+  addError(
+    code: string,
+    message: string,
+    severity: 'error' | 'warning' = 'error',
+  ): void {
+    this.errors.push({
+      code,
+      message,
+      severity,
+      timestamp: Date.now(),
+    });
+    // TODO: notifikovat UI (error button) — věc budoucí etapy.
+  }
+
+  /** Vrátí seznam chyb a varování (kopie). */
+  getErrors(): ReadonlyArray<TexylaError> {
+    return Object.freeze([...this.errors]);
+  }
+
+  /** Vymaže seznam chyb a varování. */
+  clearErrors(): void {
+    this.errors.length = 0;
   }
 }

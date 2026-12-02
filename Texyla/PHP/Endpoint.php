@@ -96,6 +96,9 @@ final class Endpoint
         return new EndpointRequest($text, $texyConfigRaw);
     }
 
+    // warnings v odpovědi endpointu jsou vždy prázdné.
+    // Varování z Config::extract() (neznámé syntaxe) se týkají
+    // inicializace editoru, ne renderu.
     private function emitSuccess(string $html): void
     {
         $this->emit(200, [

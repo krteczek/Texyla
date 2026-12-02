@@ -31,6 +31,18 @@ export interface TexylaWarning {
   syntax: string;
 }
 
+/** Chyba nebo varování vzniklá při běhu Texyly. */
+export interface TexylaError {
+  /** Kód chyby (např. 'MISSING_ENDPOINT', 'ENDPOINT_HTTP_ERROR'). */
+  code: string;
+  /** Lidsky čitelná zpráva. */
+  message: string;
+  /** Závažnost — 'error' (červená) nebo 'warning' (žlutá). */
+  severity: 'error' | 'warning';
+  /** Čas vzniku (ms od epochy). */
+  timestamp: number;
+}
+
 /** Blok `config` z PHP `Config::extract()`. */
 export interface TexylaTexyConfig {
   locale: string;
@@ -71,4 +83,6 @@ export interface TexylaEditor {
   refreshPreview(): void;
   getElement(): HTMLTextAreaElement;
   destroy(): void;
+  /** Vrátí seznam chyb a varování vzniklých při běhu instance. */
+  getErrors(): ReadonlyArray<TexylaError>;
 }

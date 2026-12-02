@@ -1,4 +1,4 @@
-import type { TexylaConfigPayload, TexylaEditor, TexylaOptions } from './types.js';
+import type { TexylaConfigPayload, TexylaEditor, TexylaError, TexylaOptions } from './types.js';
 import { Instance } from './instance.js';
 import { readConfigFromTextarea } from './config.js';
 
@@ -9,6 +9,7 @@ import { readConfigFromTextarea } from './config.js';
 export class Library {
   private readonly instancesByTextarea = new WeakMap<HTMLTextAreaElement, Instance>();
   private readonly instances: Instance[] = [];
+  private readonly globalErrors: TexylaError[] = [];
 
   init(textarea: HTMLTextAreaElement, options: TexylaOptions = {}): TexylaEditor {
     if (!(textarea instanceof HTMLTextAreaElement)) {
@@ -53,7 +54,13 @@ export class Library {
         created.push(instance);
       } catch (err) {
         // Chyba jedné textarea nesmí zastavit ostatní.
-        // Zatím jen vypíšeme — přesný kontrakt chyb doplníme.
+        const message = err instanceof Error ? err.message : String(err);
+        this.globalErrors.push({
+          code: 'INIT_FAILED',
+          message,
+          severity: 'error',
+          timestamp: Date.now(),
+        });
         console.error('Texyla.initAll: inicializace textarea selhala:', textarea, err);
       }
     }
@@ -101,5 +108,15 @@ export class Library {
     if (idx !== -1) {
       this.instances.splice(idx, 1);
     }
+  }
+
+  /** Vrátí globální chyby knihovny (např. z initAll). */
+  getGlobalErrors(): ReadonlyArray<TexylaError> {
+    return Object.freeze([...this.globalErrors]);
+  }
+
+  /** Vymaže globální chyby knihovny. */
+  clearGlobalErrors(): void {
+    this.globalErrors.length = 0;
   }
 }

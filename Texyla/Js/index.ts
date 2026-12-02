@@ -13,6 +13,8 @@ interface TexylaGlobal {
   getInstances(): ReadonlyArray<object>;
   destroy(textarea: HTMLTextAreaElement): void;
   destroyAll(): void;
+  /** Vrátí globální chyby knihovny (např. z initAll). */
+  getGlobalErrors(): ReadonlyArray<object>;
 }
 
 const VERSION = '0.2.0';
@@ -43,7 +45,8 @@ function install(): void {
     getInstance: (textarea) => library.getInstance(textarea),
     getInstances: () => library.getInstances(),
     destroy: (textarea) => library.destroy(textarea),
-    destroyAll: () => library.destroyAll()
+    destroyAll: () => library.destroyAll(),
+    getGlobalErrors: () => library.getGlobalErrors(),
   };
 
   window.Texyla = api;
@@ -51,4 +54,9 @@ function install(): void {
 
 install();
 
-export type { TexylaEditor, TexylaTexyConfig, TexylaOptions } from './types.js';
+export type {
+  TexylaEditor,
+  TexylaError,
+  TexylaTexyConfig,
+  TexylaOptions,
+} from './types.js';

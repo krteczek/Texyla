@@ -100,11 +100,18 @@ final class Config
                 'mergeLines' => $texy->config->mergeLines,
             ],
             'htmlPolicy' => [
-                'allowedTags' => $texy->htmlPolicy->allowedTags,
-                'allowedClasses' => $texy->htmlPolicy->allowedClasses,
+                'allowedTags' => self::ensureObject($texy->htmlPolicy->allowedTags),                'allowedClasses' => $texy->htmlPolicy->allowedClasses,
                 'allowedStyles' => $texy->htmlPolicy->allowedStyles,
             ],
         ];
+    }
+
+    private static function ensureObject(mixed $value): mixed
+    {
+        if (is_array($value) && $value === []) {
+            return new \stdClass();
+        }
+        return $value;
     }
 
     /**
