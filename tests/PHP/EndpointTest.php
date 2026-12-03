@@ -1,3 +1,4 @@
+
 <?php
 
 declare(strict_types=1);
@@ -17,8 +18,18 @@ final class EndpointTest extends TestCase
     private function runEndpoint(array $request): CapturingResponseEmitter
     {
         $json = json_encode($request, JSON_THROW_ON_ERROR);
+
+        return $this->runEndpointWithRawBody($json);
+    }
+
+    private function runEndpointWithRawBody(string $body): CapturingResponseEmitter
+    {
         $output = new CapturingResponseEmitter();
-        $endpoint = new Endpoint(new StringRequestBodyReader($json), $output);
+        $endpoint = new Endpoint(
+            new StringRequestBodyReader($body),
+            $output,
+        );
+
         $endpoint->handle();
 
         return $output;
@@ -30,7 +41,13 @@ final class EndpointTest extends TestCase
     private function decodeResponse(CapturingResponseEmitter $output): array
     {
         self::assertNotNull($output->body);
-        $decoded = json_decode($output->body, true, flags: JSON_THROW_ON_ERROR);
+
+        $decoded = json_decode(
+            $output->body,
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
         self::assertIsArray($decoded);
 
         /** @var array<string, mixed> $decoded */
@@ -40,14 +57,21 @@ final class EndpointTest extends TestCase
     /**
      * @param array<string, mixed> $response
      */
-    private function assertErrorCode(array $response, string $expectedCode): void
-    {
+    private function assertErrorCode(
+        array $response,
+        string $expectedCode,
+    ): void {
         self::assertFalse($response['success']);
+        self::assertNull($response['html']);
         self::assertIsArray($response['errors']);
         self::assertArrayHasKey(0, $response['errors']);
         self::assertIsArray($response['errors'][0]);
         self::assertArrayHasKey('code', $response['errors'][0]);
-        self::assertSame($expectedCode, $response['errors'][0]['code']);
+
+        self::assertSame(
+            $expectedCode,
+            $response['errors'][0]['code'],
+        );
     }
 
     public function testSuccessWithEmptyText(): void
@@ -59,7 +83,9 @@ final class EndpointTest extends TestCase
         ]);
 
         self::assertSame(200, $output->statusCode);
+
         $response = $this->decodeResponse($output);
+
         self::assertTrue($response['success']);
         self::assertIsString($response['html']);
         self::assertSame([], $response['errors']);
@@ -76,7 +102,9 @@ final class EndpointTest extends TestCase
         ]);
 
         self::assertSame(200, $output->statusCode);
+
         $response = $this->decodeResponse($output);
+
         self::assertTrue($response['success']);
         self::assertIsString($response['html']);
         self::assertStringContainsString('<h1>', $response['html']);
@@ -92,6 +120,7 @@ final class EndpointTest extends TestCase
         ]);
 
         $response = $this->decodeResponse($output);
+
         self::assertTrue($response['success']);
         self::assertIsString($response['html']);
         self::assertStringNotContainsString('<h1>', $response['html']);
@@ -99,23 +128,23 @@ final class EndpointTest extends TestCase
 
     public function testInvalidJson(): void
     {
-        $output = new CapturingResponseEmitter();
-        $endpoint = new Endpoint(new StringRequestBodyReader('{not json'), $output);
-        $endpoint->handle();
+        $output = $this->runEndpointWithRawBody('{not json');
 
         self::assertSame(400, $output->statusCode);
+
         $response = $this->decodeResponse($output);
+
         $this->assertErrorCode($response, 'INVALID_JSON');
     }
 
     public function testEmptyBody(): void
     {
-        $output = new CapturingResponseEmitter();
-        $endpoint = new Endpoint(new StringRequestBodyReader(''), $output);
-        $endpoint->handle();
+        $output = $this->runEndpointWithRawBody('');
 
         self::assertSame(400, $output->statusCode);
+
         $response = $this->decodeResponse($output);
+
         $this->assertErrorCode($response, 'INVALID_REQUEST');
     }
 
@@ -128,20 +157,25 @@ final class EndpointTest extends TestCase
         ]);
 
         self::assertSame(400, $output->statusCode);
+
         $response = $this->decodeResponse($output);
+
         $this->assertErrorCode($response, 'UNSUPPORTED_VERSION');
     }
 
-    public function testMissingText(): void
+    public function testMissingTextIsAcceptedAsEmptyString(): void
     {
         $output = $this->runEndpoint([
             'version' => 1,
             'texyConfig' => [],
         ]);
 
-        self::assertSame(400, $output->statusCode);
+        self::assertSame(200, $output->statusCode);
+
         $response = $this->decodeResponse($output);
-        $this->assertErrorCode($response, 'INVALID_REQUEST');
+
+        self::assertTrue($response['success']);
+        self::assertSame('', $response['html']);
     }
 
     public function testMissingTexyConfig(): void
@@ -152,7 +186,9 @@ final class EndpointTest extends TestCase
         ]);
 
         self::assertSame(400, $output->statusCode);
+
         $response = $this->decodeResponse($output);
+
         $this->assertErrorCode($response, 'INVALID_REQUEST');
     }
 
@@ -167,8 +203,56 @@ final class EndpointTest extends TestCase
         ]);
 
         self::assertSame(400, $output->statusCode);
+
         $response = $this->decodeResponse($output);
+
         $this->assertErrorCode($response, 'INVALID_CONFIG');
+    }
+
+    public function testRequestBodyExceedingLimitReturns413(): void
+    {
+        $body = str_repeat('x', TEXYLA_MAX_REQUEST_SIZE + 1);
+
+        $output = $this->runEndpointWithRawBody($body);
+
+        self::assertSame(413, $output->statusCode);
+
+        $response = $this->decodeResponse($output);
+
+        $this->assertErrorCode($response, 'REQUEST_TOO_LARGE');
+    }
+
+    public function testInputTextExceedingLimitReturns413(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => str_repeat('a', TEXYLA_MAX_INPUT_LENGTH + 1),
+            'texyConfig' => [],
+        ]);
+
+        self::assertSame(413, $output->statusCode);
+
+        $response = $this->decodeResponse($output);
+
+        $this->assertErrorCode($response, 'INPUT_TOO_LARGE');
+    }
+
+    public function testInputLengthUsesCharactersInsteadOfBytes(): void
+    {
+        $text = str_repeat('á', 1000);
+
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => $text,
+            'texyConfig' => [],
+        ]);
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->decodeResponse($output);
+
+        self::assertTrue($response['success']);
+        self::assertIsString($response['html']);
     }
 
     public function testRenderMethodUsesSameConfig(): void
