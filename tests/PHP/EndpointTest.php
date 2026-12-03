@@ -185,6 +185,32 @@ final class EndpointTest extends TestCase
         $this->assertErrorCode($response, 'INVALID_JSON');
     }
 
+    public function testRootJsonArrayIsRejected(): void
+    {
+        $output = $this->runEndpointWithRawBody('[]');
+
+        self::assertSame(400, $output->statusCode);
+
+        $response = $this->decodeResponse($output);
+
+        $this->assertErrorCode($response, 'INVALID_REQUEST');
+    }
+
+    public function testTexyConfigArrayIsRejected(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => 'Testovací text',
+            'texyConfig' => [],
+        ]);
+
+        self::assertSame(400, $output->statusCode);
+
+        $response = $this->decodeResponse($output);
+
+        $this->assertErrorCode($response, 'INVALID_REQUEST');
+    }
+
     public function testEmptyBody(): void
     {
         $output = $this->runEndpointWithRawBody('');
@@ -391,4 +417,58 @@ final class EndpointTest extends TestCase
         self::assertStringContainsString('<h1>', $html);
         self::assertStringContainsString('Nadpis', $html);
     }
+
+
+    public function testEmptyTextSkipsConfigValidation(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => '',
+            'texyConfig' => (object) [
+                'allowedSyntax' => 'invalid',
+            ],
+        ]);
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertSame('', $response['html']);
+        self::assertSame(
+            [
+                'error' => [],
+                'warning' => [],
+            ],
+            $response['messages'],
+        );
+    }
+
+    public function testWhitespaceOnlyTextSkipsConfigValidation(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => "   \n\t \r\n ",
+            'texyConfig' => (object) [
+                'allowedSyntax' => 'invalid',
+            ],
+        ]);
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertSame('', $response['html']);
+        self::assertSame(
+            [
+                'error' => [],
+                'warning' => [],
+            ],
+            $response['messages'],
+        );
+    }
+
 }

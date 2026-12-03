@@ -87,5 +87,6 @@ $attributesClassic = Texyla\editor()->getAttributes($texyDemo, $endpoint, 'class
     <?php endforeach ?>><?= htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></textarea>
 
     <script src="Texyla/Js/texyla.js?v=<?= filemtime(__DIR__ . '/Texyla/Js/texyla.js') ?>"></script>
+
 </body>
 </html>

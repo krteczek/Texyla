@@ -50,6 +50,15 @@ function install(): void {
   };
 
   window.Texyla = api;
+
+  // V index.ts, na konci install()
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      window.Texyla?.initAll();
+    });
+  } else {
+    window.Texyla?.initAll();
+  }
 }
 
 install();

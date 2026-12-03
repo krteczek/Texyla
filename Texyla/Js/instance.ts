@@ -7,6 +7,7 @@ import type {
 } from './types.js';
 import { Lifecycle } from './lifecycle.js';
 import { requestPreview, EndpointClientError } from './endpoint-client.js';
+import { buildToolbar } from './toolbar.js';
 
 /**
  * Jedna instance editoru. Navenek implementuje TexylaEditor,
@@ -24,6 +25,11 @@ export class Instance implements TexylaEditor {
   private readonly endpoint: string | null;
   private abortController: AbortController | null = null;
   private requestCounter = 0;
+
+  /** Vytvořený wrapper (obsahuje toolbar + textarea). */
+  private wrapper: HTMLElement | null = null;
+  /** Vytvořený toolbar. */
+  private toolbar: HTMLElement | null = null;
 
   constructor(
     textarea: HTMLTextAreaElement,
@@ -43,6 +49,7 @@ export class Instance implements TexylaEditor {
     this.lifecycle.transitionTo('initializing');
 
     try {
+      // Převod warnings z PHP na chyby instance.
       for (const warning of this.config.warnings) {
         this.addError(
           warning.code,
@@ -61,6 +68,8 @@ export class Instance implements TexylaEditor {
           'instance',
         );
       }
+
+      this.buildDom();
 
       this.lifecycle.transitionTo('ready');
     } catch (err) {
@@ -82,6 +91,8 @@ export class Instance implements TexylaEditor {
     try {
       this.abortController?.abort();
       this.abortController = null;
+
+      this.destroyDom();
     } catch (err) {
       cleanupError = err;
     }
@@ -97,6 +108,58 @@ export class Instance implements TexylaEditor {
   private cleanupAfterFailedInit(): void {
     this.abortController?.abort();
     this.abortController = null;
+    this.destroyDom();
+  }
+
+  // ── DOM ──────────────────────────────────────────────────────
+
+  private buildDom(): void {
+    // Wrapper kolem textarea.
+    const wrapper = document.createElement('div');
+    wrapper.className = 'texyla-wrapper';
+
+    // Vložit wrapper před textarea.
+    const parent = this.textarea.parentNode;
+    if (parent === null) {
+      throw new Error(
+        'Texyla: textarea nemá rodičovský element, nelze vytvořit editor.',
+      );
+    }
+    parent.insertBefore(wrapper, this.textarea);
+
+    // Přesunout textarea do wrapperu.
+    wrapper.appendChild(this.textarea);
+
+    // Toolbar.
+    const toolbar = buildToolbar(
+      wrapper,
+      this.config,
+      this.textarea,
+      (code, message) => {
+        this.addError(code, message, 'error', 'instance');
+      },
+    );
+
+    // Přesunout toolbar před textarea (toolbar nahoře).
+    wrapper.insertBefore(toolbar, this.textarea);
+
+    this.wrapper = wrapper;
+    this.toolbar = toolbar;
+  }
+
+  private destroyDom(): void {
+    // Odstranit toolbar.
+    if (this.toolbar !== null) {
+      this.toolbar.remove();
+      this.toolbar = null;
+    }
+
+    // Vrátit textarea zpět na původní místo (před wrapper).
+    if (this.wrapper !== null && this.wrapper.parentNode !== null) {
+      this.wrapper.parentNode.insertBefore(this.textarea, this.wrapper);
+      this.wrapper.remove();
+      this.wrapper = null;
+    }
   }
 
   // ── Veřejné API instance ──────────────────────────────────────
