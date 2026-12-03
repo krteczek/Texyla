@@ -119,7 +119,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => '',
-            'texyConfig' => [],
+            'texyConfig' => (object) [],
         ]);
 
         self::assertSame(200, $output->statusCode);
@@ -144,7 +144,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => "Nadpis\n======",
-            'texyConfig' => [
+            'texyConfig' => (object) [
                 'allowedSyntax' => ['heading/underlined'],
             ],
         ]);
@@ -164,7 +164,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => "Nadpis\n======",
-            'texyConfig' => [],
+            'texyConfig' => (object) [],
         ]);
 
         $response = $this->assertSuccessfulResponse(
@@ -201,7 +201,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 999,
             'text' => '',
-            'texyConfig' => [],
+            'texyConfig' => (object) [],
         ]);
 
         self::assertSame(400, $output->statusCode);
@@ -215,7 +215,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint([
             'version' => 1,
-            'texyConfig' => [],
+            'texyConfig' => (object) [],
         ]);
 
         self::assertSame(200, $output->statusCode);
@@ -246,7 +246,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => 'Testovací text',
-            'texyConfig' => [
+            'texyConfig' => (object) [
                 'allowedSyntax' => 'heading',
             ],
         ]);
@@ -274,7 +274,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => 'Testovací text',
-            'texyConfig' => [
+            'texyConfig' => (object) [
                 'unknownOption' => true,
             ],
         ]);
@@ -304,9 +304,9 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => 'Testovací text',
-            'texyConfig' => [
+            'texyConfig' => (object) [
                 'unknownOption' => true,
-                'config' => [
+                'config' => (object) [
                     'unknownConfigOption' => true,
                 ],
             ],
@@ -350,7 +350,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => str_repeat('a', TEXYLA_MAX_INPUT_LENGTH + 1),
-            'texyConfig' => [],
+            'texyConfig' => (object) [],
         ]);
 
         self::assertSame(413, $output->statusCode);
@@ -367,7 +367,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => $text,
-            'texyConfig' => [],
+            'texyConfig' => (object) [],
         ]);
 
         self::assertSame(200, $output->statusCode);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Texyla;
 
+use stdClass;
 use Texy\Texy;
 use Texyla\Http\PhpInputStream;
 use Texyla\Http\PhpResponseEmitter;
@@ -77,7 +78,6 @@ final class Endpoint
 
             $this->emitSuccess($html, $messages);
         } catch (EndpointException $e) {
-            // Pokud výjimka nese interní detail, zalogujeme ho.
             if ($e->hasInternalMessage()) {
                 $this->logInternalMessage($e, $securityConfig);
             }
@@ -103,9 +103,6 @@ final class Endpoint
     /**
      * Vyrenderuje text přes Texy 4 s danou konfigurací.
      *
-     * Zprávy o konfiguraci nejsou součástí návratové hodnoty.
-     * Pro HTTP endpoint se používá renderWithMessages().
-     *
      * @param array<string, mixed> $texyConfig
      */
     public function render(string $text, array $texyConfig): string
@@ -125,8 +122,6 @@ final class Endpoint
     /**
      * Vyrenderuje text a předá zprávy o konfiguraci volajícímu.
      *
-     * Prázdný text vrací prázdné HTML bez spuštění Texy.
-     *
      * @param array<string, mixed> $texyConfig
      * @param array{
      *     error: list<array{code: string, message: string}>,
@@ -138,7 +133,6 @@ final class Endpoint
         array $texyConfig,
         array &$messages,
     ): string {
-        // Prázdný text — vrátíme prázdné HTML bez spuštění Texy.
         if ($text === '') {
             return '';
         }
@@ -181,9 +175,6 @@ final class Endpoint
         \Throwable $error,
         ?SecurityConfiguration $securityConfig,
     ): void {
-        // Pokud securityConfig není k dispozici (např. selhalo
-        // SecurityConfiguration::fromConstants()), logujeme vždy.
-        // Jinak respektujeme shouldLogErrors().
         if ($securityConfig !== null && !$securityConfig->shouldLogErrors()) {
             return;
         }
@@ -196,9 +187,6 @@ final class Endpoint
         );
     }
 
-    /**
-     * Zaloguje interní detail EndpointException (pokud je k dispozici).
-     */
     private function logInternalMessage(
         EndpointException $e,
         ?SecurityConfiguration $securityConfig,
@@ -227,7 +215,6 @@ final class Endpoint
         try {
             $data = json_decode(
                 $raw,
-                true,
                 flags: JSON_THROW_ON_ERROR,
             );
         } catch (\JsonException $e) {
@@ -237,14 +224,14 @@ final class Endpoint
             );
         }
 
-        if (!is_array($data)) {
+        if (!$data instanceof stdClass) {
             throw new EndpointException(
                 'INVALID_REQUEST',
                 'Request must be a JSON object.',
             );
         }
 
-        $version = $data['version'] ?? null;
+        $version = $data->version ?? null;
 
         if ($version !== self::CONTRACT_VERSION) {
             throw new EndpointException(
@@ -253,12 +240,10 @@ final class Endpoint
             );
         }
 
-        // Chybějící "text" je prázdný řetězec,
-        // explicitní null je chyba (musí být string).
-        if (!array_key_exists('text', $data)) {
+        if (!property_exists($data, 'text')) {
             $text = '';
-        } elseif (is_string($data['text'])) {
-            $text = $data['text'];
+        } elseif (is_string($data->text)) {
+            $text = $data->text;
         } else {
             throw new EndpointException(
                 'INVALID_REQUEST',
@@ -266,25 +251,57 @@ final class Endpoint
             );
         }
 
-        $texyConfigRaw = $data['texyConfig'] ?? null;
+        $texyConfigRaw = $data->texyConfig ?? null;
 
-        if (!is_array($texyConfigRaw)) {
+        if (!$texyConfigRaw instanceof stdClass) {
             throw new EndpointException(
                 'INVALID_REQUEST',
                 'Field "texyConfig" must be an object.',
             );
         }
 
-        /** @var array<string, mixed> $texyConfigRaw */
-        return new EndpointRequest($text, $texyConfigRaw);
+        return new EndpointRequest(
+            $text,
+            $this->convertJsonObjectToArray($texyConfigRaw),
+        );
+    }
+
+/**
+ * Převede JSON objekt na asociativní pole.
+ *
+ * Vnořené objekty se převedou také.
+ * JSON pole zůstávají PHP poli.
+ *
+ * @return array<string, mixed>
+ */
+private function convertJsonObjectToArray(stdClass $object): array
+{
+    /** @var array<string, mixed> $result */
+    $result = get_object_vars($object);
+
+    foreach ($result as $key => $value) {
+        $result[$key] = $this->convertJsonValue($value);
+    }
+
+    return $result;
+}
+
+    private function convertJsonValue(mixed $value): mixed
+    {
+        if ($value instanceof stdClass) {
+            return $this->convertJsonObjectToArray($value);
+        }
+
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $value[$key] = $this->convertJsonValue($item);
+            }
+        }
+
+        return $value;
     }
 
     /**
-     * Úspěšné renderování může obsahovat konfigurační chyby.
-     *
-     * HTTP 422 znamená, že některé konfigurační položky nebyly použity.
-     * HTML je přesto k dispozici a success zůstává true.
-     *
      * @param array{
      *     error: list<array{code: string, message: string}>,
      *     warning: list<array{code: string, message: string}>
@@ -303,8 +320,6 @@ final class Endpoint
     }
 
     /**
-     * Chybová odpověď zachová již nashromážděné zprávy.
-     *
      * @param array{
      *     error: list<array{code: string, message: string}>,
      *     warning: list<array{code: string, message: string}>
