@@ -1,3 +1,4 @@
+
 <?php
 
 declare(strict_types=1);
@@ -27,16 +28,44 @@ final class Endpoint
 
     public function handle(): void
     {
-        $raw = $this->input->read();
-
         try {
+            $this->validateSecurityConfiguration();
+
+            $raw = $this->input->read();
+
+            if (strlen($raw) > TEXYLA_MAX_REQUEST_SIZE) {
+                $this->emitError(
+                    413,
+                    'REQUEST_TOO_LARGE',
+                    'Request body exceeds the allowed size.',
+                );
+                return;
+            }
+
             $request = $this->parseRequest($raw);
+
+            if ($this->getCharacterLength($request->text) > TEXYLA_MAX_INPUT_LENGTH) {
+                $this->emitError(
+                    413,
+                    'INPUT_TOO_LARGE',
+                    'Input text exceeds the allowed length.',
+                );
+                return;
+            }
+
             $html = $this->render($request->text, $request->texyConfig);
+
             $this->emitSuccess($html);
         } catch (EndpointException $e) {
             $this->emitError(400, $e->errorCode, $e->getMessage());
         } catch (\Throwable $e) {
-            $this->emitError(500, 'INTERNAL_ERROR', 'Internal error: ' . $e->getMessage());
+            $this->logError($e);
+
+            $this->emitError(
+                500,
+                'INTERNAL_ERROR',
+                'An internal error occurred.',
+            );
         }
     }
 
@@ -64,6 +93,77 @@ final class Endpoint
         }
     }
 
+    private function validateSecurityConfiguration(): void
+    {
+        if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
+            throw new \RuntimeException(
+                'Missing TEXYLA_MAX_REQUEST_SIZE configuration.'
+            );
+        }
+
+        if (
+            !is_int(TEXYLA_MAX_REQUEST_SIZE)
+            || TEXYLA_MAX_REQUEST_SIZE < 1
+            || TEXYLA_MAX_REQUEST_SIZE >= PHP_INT_MAX
+        ) {
+            throw new \RuntimeException(
+                'Invalid TEXYLA_MAX_REQUEST_SIZE configuration.'
+            );
+        }
+
+        if (!defined('TEXYLA_MAX_INPUT_LENGTH')) {
+            throw new \RuntimeException(
+                'Missing TEXYLA_MAX_INPUT_LENGTH configuration.'
+            );
+        }
+
+        if (
+            !is_int(TEXYLA_MAX_INPUT_LENGTH)
+            || TEXYLA_MAX_INPUT_LENGTH < 1
+        ) {
+            throw new \RuntimeException(
+                'Invalid TEXYLA_MAX_INPUT_LENGTH configuration.'
+            );
+        }
+
+        if (!defined('TEXYLA_LOG_ERRORS')) {
+            throw new \RuntimeException(
+                'Missing TEXYLA_LOG_ERRORS configuration.'
+            );
+        }
+
+        if (!is_bool(TEXYLA_LOG_ERRORS)) {
+            throw new \RuntimeException(
+                'Invalid TEXYLA_LOG_ERRORS configuration.'
+            );
+        }
+    }
+
+    private function getCharacterLength(string $text): int
+    {
+        $length = preg_match_all('/./us', $text);
+
+        if ($length === false) {
+            throw new \RuntimeException(
+                'Unable to determine input text length.'
+            );
+        }
+
+        return $length;
+    }
+
+    private function logError(\Throwable $error): void
+    {
+        if (defined('TEXYLA_LOG_ERRORS') && TEXYLA_LOG_ERRORS === true) {
+            error_log(
+                '[TEXYLA][ERROR] '
+                . $error::class
+                . ': '
+                . $error->getMessage()
+            );
+        }
+    }
+
     private function parseRequest(string $raw): EndpointRequest
     {
         if ($raw === '') {
@@ -73,7 +173,7 @@ final class Endpoint
         try {
             $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
-            throw new EndpointException('INVALID_JSON', 'Invalid JSON: ' . $e->getMessage());
+            throw new EndpointException('INVALID_JSON', 'Invalid JSON.');
         }
 
         if (!is_array($data)) {
@@ -81,19 +181,22 @@ final class Endpoint
         }
 
         $version = $data['version'] ?? null;
+
         if ($version !== self::CONTRACT_VERSION) {
             throw new EndpointException(
                 'UNSUPPORTED_VERSION',
-                sprintf('Unsupported contract version: %s', var_export($version, true)),
+                'Unsupported contract version.',
             );
         }
 
-        $text = $data['text'] ?? null;
+        $text = $data['text'] ?? '';
+
         if (!is_string($text)) {
             throw new EndpointException('INVALID_REQUEST', 'Field "text" must be a string.');
         }
 
         $texyConfigRaw = $data['texyConfig'] ?? null;
+
         if (!is_array($texyConfigRaw)) {
             throw new EndpointException('INVALID_REQUEST', 'Field "texyConfig" must be an object.');
         }
@@ -102,9 +205,8 @@ final class Endpoint
         return new EndpointRequest($text, $texyConfigRaw);
     }
 
-    // warnings v odpovědi endpointu jsou vždy prázdné.
-    // Varování z Config::extract() (neznámé syntaxe) se týkají
-    // inicializace editoru, ne renderu.
+    // Varování z Config::extract() se týkají inicializace editoru,
+    // nikoliv samotného renderování.
     private function emitSuccess(string $html): void
     {
         $this->emit(200, [
@@ -134,7 +236,15 @@ final class Endpoint
      */
     private function emit(int $status, array $data): void
     {
-        $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $this->output->emit($status, ['Content-Type' => 'application/json; charset=utf-8'], $json);
+        $json = json_encode(
+            $data,
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        );
+
+        $this->output->emit(
+            $status,
+            ['Content-Type' => 'application/json; charset=utf-8'],
+            $json,
+        );
     }
 }
