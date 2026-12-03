@@ -78,6 +78,42 @@ final class EndpointTest extends TestCase
         );
     }
 
+    /**
+     * Ověří úspěšnou odpověď a vrátí ji s konkrétním typem.
+     *
+     * @param array<string, mixed> $response
+     *
+     * @return array{
+     *     success: true,
+     *     html: string,
+     *     messages: array{
+     *         error: list<array{code: string, message: string}>,
+     *         warning: list<array{code: string, message: string}>
+     *     }
+     * }
+     */
+    private function assertSuccessfulResponse(array $response): array
+    {
+        self::assertTrue($response['success']);
+        self::assertIsString($response['html']);
+
+        self::assertIsArray($response['messages']);
+        self::assertIsArray($response['messages']['error']);
+        self::assertIsArray($response['messages']['warning']);
+
+        /**
+         * @var array{
+         *     success: true,
+         *     html: string,
+         *     messages: array{
+         *         error: list<array{code: string, message: string}>,
+         *         warning: list<array{code: string, message: string}>
+         *     }
+         * } $response
+         */
+        return $response;
+    }
+
     public function testSuccessWithEmptyText(): void
     {
         $output = $this->runEndpoint([
@@ -88,10 +124,10 @@ final class EndpointTest extends TestCase
 
         self::assertSame(200, $output->statusCode);
 
-        $response = $this->decodeResponse($output);
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
 
-        self::assertTrue($response['success']);
-        self::assertIsString($response['html']);
         self::assertSame('', $response['html']);
 
         self::assertSame(
@@ -115,10 +151,10 @@ final class EndpointTest extends TestCase
 
         self::assertSame(200, $output->statusCode);
 
-        $response = $this->decodeResponse($output);
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
 
-        self::assertTrue($response['success']);
-        self::assertIsString($response['html']);
         self::assertStringContainsString('<h1>', $response['html']);
         self::assertStringContainsString('Nadpis', $response['html']);
     }
@@ -131,10 +167,10 @@ final class EndpointTest extends TestCase
             'texyConfig' => [],
         ]);
 
-        $response = $this->decodeResponse($output);
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
 
-        self::assertTrue($response['success']);
-        self::assertIsString($response['html']);
         self::assertStringNotContainsString('<h1>', $response['html']);
     }
 
@@ -184,9 +220,10 @@ final class EndpointTest extends TestCase
 
         self::assertSame(200, $output->statusCode);
 
-        $response = $this->decodeResponse($output);
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
 
-        self::assertTrue($response['success']);
         self::assertSame('', $response['html']);
     }
 
@@ -204,21 +241,95 @@ final class EndpointTest extends TestCase
         $this->assertErrorCode($response, 'INVALID_REQUEST');
     }
 
-    public function testInvalidAllowedSyntaxValue(): void
+    public function testInvalidAllowedSyntaxStructureReturns422(): void
     {
         $output = $this->runEndpoint([
             'version' => 1,
-            'text' => '',
+            'text' => 'Testovací text',
             'texyConfig' => [
-                'allowedSyntax' => ['heading'],
+                'allowedSyntax' => 'heading',
             ],
         ]);
 
-        self::assertSame(400, $output->statusCode);
+        self::assertSame(422, $output->statusCode);
 
-        $response = $this->decodeResponse($output);
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
 
-        $this->assertErrorCode($response, 'INVALID_CONFIG');
+        self::assertStringContainsString(
+            'Testovací text',
+            $response['html'],
+        );
+
+        self::assertNotEmpty($response['messages']['error']);
+        self::assertSame(
+            'INVALID_ALLOWED_SYNTAX',
+            $response['messages']['error'][0]['code'],
+        );
+    }
+
+    public function testUnknownConfigOptionProducesWarning(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => 'Testovací text',
+            'texyConfig' => [
+                'unknownOption' => true,
+            ],
+        ]);
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertStringContainsString(
+            'Testovací text',
+            $response['html'],
+        );
+
+        self::assertSame([], $response['messages']['error']);
+        self::assertCount(1, $response['messages']['warning']);
+
+        self::assertSame(
+            'UNKNOWN_CONFIG_OPTION',
+            $response['messages']['warning'][0]['code'],
+        );
+    }
+
+    public function testMultipleWarningsArePreserved(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => 'Testovací text',
+            'texyConfig' => [
+                'unknownOption' => true,
+                'config' => [
+                    'unknownConfigOption' => true,
+                ],
+            ],
+        ]);
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertSame([], $response['messages']['error']);
+        self::assertCount(2, $response['messages']['warning']);
+
+        self::assertSame(
+            'UNKNOWN_CONFIG_OPTION',
+            $response['messages']['warning'][0]['code'],
+        );
+
+        self::assertSame(
+            'UNKNOWN_TEXY_CONFIG_OPTION',
+            $response['messages']['warning'][1]['code'],
+        );
     }
 
     public function testRequestBodyExceedingLimitReturns413(): void
@@ -261,10 +372,9 @@ final class EndpointTest extends TestCase
 
         self::assertSame(200, $output->statusCode);
 
-        $response = $this->decodeResponse($output);
-
-        self::assertTrue($response['success']);
-        self::assertIsString($response['html']);
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
     }
 
     public function testRenderMethodUsesSameConfig(): void

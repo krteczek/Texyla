@@ -38,6 +38,7 @@ final class Config
 
         $path = __DIR__ . '/../config/valid-syntax-keys.json';
         $raw = @file_get_contents($path);
+
         if ($raw === false) {
             throw new \RuntimeException(
                 sprintf('Nelze načíst registr syntaxí: %s', $path),
@@ -59,16 +60,19 @@ final class Config
         }
 
         $result = [];
+
         foreach ($data as $i => $key) {
             if (!is_string($key)) {
                 throw new \RuntimeException(
                     sprintf('Položka %d v registru syntaxí musí být řetězec.', $i),
                 );
             }
+
             $result[] = $key;
         }
 
         self::$validSyntaxKeysCache = $result;
+
         return $result;
     }
 
@@ -87,7 +91,10 @@ final class Config
         $warnings = [];
 
         return [
-            'allowedSyntax' => self::extractAllowedSyntax($texy->allowedSyntax, $warnings),
+            'allowedSyntax' => self::extractAllowedSyntax(
+                $texy->allowedSyntax,
+                $warnings,
+            ),
             'warnings' => $warnings,
             'config' => [
                 'locale' => $texy->config->locale,
@@ -100,7 +107,8 @@ final class Config
                 'mergeLines' => $texy->config->mergeLines,
             ],
             'htmlPolicy' => [
-                'allowedTags' => self::ensureObject($texy->htmlPolicy->allowedTags),                'allowedClasses' => $texy->htmlPolicy->allowedClasses,
+                'allowedTags' => self::ensureObject($texy->htmlPolicy->allowedTags),
+                'allowedClasses' => $texy->htmlPolicy->allowedClasses,
                 'allowedStyles' => $texy->htmlPolicy->allowedStyles,
             ],
         ];
@@ -111,6 +119,7 @@ final class Config
         if (is_array($value) && $value === []) {
             return new \stdClass();
         }
+
         return $value;
     }
 
@@ -120,11 +129,13 @@ final class Config
      * a zaznamená do warnings.
      *
      * @param array<string, bool> $allowedSyntax
-     * @param list<array{code: string, message: string, syntax: string}> $warnings (předáváno odkazem)
+     * @param list<array{code: string, message: string, syntax: string}> $warnings
      * @return list<string>
      */
-    private static function extractAllowedSyntax(array $allowedSyntax, array &$warnings): array
-    {
+    private static function extractAllowedSyntax(
+        array $allowedSyntax,
+        array &$warnings,
+    ): array {
         $validKeys = self::loadValidSyntaxKeys();
         $result = [];
 
@@ -153,28 +164,69 @@ final class Config
     /**
      * Aplikuje konfiguraci na Texy instanci.
      *
+     * Neplatné položky se ignorují, ostatní platné položky se aplikují.
+     *
      * @param array<string, mixed> $config
      *
-     * @throws \InvalidArgumentException při nevalidní struktuře
+     * @return array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * }
      */
-    public static function apply(Texy $texy, array $config): void
+    public static function apply(Texy $texy, array $config): array
     {
+        $messages = [
+            'error' => [],
+            'warning' => [],
+        ];
+
+        // Bezpečné výchozí nastavení.
         $texy->allowedSyntax = self::createDefaultDisabledSyntaxes();
         $texy->htmlPolicy->allowedTags = false;
         $texy->htmlPolicy->allowedClasses = false;
         $texy->htmlPolicy->allowedStyles = false;
 
+        $knownOptions = [
+            'allowedSyntax',
+            'config',
+            'htmlPolicy',
+        ];
+
+        foreach ($config as $key => $_value) {
+            if (!in_array($key, $knownOptions, true)) {
+                self::addWarning(
+                    $messages,
+                    'UNKNOWN_CONFIG_OPTION',
+                    sprintf('Unknown configuration option "%s" was ignored.', $key),
+                );
+            }
+        }
+
         if (array_key_exists('allowedSyntax', $config)) {
-            self::applyAllowedSyntax($texy, $config['allowedSyntax']);
+            self::applyAllowedSyntax(
+                $texy,
+                $config['allowedSyntax'],
+                $messages,
+            );
         }
 
         if (array_key_exists('config', $config)) {
-            self::applyTexyConfig($texy, $config['config']);
+            self::applyTexyConfig(
+                $texy,
+                $config['config'],
+                $messages,
+            );
         }
 
         if (array_key_exists('htmlPolicy', $config)) {
-            self::applyHtmlPolicy($texy, $config['htmlPolicy']);
+            self::applyHtmlPolicy(
+                $texy,
+                $config['htmlPolicy'],
+                $messages,
+            );
         }
+
+        return $messages;
     }
 
     /**
@@ -200,36 +252,57 @@ final class Config
     private static function createDefaultDisabledSyntaxes(): array
     {
         $result = [];
+
         foreach (self::loadValidSyntaxKeys() as $name) {
             $result[$name] = false;
         }
+
         return $result;
     }
 
     /**
      * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
      */
-    private static function applyAllowedSyntax(Texy $texy, mixed $value): void
-    {
+    private static function applyAllowedSyntax(
+        Texy $texy,
+        mixed $value,
+        array &$messages,
+    ): void {
         if (!is_array($value) || !array_is_list($value)) {
-            throw new \InvalidArgumentException(
+            self::addError(
+                $messages,
+                'INVALID_ALLOWED_SYNTAX',
                 'allowedSyntax must be a list of strings.',
             );
+
+            return;
         }
 
         $validKeys = self::loadValidSyntaxKeys();
 
         foreach ($value as $name) {
             if (!is_string($name)) {
-                throw new \InvalidArgumentException(
+                self::addError(
+                    $messages,
+                    'INVALID_ALLOWED_SYNTAX_ITEM',
                     'allowedSyntax must contain only strings.',
                 );
+
+                continue;
             }
 
             if (!in_array($name, $validKeys, true)) {
-                throw new \InvalidArgumentException(
-                    sprintf('allowedSyntax contains unknown syntax "%s".', $name),
+                self::addWarning(
+                    $messages,
+                    'UNKNOWN_SYNTAX',
+                    sprintf('Unknown syntax "%s" was ignored.', $name),
                 );
+
+                continue;
             }
 
             $texy->allowedSyntax[$name] = true;
@@ -238,152 +311,328 @@ final class Config
 
     /**
      * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
      */
-    private static function applyTexyConfig(Texy $texy, mixed $value): void
-    {
-        if (!is_array($value)) {
-            throw new \InvalidArgumentException('config must be an object.');
+    private static function applyTexyConfig(
+        Texy $texy,
+        mixed $value,
+        array &$messages,
+    ): void {
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            self::addError(
+                $messages,
+                'INVALID_TEXY_CONFIG',
+                'config must be an object.',
+            );
+
+            return;
         }
 
-        $boolProps = ['typography', 'hyphenation', 'headingIds', 'mergeLines'];
+        $knownOptions = [
+            'typography',
+            'hyphenation',
+            'headingIds',
+            'mergeLines',
+            'locale',
+            'headingTop',
+            'headingIdPrefix',
+            'hyphenationWordLimit',
+        ];
 
-        foreach ($boolProps as $prop) {
-            if (!array_key_exists($prop, $value)) {
+        foreach ($value as $key => $optionValue) {
+            if (!is_string($key) || !in_array($key, $knownOptions, true)) {
+                self::addWarning(
+                    $messages,
+                    'UNKNOWN_TEXY_CONFIG_OPTION',
+                    sprintf('Unknown config option "%s" was ignored.', (string) $key),
+                );
+
                 continue;
             }
-            if (!is_bool($value[$prop])) {
-                throw new \InvalidArgumentException(
-                    sprintf('config.%s must be a boolean.', $prop),
+
+            if (in_array($key, [
+                'typography',
+                'hyphenation',
+                'headingIds',
+                'mergeLines',
+            ], true)) {
+                if (!is_bool($optionValue)) {
+                    self::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        sprintf('config.%s must be a boolean.', $key),
+                    );
+
+                    continue;
+                }
+
+                $texy->config->$key = $optionValue;
+
+                continue;
+            }
+
+            if (in_array($key, ['locale', 'headingIdPrefix'], true)) {
+                if (!is_string($optionValue)) {
+                    self::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        sprintf('config.%s must be a string.', $key),
+                    );
+
+                    continue;
+                }
+
+                $texy->config->$key = $optionValue;
+
+                continue;
+            }
+
+            if (!is_int($optionValue)) {
+                self::addError(
+                    $messages,
+                    'INVALID_TEXY_CONFIG_VALUE',
+                    sprintf('config.%s must be an integer.', $key),
                 );
-            }
-            $texy->config->$prop = $value[$prop];
-        }
 
-        if (array_key_exists('locale', $value)) {
-            if (!is_string($value['locale'])) {
-                throw new \InvalidArgumentException('config.locale must be a string.');
+                continue;
             }
-            $texy->config->locale = $value['locale'];
-        }
 
-        if (array_key_exists('headingTop', $value)) {
-            if (!is_int($value['headingTop'])) {
-                throw new \InvalidArgumentException('config.headingTop must be an integer.');
-            }
-            $texy->config->headingTop = $value['headingTop'];
-        }
-
-        if (array_key_exists('headingIdPrefix', $value)) {
-            if (!is_string($value['headingIdPrefix'])) {
-                throw new \InvalidArgumentException('config.headingIdPrefix must be a string.');
-            }
-            $texy->config->headingIdPrefix = $value['headingIdPrefix'];
-        }
-
-        if (array_key_exists('hyphenationWordLimit', $value)) {
-            if (!is_int($value['hyphenationWordLimit'])) {
-                throw new \InvalidArgumentException('config.hyphenationWordLimit must be an integer.');
-            }
-            $texy->config->hyphenationWordLimit = $value['hyphenationWordLimit'];
+            $texy->config->$key = $optionValue;
         }
     }
 
     /**
      * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
      */
-    private static function applyHtmlPolicy(Texy $texy, mixed $value): void
-    {
-        if (!is_array($value)) {
-            throw new \InvalidArgumentException('htmlPolicy must be an object.');
+    private static function applyHtmlPolicy(
+        Texy $texy,
+        mixed $value,
+        array &$messages,
+    ): void {
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            self::addError(
+                $messages,
+                'INVALID_HTML_POLICY',
+                'htmlPolicy must be an object.',
+            );
+
+            return;
         }
 
-        if (array_key_exists('allowedTags', $value)) {
-            $tags = $value['allowedTags'];
-            if (is_bool($tags)) {
-                $texy->htmlPolicy->allowedTags = $tags;
-            } elseif (is_array($tags)) {
-                $texy->htmlPolicy->allowedTags = self::validateAllowedTags($tags);
-            } else {
-                throw new \InvalidArgumentException('htmlPolicy.allowedTags must be a boolean or object.');
-            }
-        }
+        $knownOptions = [
+            'allowedTags',
+            'allowedClasses',
+            'allowedStyles',
+        ];
 
-        if (array_key_exists('allowedClasses', $value)) {
-            $classes = $value['allowedClasses'];
-            if (is_bool($classes)) {
-                $texy->htmlPolicy->allowedClasses = $classes;
-            } elseif (is_array($classes)) {
-                $texy->htmlPolicy->allowedClasses = self::validateStringList(
-                    $classes,
-                    'htmlPolicy.allowedClasses',
+        foreach ($value as $key => $optionValue) {
+            if (!is_string($key) || !in_array($key, $knownOptions, true)) {
+                self::addWarning(
+                    $messages,
+                    'UNKNOWN_HTML_POLICY_OPTION',
+                    sprintf('Unknown htmlPolicy option "%s" was ignored.', (string) $key),
                 );
-            } else {
-                throw new \InvalidArgumentException('htmlPolicy.allowedClasses must be a boolean or array.');
-            }
-        }
 
-        if (array_key_exists('allowedStyles', $value)) {
-            $styles = $value['allowedStyles'];
-            if (is_bool($styles)) {
-                $texy->htmlPolicy->allowedStyles = $styles;
-            } elseif (is_array($styles)) {
-                $texy->htmlPolicy->allowedStyles = self::validateStringList(
-                    $styles,
-                    'htmlPolicy.allowedStyles',
+                continue;
+            }
+
+            if ($key === 'allowedTags') {
+                if (is_bool($optionValue)) {
+                    $texy->htmlPolicy->allowedTags = $optionValue;
+                } elseif (is_array($optionValue)) {
+                    $texy->htmlPolicy->allowedTags = self::validateAllowedTags(
+                        $optionValue,
+                        $messages,
+                    );
+                } else {
+                    self::addError(
+                        $messages,
+                        'INVALID_HTML_POLICY_VALUE',
+                        'htmlPolicy.allowedTags must be a boolean or object.',
+                    );
+                }
+
+                continue;
+            }
+
+            if (is_bool($optionValue)) {
+                if ($key === 'allowedClasses') {
+                    $texy->htmlPolicy->allowedClasses = $optionValue;
+                } else {
+                    $texy->htmlPolicy->allowedStyles = $optionValue;
+                }
+
+                continue;
+            }
+
+            if (!is_array($optionValue)) {
+                self::addError(
+                    $messages,
+                    'INVALID_HTML_POLICY_VALUE',
+                    sprintf(
+                        'htmlPolicy.%s must be a boolean or array.',
+                        $key,
+                    ),
                 );
+
+                continue;
+            }
+
+            $validated = self::validateStringList(
+                $optionValue,
+                'htmlPolicy.' . $key,
+                $messages,
+            );
+
+            if ($key === 'allowedClasses') {
+                $texy->htmlPolicy->allowedClasses = $validated;
             } else {
-                throw new \InvalidArgumentException('htmlPolicy.allowedStyles must be a boolean or array.');
+                $texy->htmlPolicy->allowedStyles = $validated;
             }
         }
     }
 
     /**
      * @param array<mixed, mixed> $value
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     *
      * @return array<array<int, string>|bool|string>
      */
-    private static function validateAllowedTags(array $value): array
-    {
+    private static function validateAllowedTags(
+        array $value,
+        array &$messages,
+    ): array {
         $result = [];
+
         foreach ($value as $tag => $attrs) {
             if (!is_string($tag)) {
-                throw new \InvalidArgumentException('htmlPolicy.allowedTags keys must be strings.');
+                self::addError(
+                    $messages,
+                    'INVALID_HTML_POLICY_TAG',
+                    'htmlPolicy.allowedTags keys must be strings.',
+                );
+
+                continue;
             }
 
             if (is_bool($attrs) || is_string($attrs)) {
                 $result[$tag] = $attrs;
-            } elseif (is_array($attrs)) {
-                $list = [];
-                foreach ($attrs as $attr) {
-                    if (!is_string($attr)) {
-                        throw new \InvalidArgumentException(
-                            sprintf('htmlPolicy.allowedTags["%s"] must contain only strings.', $tag),
-                        );
-                    }
-                    $list[] = $attr;
-                }
-                $result[$tag] = $list;
-            } else {
-                throw new \InvalidArgumentException(
-                    sprintf('htmlPolicy.allowedTags["%s"] must be a boolean, string, or array.', $tag),
-                );
+
+                continue;
             }
+
+            if (!is_array($attrs)) {
+                self::addError(
+                    $messages,
+                    'INVALID_HTML_POLICY_TAG_VALUE',
+                    sprintf(
+                        'htmlPolicy.allowedTags["%s"] must be a boolean, string, or array.',
+                        $tag,
+                    ),
+                );
+
+                continue;
+            }
+
+            $list = [];
+
+            foreach ($attrs as $attr) {
+                if (!is_string($attr)) {
+                    self::addError(
+                        $messages,
+                        'INVALID_HTML_POLICY_ATTRIBUTE',
+                        sprintf(
+                            'htmlPolicy.allowedTags["%s"] must contain only strings.',
+                            $tag,
+                        ),
+                    );
+
+                    continue;
+                }
+
+                $list[] = $attr;
+            }
+
+            $result[$tag] = $list;
         }
+
         return $result;
     }
 
     /**
      * @param array<mixed, mixed> $value
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     *
      * @return list<string>
      */
-    private static function validateStringList(array $value, string $path): array
-    {
+    private static function validateStringList(
+        array $value,
+        string $path,
+        array &$messages,
+    ): array {
         $result = [];
+
         foreach ($value as $item) {
             if (!is_string($item)) {
-                throw new \InvalidArgumentException(sprintf('%s must contain only strings.', $path));
+                self::addError(
+                    $messages,
+                    'INVALID_HTML_POLICY_ITEM',
+                    sprintf('%s must contain only strings.', $path),
+                );
+
+                continue;
             }
+
             $result[] = $item;
         }
+
         return $result;
+    }
+
+    /**
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     */
+    private static function addError(
+        array &$messages,
+        string $code,
+        string $message,
+    ): void {
+        $messages['error'][] = [
+            'code' => $code,
+            'message' => $message,
+        ];
+    }
+
+    /**
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     */
+    private static function addWarning(
+        array &$messages,
+        string $code,
+        string $message,
+    ): void {
+        $messages['warning'][] = [
+            'code' => $code,
+            'message' => $message,
+        ];
     }
 }

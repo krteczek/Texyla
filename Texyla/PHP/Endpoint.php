@@ -29,6 +29,16 @@ final class Endpoint
     {
         $securityConfig = null;
 
+        /** @var array{
+         *     error: list<array{code: string, message: string}>,
+         *     warning: list<array{code: string, message: string}>
+         * } $messages
+         */
+        $messages = [
+            'error' => [],
+            'warning' => [],
+        ];
+
         try {
             $securityConfig = SecurityConfiguration::fromConstants();
 
@@ -39,6 +49,7 @@ final class Endpoint
                     413,
                     'REQUEST_TOO_LARGE',
                     'Request body exceeds the allowed size.',
+                    $messages,
                 );
                 return;
             }
@@ -53,21 +64,24 @@ final class Endpoint
                     413,
                     'INPUT_TOO_LARGE',
                     'Input text exceeds the allowed length.',
+                    $messages,
                 );
                 return;
             }
 
-            $html = $this->render(
+            $html = $this->renderWithMessages(
                 $request->text,
                 $request->texyConfig,
+                $messages,
             );
 
-            $this->emitSuccess($html);
+            $this->emitSuccess($html, $messages);
         } catch (EndpointException $e) {
             $this->emitError(
                 400,
                 $e->errorCode,
                 $e->getMessage(),
+                $messages,
             );
         } catch (\Throwable $e) {
             $this->logError($e, $securityConfig);
@@ -76,6 +90,7 @@ final class Endpoint
                 500,
                 'INTERNAL_ERROR',
                 'An internal error occurred.',
+                $messages,
             );
         }
     }
@@ -83,20 +98,42 @@ final class Endpoint
     /**
      * Vyrenderuje text přes Texy 4 s danou konfigurací.
      *
+     * Zprávy o konfiguraci nejsou součástí návratové hodnoty.
+     * Pro HTTP endpoint se používá renderWithMessages().
+     *
      * @param array<string, mixed> $texyConfig
      */
     public function render(string $text, array $texyConfig): string
     {
+        $messages = [
+            'error' => [],
+            'warning' => [],
+        ];
+
+        return $this->renderWithMessages(
+            $text,
+            $texyConfig,
+            $messages,
+        );
+    }
+
+    /**
+     * Vyrenderuje text a předá zprávy o konfiguraci volajícímu.
+     *
+     * @param array<string, mixed> $texyConfig
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     */
+    private function renderWithMessages(
+        string $text,
+        array $texyConfig,
+        array &$messages,
+    ): string {
         $texy = new Texy();
 
-        try {
-            Config::apply($texy, $texyConfig);
-        } catch (\InvalidArgumentException $e) {
-            throw new EndpointException(
-                'INVALID_CONFIG',
-                $e->getMessage(),
-            );
-        }
+        $messages = Config::apply($texy, $texyConfig);
 
         try {
             return $texy->toHtml($text);
@@ -119,7 +156,7 @@ final class Endpoint
 
         if ($length === false) {
             throw new \RuntimeException(
-                'Unable to determine input text length.'
+                'Unable to determine input text length.',
             );
         }
 
@@ -130,7 +167,10 @@ final class Endpoint
         \Throwable $error,
         ?SecurityConfiguration $securityConfig,
     ): void {
-        if ($securityConfig?->shouldLogErrors() !== true) {
+        // Pokud securityConfig není k dispozici (např. selhalo
+        // SecurityConfiguration::fromConstants()), logujeme vždy.
+        // Jinak respektujeme shouldLogErrors().
+        if ($securityConfig !== null && !$securityConfig->shouldLogErrors()) {
             return;
         }
 
@@ -138,7 +178,7 @@ final class Endpoint
             '[TEXYLA][ERROR] '
             . $error::class
             . ': '
-            . $error->getMessage()
+            . $error->getMessage(),
         );
     }
 
@@ -202,39 +242,53 @@ final class Endpoint
         return new EndpointRequest($text, $texyConfigRaw);
     }
 
-    // Varování z Config::extract() se týkají inicializace editoru,
-    // nikoliv samotného renderování.
-    private function emitSuccess(string $html): void
+    /**
+     * Úspěšné renderování může obsahovat konfigurační chyby.
+     *
+     * HTTP 422 znamená, že některé konfigurační položky nebyly použity.
+     * HTML je přesto k dispozici a success zůstává true.
+     *
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     */
+    private function emitSuccess(string $html, array $messages): void
     {
-        $this->emit(200, [
+        $status = $messages['error'] === [] ? 200 : 422;
+
+        $this->emit($status, [
             'version' => self::CONTRACT_VERSION,
             'success' => true,
             'html' => $html,
-            'messages' => [
-                'error' => [],
-                'warning' => [],
-            ],
+            'messages' => $messages,
         ]);
     }
 
+    /**
+     * Chybová odpověď zachová již nashromážděné zprávy.
+     *
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     */
     private function emitError(
         int $status,
         string $code,
         string $message,
+        array $messages,
     ): void {
+        $messages['error'][] = [
+            'code' => $code,
+            'message' => $message,
+        ];
+
         $this->emit($status, [
             'version' => self::CONTRACT_VERSION,
             'success' => false,
             'html' => null,
-            'messages' => [
-                'error' => [
-                    [
-                        'code' => $code,
-                        'message' => $message,
-                    ],
-                ],
-                'warning' => [],
-            ],
+            'messages' => $messages,
         ]);
     }
 
@@ -246,8 +300,8 @@ final class Endpoint
         $json = json_encode(
             $data,
             JSON_THROW_ON_ERROR
-            | JSON_UNESCAPED_SLASHES
-            | JSON_UNESCAPED_UNICODE,
+                | JSON_UNESCAPED_SLASHES
+                | JSON_UNESCAPED_UNICODE,
         );
 
         $this->output->emit(
