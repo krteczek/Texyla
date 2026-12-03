@@ -1,4 +1,3 @@
-
 <?php
 
 declare(strict_types=1);
@@ -28,12 +27,14 @@ final class Endpoint
 
     public function handle(): void
     {
+        $securityConfig = null;
+
         try {
-            $this->validateSecurityConfiguration();
+            $securityConfig = SecurityConfiguration::fromConstants();
 
             $raw = $this->input->read();
 
-            if (strlen($raw) > TEXYLA_MAX_REQUEST_SIZE) {
+            if (strlen($raw) > $securityConfig->getMaxRequestSize()) {
                 $this->emitError(
                     413,
                     'REQUEST_TOO_LARGE',
@@ -44,7 +45,10 @@ final class Endpoint
 
             $request = $this->parseRequest($raw);
 
-            if ($this->getCharacterLength($request->text) > TEXYLA_MAX_INPUT_LENGTH) {
+            if (
+                $this->getCharacterLength($request->text)
+                > $securityConfig->getMaxInputLength()
+            ) {
                 $this->emitError(
                     413,
                     'INPUT_TOO_LARGE',
@@ -53,13 +57,20 @@ final class Endpoint
                 return;
             }
 
-            $html = $this->render($request->text, $request->texyConfig);
+            $html = $this->render(
+                $request->text,
+                $request->texyConfig,
+            );
 
             $this->emitSuccess($html);
         } catch (EndpointException $e) {
-            $this->emitError(400, $e->errorCode, $e->getMessage());
+            $this->emitError(
+                400,
+                $e->errorCode,
+                $e->getMessage(),
+            );
         } catch (\Throwable $e) {
-            $this->logError($e);
+            $this->logError($e, $securityConfig);
 
             $this->emitError(
                 500,
@@ -81,60 +92,23 @@ final class Endpoint
         try {
             Config::apply($texy, $texyConfig);
         } catch (\InvalidArgumentException $e) {
-            throw new EndpointException('INVALID_CONFIG', $e->getMessage());
+            throw new EndpointException(
+                'INVALID_CONFIG',
+                $e->getMessage(),
+            );
         }
 
         try {
             return $texy->toHtml($text);
         } catch (\Texy\InvalidInputException $e) {
-            throw new EndpointException('TEXY_INVALID_INPUT', $e->getMessage());
+            throw new EndpointException(
+                'TEXY_INVALID_INPUT',
+                $e->getMessage(),
+            );
         } catch (\Texy\Exception $e) {
-            throw new EndpointException('TEXY_ERROR', $e->getMessage());
-        }
-    }
-
-    private function validateSecurityConfiguration(): void
-    {
-        if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
-            throw new \RuntimeException(
-                'Missing TEXYLA_MAX_REQUEST_SIZE configuration.'
-            );
-        }
-
-        if (
-            !is_int(TEXYLA_MAX_REQUEST_SIZE)
-            || TEXYLA_MAX_REQUEST_SIZE < 1
-            || TEXYLA_MAX_REQUEST_SIZE >= PHP_INT_MAX
-        ) {
-            throw new \RuntimeException(
-                'Invalid TEXYLA_MAX_REQUEST_SIZE configuration.'
-            );
-        }
-
-        if (!defined('TEXYLA_MAX_INPUT_LENGTH')) {
-            throw new \RuntimeException(
-                'Missing TEXYLA_MAX_INPUT_LENGTH configuration.'
-            );
-        }
-
-        if (
-            !is_int(TEXYLA_MAX_INPUT_LENGTH)
-            || TEXYLA_MAX_INPUT_LENGTH < 1
-        ) {
-            throw new \RuntimeException(
-                'Invalid TEXYLA_MAX_INPUT_LENGTH configuration.'
-            );
-        }
-
-        if (!defined('TEXYLA_LOG_ERRORS')) {
-            throw new \RuntimeException(
-                'Missing TEXYLA_LOG_ERRORS configuration.'
-            );
-        }
-
-        if (!is_bool(TEXYLA_LOG_ERRORS)) {
-            throw new \RuntimeException(
-                'Invalid TEXYLA_LOG_ERRORS configuration.'
+            throw new EndpointException(
+                'TEXY_ERROR',
+                $e->getMessage(),
             );
         }
     }
@@ -152,32 +126,49 @@ final class Endpoint
         return $length;
     }
 
-    private function logError(\Throwable $error): void
-    {
-        if (defined('TEXYLA_LOG_ERRORS') && TEXYLA_LOG_ERRORS === true) {
-            error_log(
-                '[TEXYLA][ERROR] '
-                . $error::class
-                . ': '
-                . $error->getMessage()
-            );
+    private function logError(
+        \Throwable $error,
+        ?SecurityConfiguration $securityConfig,
+    ): void {
+        if ($securityConfig?->shouldLogErrors() !== true) {
+            return;
         }
+
+        error_log(
+            '[TEXYLA][ERROR] '
+            . $error::class
+            . ': '
+            . $error->getMessage()
+        );
     }
 
     private function parseRequest(string $raw): EndpointRequest
     {
         if ($raw === '') {
-            throw new EndpointException('INVALID_REQUEST', 'Empty request body.');
+            throw new EndpointException(
+                'INVALID_REQUEST',
+                'Empty request body.',
+            );
         }
 
         try {
-            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+            $data = json_decode(
+                $raw,
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
         } catch (\JsonException $e) {
-            throw new EndpointException('INVALID_JSON', 'Invalid JSON.');
+            throw new EndpointException(
+                'INVALID_JSON',
+                'Invalid JSON.',
+            );
         }
 
         if (!is_array($data)) {
-            throw new EndpointException('INVALID_REQUEST', 'Request must be a JSON object.');
+            throw new EndpointException(
+                'INVALID_REQUEST',
+                'Request must be a JSON object.',
+            );
         }
 
         $version = $data['version'] ?? null;
@@ -192,13 +183,19 @@ final class Endpoint
         $text = $data['text'] ?? '';
 
         if (!is_string($text)) {
-            throw new EndpointException('INVALID_REQUEST', 'Field "text" must be a string.');
+            throw new EndpointException(
+                'INVALID_REQUEST',
+                'Field "text" must be a string.',
+            );
         }
 
         $texyConfigRaw = $data['texyConfig'] ?? null;
 
         if (!is_array($texyConfigRaw)) {
-            throw new EndpointException('INVALID_REQUEST', 'Field "texyConfig" must be an object.');
+            throw new EndpointException(
+                'INVALID_REQUEST',
+                'Field "texyConfig" must be an object.',
+            );
         }
 
         /** @var array<string, mixed> $texyConfigRaw */
@@ -218,14 +215,20 @@ final class Endpoint
         ]);
     }
 
-    private function emitError(int $status, string $code, string $message): void
-    {
+    private function emitError(
+        int $status,
+        string $code,
+        string $message,
+    ): void {
         $this->emit($status, [
             'version' => self::CONTRACT_VERSION,
             'success' => false,
             'html' => null,
             'errors' => [
-                ['code' => $code, 'message' => $message],
+                [
+                    'code' => $code,
+                    'message' => $message,
+                ],
             ],
             'warnings' => [],
         ]);
@@ -238,7 +241,9 @@ final class Endpoint
     {
         $json = json_encode(
             $data,
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            JSON_THROW_ON_ERROR
+            | JSON_UNESCAPED_SLASHES
+            | JSON_UNESCAPED_UNICODE,
         );
 
         $this->output->emit(

@@ -1,9 +1,10 @@
-
 <?php
 
 declare(strict_types=1);
 
 namespace Texyla\Http;
+
+use Texyla\SecurityConfiguration;
 
 if (!defined('TEXYLA_ENTRY')) {
     http_response_code(403);
@@ -14,23 +15,8 @@ final class PhpInputStream implements RequestBodyReader
 {
     public function read(): string
     {
-        if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
-            throw new \RuntimeException(
-                'Missing TEXYLA_MAX_REQUEST_SIZE configuration.'
-            );
-        }
-
-        $maxBytes = TEXYLA_MAX_REQUEST_SIZE;
-
-        if (
-            !is_int($maxBytes)
-            || $maxBytes < 1
-            || $maxBytes >= PHP_INT_MAX
-        ) {
-            throw new \RuntimeException(
-                'Invalid TEXYLA_MAX_REQUEST_SIZE configuration.'
-            );
-        }
+        $securityConfig = SecurityConfiguration::fromConstants();
+        $maxBytes = $securityConfig->getMaxRequestSize();
 
         $stream = fopen('php://input', 'rb');
 
@@ -41,7 +27,10 @@ final class PhpInputStream implements RequestBodyReader
         }
 
         try {
-            $input = stream_get_contents($stream, $maxBytes + 1);
+            $input = stream_get_contents(
+                $stream,
+                $maxBytes + 1,
+            );
 
             if ($input === false) {
                 throw new \RuntimeException(
