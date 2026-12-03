@@ -80,6 +80,33 @@ describe('endpoint-client', () => {
       .rejects.toBeInstanceOf(EndpointClientError);
   });
 
+  it('HTTP 422 projde (obsahuje HTML a messages)', async () => {
+    const { requestPreview } = await import('../../Texyla/Js/endpoint-client.js');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        version: 1,
+        success: true,
+        html: '<p>hello</p>',
+        messages: {
+          error: [{ code: 'INVALID_CONFIG', message: 'Něco bylo ignorováno.' }],
+          warning: [],
+        },
+      }),
+    }) as any;
+
+    const result = await requestPreview(
+      'http://localhost/endpoint',
+      makeRequest(),
+      new AbortController().signal,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.html).toBe('<p>hello</p>');
+    expect(result.messages.error.length).toBe(1);
+  });
+
   it('neplatný kontrakt → EndpointClientError', async () => {
     const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockResolvedValue({

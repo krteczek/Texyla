@@ -63,7 +63,9 @@ export async function requestPreview(
     );
   }
 
-  if (!response.ok) {
+  // 422 je platná odpověď s HTML a messages — nechybová.
+  // Ostatní 4xx/5xx jsou chyby.
+  if (!response.ok && response.status !== 422) {
     throw new EndpointClientError(
       'ENDPOINT_HTTP_ERROR',
       `Endpoint vrátil HTTP ${response.status}.`,

@@ -1,231 +1,229 @@
-Bezpečnost Texyly
+## Bezpečnostní konfigurace
+
+Endpoint používá tyto konstanty (musí být definované před použitím):
 
-1. Účel a odpovědnost
+| Konstanta | Typ | Význam |
+|---|---|---|
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max. velikost celého HTTP těla v bajtech. |
+| `TEXYLA_MAX_INPUT_LENGTH` | `int` | Max. délka textu v počtu znaků. |
+| `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat chyby přes `error_log()`. |
+
+**Pozn.:** Pokud `TEXYLA_MAX_REQUEST_SIZE` nebo `TEXYLA_MAX_INPUT_LENGTH` nejsou definované, Endpoint vrátí HTTP 500 (a zaloguje chybu, pokud je `TEXYLA_LOG_ERRORS` dostupné).
+```
 
-Texyla je editor textu založený na syntaxi Texy 4.
+---
 
-Jejím úkolem je umožnit uživateli upravovat text a zobrazovat jeho průběžný náhled. Texyla není systém pro ukládání, správu ani publikování obsahu.
+## 2. `Texyla/doc/cs/configuration.md`
 
-Bezpečnostní odpovědnost je rozdělena mezi Texylu, Texy, hostitelskou aplikaci a infrastrukturu, na které Endpoint běží.
+```markdown
+# Konfigurace
+
+Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializovatelná data** – žádné callbacky, vlastní renderery ani AST průchody.
+
+## Struktura
+
+```json
+{
+    "allowedSyntax": [
+        "phrase/strong",
+        "phrase/em",
+        "heading/surrounded"
+    ],
+    "warnings": [],
+    "config": {
+        "locale": "cs",
+        "typography": true,
+        "hyphenation": false,
+        "headingTop": 3,
+        "mergeLines": true
+    },
+    "htmlPolicy": {
+        "allowedTags": {
+            "strong": [],
+            "em": [],
+            "a": ["href", "title"]
+        },
+        "allowedClasses": false,
+        "allowedStyles": false
+    }
+}
+```
 
-Texyla
+## `allowedSyntax`
 
-Texyla zajišťuje:
+**Seznam řetězců** – názvy povolených syntaxí Texy 4.
 
-- uživatelské rozhraní editoru,
-- práci s textem v textarea,
-- načítání a validaci konfigurace jednotlivých editorů,
-- předávání textu k vytvoření náhledu,
-- omezení velikosti požadavku a délky vstupního textu,
-- bezpečné předávání výsledku náhledu klientovi.
+```json
+"allowedSyntax": ["phrase/strong", "phrase/em", "heading/surrounded"]
+```
 
-Texyla sama neurčuje, zda je obsah vhodný pro publikování.
+**Validace:** Každá syntaxe musí být v `Texyla/config/valid-syntax-keys.json`. Pokud není, PHP ji vyřadí a v `extract()` skončí ve `warnings`. V `apply()` skončí v `messages.error` (nebo `messages.warning`).
 
-Texy
+**Důležité:** Výchozí stav po `Config::apply()` je **vše zakázáno**. Musíte explicitně povolit to, co chcete.
 
-Texy zpracovává vstupní text podle své konfigurace.
+**Pozn.:** Registr `valid-syntax-keys.json` je jediný zdroj pravdy pro PHP i TypeScript. Obsahuje všechny nativní syntaxe Texy 4. Uživatelské syntaxe (mimo registr) se v Texyle nepodporují — jsou ignorovány s varováním.
 
-Konfigurace Texy určuje, které syntaxe jsou povolené a jak se zpracovávají HTML prvky.
+## `warnings`
 
-Texyla nesmí považovat uživatelský text za důvěryhodný pouze proto, že prošel editorem.
+**Pole objektů** – varování z `Config::extract()`. Obsahuje neznámé syntaxe (povolené v Texy, ale ne v `valid-syntax-keys.json`).
 
-Hostitelská aplikace
+```json
+"warnings": [
+    {
+        "code": "unknown-syntax",
+        "message": "Syntaxe \"blog/mention\" je povolena ve vašem nastavení Texy, ale Texyla ji nezná. Z důvodu bezpečnosti byla ignorována.",
+        "syntax": "blog/mention"
+    }
+]
+```
 
-Hostitelská aplikace odpovídá za:
+**Pozn.:** `warnings` jsou **jen výstup `extract()`** (pro inicializaci editoru). V requestu na endpoint se **neposílají**.
 
-- oprávnění uživatele upravovat obsah a konfiguraci,
-- rozhodnutí, jakou konfiguraci smí konkrétní editor používat,
-- ukládání obsahu,
-- rozhodnutí, zda a kde bude obsah publikován,
-- bezpečné produkční vykreslení obsahu,
-- ochranu svých databázových a aplikačních rozhraní.
+## `config`
 
-Endpoint může obsluhovat více editorů. Každý editor může mít vlastní konfiguraci Texy a vlastní "htmlPolicy". Samotný Endpoint proto nesmí předpokládat, že všechny editory používají stejná oprávnění nebo stejnou HTML politiku.
+Nastavení chování Texy 4. Podporované vlastnosti:
 
-Infrastruktura
+| Vlastnost | Typ | Význam |
+|---|---|---|
+| `locale` | `string` | Jazyk (`cs`, `en`, …) pro typografii |
+| `typography` | `bool` | Typografické úpravy (uvozovky, pomlčky) |
+| `hyphenation` | `bool` | Dělení dlouhých slov |
+| `hyphenationWordLimit` | `int` | Limit pro dělení slov |
+| `headingTop` | `int` | Nevyšší úroveň nadpisu (1–6) |
+| `headingIds` | `bool` | Generovat `id` pro nadpisy |
+| `headingIdPrefix` | `string` | Prefix pro `id` nadpisů |
+| `mergeLines` | `bool` | Slučovat řádky do odstavců |
 
-Provozovatel hostingu nebo správce infrastruktury odpovídá za ochranu HTTP provozu, omezení zátěže a síťovou ochranu služby. Aplikační limity Texyly nenahrazují ochranu webserveru, reverzní proxy ani firewallu.
+**Validace:** `headingTop` musí být 1–6. Ostatní hodnoty musí odpovídat typu.
 
-2. Povinná konfigurace bezpečnostních limitů a logování
+## `htmlPolicy`
 
-Před použitím Endpointu musí hostitelská aplikace definovat následující PHP konstanty:
+Bezpečnostní pravidla pro HTML výstup.
 
-define('TEXYLA_MAX_INPUT_LENGTH', 65536);
-define('TEXYLA_MAX_REQUEST_SIZE', 1048576);
-define('TEXYLA_LOG_ERRORS', false);
+| Vlastnost | Typ | Význam |
+|---|---|---|
+| `allowedTags` | `bool\|object` | Povolené HTML tagy a atributy. `false` = žádné. |
+| `allowedClasses` | `bool\|array` | Povolené CSS třídy. `false` = žádné. |
+| `allowedStyles` | `bool\|array` | Povolené inline styly. `false` = žádné. |
 
-Uvedené číselné hodnoty jsou pouze příkladem nastavení, nikoli pevně stanoveným limitem Texyly. Konkrétní hodnoty volí hostitelská aplikace podle svého prostředí a očekávaného použití.
+### `allowedTags`
 
-Všechny tři konstanty jsou povinné. Texyla pro ně neposkytuje implicitní výchozí hodnoty. Při chybějící nebo neplatné definici musí být chyba konfigurace odhalena při inicializaci Endpointu, ještě před zpracováním požadavku.
+Buď `false` (žádné tagy), nebo objekt:
 
-"TEXYLA_MAX_INPUT_LENGTH"
+```json
+{
+    "strong": [],
+    "em": [],
+    "a": ["href", "title"],
+    "code": [],
+    "img": ["src", "alt", "width", "height"]
+}
+```
 
-Maximální délka samotného uživatelského textu, měřená v počtu znaků.
+Hodnota u tagu je seznam povolených atributů.
 
-"TEXYLA_MAX_REQUEST_SIZE"
+**Pozn.:** Prázdné pole `[]` se v PHP serializuje jako `[]`, ale v TS se interpretuje jako prázdný objekt `{}`. To je speciální případ — prázdné `allowedTags` znamená „žádné tagy“.
 
-Maximální velikost celého HTTP těla, měřená v bajtech. Limit zahrnuje JSON, text i konfiguraci.
+## Co JSON nepodporuje
 
-Vstupní proud se musí číst omezeně, nejvýše do nastaveného limitu plus jednoho bajtu, aby bylo možné bezpečně zjistit překročení limitu. Není přípustné nejprve načíst neomezeně velké tělo a limit kontrolovat až následně.
+Tyto věci **nelze** přenést přes JSON, protože nejsou serializovatelné:
 
-"TEXYLA_LOG_ERRORS"
+- **Renderer handlery** (closure) – `$texy->htmlOutput->addRenderer(...)`
+- **Vlastní AST průchody** – `$texy->addPass(...)`
+- **Vlastní syntaxe** – `$texy->addInlineSyntax(...)`, `$texy->addBlockSyntax(...)`
 
-Přepínač interního logování:
+Pokud je hostitelská aplikace používá, **náhled se bude lišit od skutečného renderování**. To je vědomé omezení bezpečnostního modelu – endpoint je soběstačný a nepřijímá spustitelný kód.
 
-- "false" – logování je vypnuté; jde o doporučenou výchozí hodnotu v konfiguraci hostitelské aplikace.
-- "true" – interní chyby se zapisují pomocí standardní PHP funkce "error_log()".
+## Sdílení konfigurace mezi náhledem a renderováním
 
-Texyla nevytváří vlastní logovací soubor. Záznamy mají používat jednoznačný prefix, například "[TEXYLA][ERROR]".
+Pro zajištění shody použijte `Config::extract()` (z vaší Texy instance) a `Config::apply()` (pro renderování):
 
-Logování nesmí způsobit, že se interní informace dostanou do HTTP odpovědi. Klient nikdy nedostává text interní výjimky, stack trace ani interní cesty na serveru.
+```php
+// V aplikaci
+$texy = new Texy();
+$texy->allowedSyntax['phrase/strong'] = true;
+// ... další nastavení
 
-3. Zpracování požadavku a limity
+// Pro náhled
+$config = Texyla\Config::extract($texy);
 
-Endpoint přijímá JSON požadavek obsahující text a konfiguraci konkrétního editoru.
+// Pro skutečné renderování
+$html = (new Texyla\Endpoint())->render($text, $config);
+```
 
-Při zpracování se uplatňují dva nezávislé limity:
+Tím je garantováno, že náhled i skutečné renderování používají stejnou konfiguraci.
 
-1. Limit celého HTTP těla podle "TEXYLA_MAX_REQUEST_SIZE".
-2. Limit samotného textu podle "TEXYLA_MAX_INPUT_LENGTH".
+## `valid-syntax-keys.json`
 
-Při překročení kteréhokoli limitu:
+Registr platných syntaxí Texy 4. Obsahuje **plochý seznam řetězců** – všechny nativní syntaxe Texy 4.
 
-- Endpoint vrátí HTTP 413,
-- text se celý odmítne,
-- text se nikdy tiše neořezává,
-- Texy se nespouští,
-- HTML výstup je "null".
+**Cesta:** `Texyla/config/valid-syntax-keys.json`
 
-Prázdný nebo chybějící text se považuje za prázdný řetězec. Texy se v takovém případě nespouští a Endpoint vrátí prázdné HTML.
+**Použití:**
+- PHP: `Config::loadValidSyntaxKeys()`
+- TS: `getValidSyntaxKeys()` (v `syntax-registry.ts`)
 
-Chybný JSON, chybějící konfigurace nebo neplatná základní struktura požadavku se odmítnou před zpracováním textu.
+**Údržba:** Když Texy 4 přidá novou syntaxi, doplňte ji do registru. Jinak ji Texyla odmítne (v `apply()`) nebo vyřadí s varováním (v `extract()`).
+```
 
-4. Ochrana proti nadměrnému provozu a DoS
+---
 
-Texyla řeší pouze část ochrany, která patří do její aplikační vrstvy.
+## 3. `Texyla/doc/cs/json-contract.md`
 
-Vrstva| Odpovědnost
-Webserver, hosting, reverzní proxy, firewall| Ochrana proti nadměrnému HTTP provozu, rate limiting a síťová ochrana proti DoS/DDoS.
-PHP runtime| Limity paměti, doby běhu skriptu a velikosti POST požadavku.
-Texyla Endpoint| Omezení velikosti HTTP těla a délky textu, validace požadavku a konfigurace.
-JavaScript editoru| Zabránění opakovanému odeslání náhledu během probíhajícího požadavku.
+```markdown
+# JSON kontrakt (verze 1)
 
-Texyla nezavádí vlastní aplikační počítadla požadavků, cookies ani tokeny pro rate limiting. Ochranu proti automatizovanému nebo distribuovanému provozu musí zajistit infrastruktura.
+Komunikace mezi JavaScriptovou částí Texyly a PHP Endpointem probíhá přes JSON.
 
-JavaScriptové omezení opakovaného odeslání slouží pouze k ochraně běžného uživatelského rozhraní. Není bezpečnostní hranicí a útočník je může obejít přímým HTTP požadavkem.
+## Požadavek (JS → PHP)
 
-5. Ukládání obsahu
+```json
+{
+    "version": 1,
+    "text": "Aktuální obsah textarea",
+    "texyConfig": {
+        "allowedSyntax": ["phrase/strong", "phrase/em"],
+        "config": {},
+        "htmlPolicy": {}
+    }
+}
+```
 
-Texyla sama obsah neukládá do databáze ani do jiného trvalého úložiště.
+| Pole | Typ | Význam |
+|---|---|---|
+| `version` | `int` | Verze kontraktu. Aktuálně `1`. |
+| `text` | `string` | Zdrojový text z textarea. Chybějící nebo prázdný text se považuje za prázdný řetězec. `null` je chyba. |
+| `texyConfig` | `object` | Konfigurace Texy pro konkrétní editor (viz `configuration.md`). |
 
-Upravený text zůstává obsahem textarea.
+**Pozn.:** `texyConfig` odpovídá konfiguraci předané konkrétní instanci editoru prostřednictvím `data-texyla-config` (výstup `Config::toJson()`). Každý editor může mít vlastní konfiguraci.
 
-Pokud hostitelská aplikace obsah ukládá, ukládá zdrojový text prostřednictvím vlastního ukládacího mechanismu.
+**Pozn.:** `warnings` nejsou součástí requestu — jsou jen výstup `Config::extract()` pro inicializaci editoru.
 
-Výsledek náhledu není určen k ukládání jako náhrada původního textu.
+**Chyby:** Chybějící `texyConfig`, chybný JSON, neplatný základní formát požadavku nebo nepodporovaná verze kontraktu znamenají HTTP 400. Chybějící `text` samo o sobě chybou není (bere se jako prázdný řetězec). Explicitní `text: null` je chyba (HTTP 400).
 
-Hostitelská aplikace musí zachovat rozdíl mezi:
+## Odpověď (PHP → JS)
 
-- zdrojovým textem určeným k úpravám,
-- dočasným HTML výsledkem náhledu,
-- produkčně vykresleným obsahem.
+Každá odpověď Endpointu používá společnou strukturu zpráv:
 
-6. Náhled (Preview)
+```json
+{
+    "error": [],
+    "warning": []
+}
+```
 
-Náhled je dočasný výsledek zpracování textu pomocí Texy.
+V kompletní odpovědi je tato struktura v poli `messages`. Každá zpráva obsahuje kód a text určený pro další zpracování nebo zobrazení:
 
-Slouží pouze k vizuální kontrole obsahu během editace.
+```json
+{
+    "code": "UNKNOWN_SYNTAX",
+    "message": "Konfigurace obsahuje nepodporovanou syntaxi."
+}
+```
 
-Náhled:
+### Úspěšné zpracování – HTTP 200
 
-- není produkčním vykreslením,
-- není důkazem, že je obsah bezpečný pro publikování,
-- není určen jako uložená podoba obsahu,
-- nesmí nahrazovat bezpečnostní kontrolu hostitelské aplikace.
-
-Hostitelská aplikace nesmí automaticky považovat HTML z náhledu za důvěryhodný produkční obsah.
-
-Produkční zpracování musí probíhat samostatně podle bezpečnostní politiky hostitelské aplikace.
-
-7. Konfigurace syntaxí
-
-Texyla používá registr známých syntaxí:
-
-"Texyla/config/valid-syntax-keys.json"
-
-Tento soubor je společným zdrojem identifikátorů syntaxí pro PHP a TypeScript.
-
-PHP při extrakci konfigurace z Texy:
-
-1. zjistí, které syntaxe jsou v instanci Texy povolené,
-2. porovná je s registrem známých syntaxí,
-3. neznámé syntaxe vyřadí,
-4. o neznámých syntaxích vytvoří zprávu.
-
-TypeScript při načítání konfigurace:
-
-1. zkontroluje strukturu seznamu "allowedSyntax",
-2. porovná každou položku se stejným registrem,
-3. odmítne neznámé identifikátory,
-4. odmítne duplicitní identifikátory.
-
-Neznámá syntaxe se nesmí tiše přijmout.
-
-Při zpracování požadavku Endpoint nejprve nastaví restriktivní výchozí stav a následně aplikuje pouze platné a podporované položky konfigurace. Neplatné položky vyřadí a zaznamená do seznamu zpráv. Samotná chyba jednotlivé položky nesmí automaticky zastavit zpracování celého textu.
-
-8. HTML policy
-
-HTML policy určuje, které HTML značky, atributy, třídy a styly může Texy zpracovávat.
-
-Výchozí nastavení musí být restriktivní.
-
-Povolení HTML prvků musí být výslovné a musí vycházet z konfigurace konkrétního editoru, kterou připravuje hostitelská aplikace.
-
-Endpoint validuje strukturu a podporované hodnoty HTML policy. Oprávnění uživatele nastavit konkrétní prvky však posuzuje hostitelská aplikace; samotný Endpoint nemůže z pouhého JSON požadavku odvodit aplikační oprávnění uživatele.
-
-Samotná existence HTML policy v konfiguraci neznamená, že je výsledný HTML obsah bezpečný pro libovolné použití.
-
-Hostitelská aplikace odpovídá za to, že konfigurace odpovídá jejímu způsobu použití a bezpečnostním požadavkům.
-
-9. Validace konfigurace
-
-Konfigurace předaná JavaScriptové části editoru i konfigurace doručená Endpointu jsou nedůvěryhodné vstupy.
-
-TypeScript kontroluje:
-
-- přítomnost povinných částí konfigurace,
-- správné datové typy,
-- strukturu objektů,
-- povolené identifikátory syntaxí,
-- duplicity syntaxí,
-- vnořené hodnoty HTML policy.
-
-PHP Endpoint provádí vlastní validaci. Kontrola na straně JavaScriptu nenahrazuje serverovou validaci, protože HTTP požadavek lze vytvořit i bez použití editoru.
-
-Při chybě konfigurace Endpoint:
-
-1. neplatnou nebo nepodporovanou položku vyřadí,
-2. přidá odpovídající zprávu do "messages.error[]" nebo "messages.warning[]",
-3. platné položky zachová a použije,
-4. pokračuje ve zpracování textu.
-
-Pokud nezůstane žádná použitelná položka, použije se bezpečná výchozí konfigurace. Chybná položka tedy sama o sobě nezastavuje render.
-
-Odpověď s částečně neplatnou konfigurací používá HTTP 422. Pokud se podaří zpracovat text a vytvořit HTML, zůstává "success: true". HTTP status popisuje stav požadavku, zatímco "success" popisuje, zda bylo dokončeno zpracování textu.
-
-10. Chyby a odpovědi Endpointu
-
-Endpoint používá tyto základní HTTP statusy:
-
-HTTP| Význam
-200| Požadavek i konfigurace byly zpracovány; HTML je k dispozici.
-400| Chybný JSON, neplatná základní struktura požadavku, chybějící konfigurace nebo nepodporovaná verze.
-413| Překročen limit velikosti HTTP těla nebo délky textu.
-422| Některé položky konfigurace byly vyřazeny; zpracování textu pokračovalo.
-500| Neočekávaná interní chyba Endpointu.
-
-Odpověď používá jednotnou strukturu:
-
+```json
 {
     "version": 1,
     "success": true,
@@ -235,35 +233,144 @@ Odpověď používá jednotnou strukturu:
         "warning": []
     }
 }
+```
 
-Při chybě, která zabrání dokončení zpracování, je "success: false" a "html: null". Při HTTP 422 může být "success: true", protože HTML bylo vytvořeno i přes chyby v části konfigurace.
+### Zpracování s chybami konfigurace – HTTP 422
 
-Klientovi se nikdy neposílají interní detaily výjimky, stack trace, cesty na serveru ani jiné diagnostické informace, které by odhalovaly implementaci nebo prostředí serveru.
+```json
+{
+    "version": 1,
+    "success": true,
+    "html": "<p>Výsledné HTML</p>",
+    "messages": {
+        "error": [
+            {
+                "code": "INVALID_CONFIG_ITEM",
+                "message": "Nepodporovaná položka konfigurace byla vynechána."
+            }
+        ],
+        "warning": []
+    }
+}
+```
 
-Pokud během zpracování vznikne interní chyba, Endpoint může vrátit zprávy nashromážděné do okamžiku selhání. Samotná interní příčina se případně zapíše do PHP error logu, pokud je "TEXYLA_LOG_ERRORS" nastaveno na "true".
+**HTTP 422** znamená, že požadavek obsahoval chybnou nebo nepodporovanou část konfigurace. Neplatné položky se vyřadí, platné položky se použijí a zpracování textu pokračuje. Pokud nezůstane žádná použitelná položka, použije se bezpečná výchozí konfigurace. HTML proto může být k dispozici i při HTTP 422.
 
-11. Produkční vykreslení
+### Chyba požadavku nebo zpracování
 
-Hostitelská aplikace nesmí používat výsledek Preview jako automaticky důvěryhodný produkční HTML výstup.
+```json
+{
+    "version": 1,
+    "success": false,
+    "html": null,
+    "messages": {
+        "error": [
+            {
+                "code": "INVALID_JSON",
+                "message": "Požadavek neobsahuje platný JSON."
+            }
+        ],
+        "warning": []
+    }
+}
+```
 
-Produkční vykreslení zajišťuje hostitelská aplikace sama.
+Při chybě, která zabrání vytvoření HTML, je `success` nastavena na `false` a `html` na `null`. Odpověď může obsahovat zprávy nashromážděné před vznikem chyby.
 
-Musí při něm použít vlastní konfiguraci Texy a bezpečnostní pravidla odpovídající konkrétnímu kontextu publikování.
+### Význam polí odpovědi
 
-Odpovědnost za bezpečné zobrazení obsahu na veřejné stránce zůstává na hostitelské aplikaci.
+| Pole | Typ | Význam |
+|---|---|---|
+| `version` | `int` | Verze kontraktu (vždy `1`). |
+| `success` | `bool` | `true`, pokud bylo zpracování textu dokončeno a HTML je k dispozici; `false`, pokud dokončeno nebylo. |
+| `html` | `string \| null` | Výsledné HTML (nebo `null` při chybě). |
+| `messages.error` | `array` | Seznam chybových zpráv ve tvaru `{code, message}`. |
+| `messages.warning` | `array` | Seznam varování ve tvaru `{code, message}`. |
 
-12. Shrnutí bezpečnostních hranic
+**Pozn.:** Pole `success` popisuje výsledek zpracování textu, nikoli samotný HTTP status. Proto může mít odpověď HTTP 422 hodnotu `success: true`, pokud se podařilo vytvořit HTML.
 
-Oblast| Odpovědnost
-Editace textu| Texyla
-Validace požadavku a konfigurace na serveru| Texyla
-Oprávnění uživatelů a konfigurace editoru| Hostitelská aplikace
-Zpracování syntaxe Texy| Texy
-Dočasný náhled| Texyla + Texy
-Limity velikosti požadavku a textu| Texyla
-Ochrana HTTP provozu a DoS/DDoS| Infrastruktura
-Ukládání zdrojového textu| Hostitelská aplikace
-Produkční vykreslení| Hostitelská aplikace
-Bezpečnost publikovaného obsahu| Hostitelská aplikace
+## HTTP status kódy
 
-Texyla je nástroj pro editaci a náhled. Není náhradou bezpečnostních mechanismů hostitelské aplikace ani ochrany provozní infrastruktury.
+| HTTP | Význam | Chování |
+|---|---|---|
+| 200 | OK | Požadavek i konfigurace jsou zpracovány. HTML je k dispozici. |
+| 400 | Bad Request | Chybný JSON, chybný základní požadavek, chybějící konfigurace, nepodporovaná verze, `null` v `text`, nebo chyba Texy. Další zpracování neproběhne. |
+| 413 | Content Too Large | Překročen limit celého HTTP požadavku nebo limit délky textu. Text se nezkracuje; požadavek se odmítne a HTML je `null`. |
+| 422 | Unprocessable Content | Některé položky konfigurace jsou neplatné nebo nepodporované. Neplatné položky se vyřadí, zpracování pokračuje a HTML může být k dispozici. |
+| 500 | Internal Server Error | Neočekávaná interní chyba. HTML je `null`; klient nedostane interní podrobnosti ani výpis výjimky. |
+
+## Prázdný text
+
+Prázdný nebo chybějící `text` se považuje za prázdný řetězec. Endpoint v takovém případě **Texy nespouští** a vrací HTTP 200, `success: true` a `html: ""`.
+
+## Překročení limitů
+
+Endpoint používá dva nezávislé limity:
+
+- `TEXYLA_MAX_REQUEST_SIZE` omezuje velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace.
+- `TEXYLA_MAX_INPUT_LENGTH` omezuje délku samotného textu v počtu znaků.
+
+Při překročení kteréhokoli limitu se požadavek odmítne s HTTP 413. Text se nikdy tiše neořezává a Texy se nespouští.
+
+## Chybové kódy
+
+Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se může rozšiřovat.
+
+### Chyby požadavku (HTTP 400)
+
+| Kód | Význam |
+|---|---|
+| `INVALID_REQUEST` | Chybí nebo má nesprávný typ povinná část základního požadavku. |
+| `INVALID_JSON` | Tělo požadavku není platný JSON. |
+| `UNSUPPORTED_VERSION` | Nepodporovaná nebo chybějící verze kontraktu. |
+
+### Chyby Texy (HTTP 400)
+
+| Kód | Význam |
+|---|---|
+| `TEXY_INVALID_INPUT` | Texy odmítl vstup (např. neplatný UTF-8). |
+| `TEXY_ERROR` | Obecná chyba při zpracování Texy. |
+
+**Pozn.:** Klient dostane **obecnou zprávu** (`Invalid input text.` / `Text processing failed.`), ne interní detail výjimky. Detail se loguje přes `error_log()` (pokud `TEXYLA_LOG_ERRORS` je `true`).
+
+### Chyby limitu (HTTP 413)
+
+| Kód | Význam |
+|---|---|
+| `REQUEST_TOO_LARGE` | Celé HTTP tělo překročilo povolenou velikost. |
+| `INPUT_TOO_LARGE` | Text překročil povolenou délku. |
+
+### Chyby konfigurace (HTTP 422)
+
+| Kód | Význam |
+|---|---|
+| `INVALID_ALLOWED_SYNTAX` | `allowedSyntax` není pole. |
+| `INVALID_ALLOWED_SYNTAX_ITEM` | `allowedSyntax` obsahuje ne-string. |
+| `INVALID_TEXY_CONFIG` | `config` není objekt. |
+| `INVALID_TEXY_CONFIG_VALUE` | Neplatná hodnota v `config` (např. `headingTop` mimo 1–6). |
+| `INVALID_HTML_POLICY` | `htmlPolicy` není objekt. |
+| `INVALID_HTML_POLICY_VALUE` | Neplatná hodnota v `htmlPolicy`. |
+| `INVALID_HTML_POLICY_TAG` | Neplatný klíč v `allowedTags`. |
+| `INVALID_HTML_POLICY_TAG_VALUE` | Neplatná hodnota v `allowedTags`. |
+| `INVALID_HTML_POLICY_ATTRIBUTE` | Neplatný atribut v `allowedTags`. |
+| `INVALID_HTML_POLICY_ITEM` | Neplatná položka v `allowedClasses`/`allowedStyles`. |
+| `UNKNOWN_CONFIG_OPTION` | Neznámý klíč na top-level. |
+| `UNKNOWN_TEXY_CONFIG_OPTION` | Neznámý klíč v `config`. |
+| `UNKNOWN_HTML_POLICY_OPTION` | Neznámý klíč v `htmlPolicy`. |
+| `UNKNOWN_SYNTAX` | Neznámá syntaxe v `allowedSyntax`. |
+
+### Interní chyby (HTTP 500)
+
+| Kód | Význam |
+|---|---|
+| `INTERNAL_ERROR` | Neočekávaná interní chyba Endpointu. |
+
+**Pozn.:** Zprávy určené klientovi nesmějí obsahovat interní podrobnosti, text výjimky, cesty na serveru ani stack trace.
+
+## Verzování
+
+- Požadavek i odpověď obsahují pole `version`.
+- Aktuální verze kontraktu je `1`.
+- Při nekompatibilní změně kontraktu se verze zvýší.
+- Nepodporovaná verze požadavku se odmítne s HTTP 400 a kódem `UNSUPPORTED_VERSION`.
+```

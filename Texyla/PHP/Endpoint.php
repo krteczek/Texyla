@@ -77,6 +77,11 @@ final class Endpoint
 
             $this->emitSuccess($html, $messages);
         } catch (EndpointException $e) {
+            // Pokud výjimka nese interní detail, zalogujeme ho.
+            if ($e->hasInternalMessage()) {
+                $this->logInternalMessage($e, $securityConfig);
+            }
+
             $this->emitError(
                 400,
                 $e->errorCode,
@@ -120,6 +125,8 @@ final class Endpoint
     /**
      * Vyrenderuje text a předá zprávy o konfiguraci volajícímu.
      *
+     * Prázdný text vrací prázdné HTML bez spuštění Texy.
+     *
      * @param array<string, mixed> $texyConfig
      * @param array{
      *     error: list<array{code: string, message: string}>,
@@ -131,6 +138,11 @@ final class Endpoint
         array $texyConfig,
         array &$messages,
     ): string {
+        // Prázdný text — vrátíme prázdné HTML bez spuštění Texy.
+        if ($text === '') {
+            return '';
+        }
+
         $texy = new Texy();
 
         $messages = Config::apply($texy, $texyConfig);
@@ -140,11 +152,13 @@ final class Endpoint
         } catch (\Texy\InvalidInputException $e) {
             throw new EndpointException(
                 'TEXY_INVALID_INPUT',
+                'Invalid input text.',
                 $e->getMessage(),
             );
         } catch (\Texy\Exception $e) {
             throw new EndpointException(
                 'TEXY_ERROR',
+                'Text processing failed.',
                 $e->getMessage(),
             );
         }
@@ -179,6 +193,25 @@ final class Endpoint
             . $error::class
             . ': '
             . $error->getMessage(),
+        );
+    }
+
+    /**
+     * Zaloguje interní detail EndpointException (pokud je k dispozici).
+     */
+    private function logInternalMessage(
+        EndpointException $e,
+        ?SecurityConfiguration $securityConfig,
+    ): void {
+        if ($securityConfig !== null && !$securityConfig->shouldLogErrors()) {
+            return;
+        }
+
+        error_log(
+            '[TEXYLA][ERROR] '
+            . $e->errorCode
+            . ' (internal): '
+            . $e->getInternalMessage(),
         );
     }
 
@@ -220,9 +253,13 @@ final class Endpoint
             );
         }
 
-        $text = $data['text'] ?? '';
-
-        if (!is_string($text)) {
+        // Chybějící "text" je prázdný řetězec,
+        // explicitní null je chyba (musí být string).
+        if (!array_key_exists('text', $data)) {
+            $text = '';
+        } elseif (is_string($data['text'])) {
+            $text = $data['text'];
+        } else {
             throw new EndpointException(
                 'INVALID_REQUEST',
                 'Field "text" must be a string.',

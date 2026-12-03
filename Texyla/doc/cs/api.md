@@ -1,3 +1,7 @@
+---
+
+## 1. `Texyla/doc/cs/api.md`
+
 ```markdown
 # Veřejné API
 
@@ -63,21 +67,43 @@ Vrací:
 
 ```php
 [
-    'allowedSyntax' => ['phrase/strong' => true, ...],
+    'allowedSyntax' => ['phrase/strong', 'phrase/em', ...],
+    'warnings' => [
+        [
+            'code' => 'unknown-syntax',
+            'message' => 'Syntaxe "blog/mention" je povolena ve vašem nastavení Texy, ale Texyla ji nezná. Z důvodu bezpečnosti byla ignorována.',
+            'syntax' => 'blog/mention',
+        ],
+    ],
     'config' => ['locale' => 'cs', 'typography' => true, ...],
     'htmlPolicy' => ['allowedTags' => [...], 'allowedClasses' => false, ...],
 ]
 ```
 
-### `apply(Texy $texy, array $config): void`
+**Pozn.:** `allowedSyntax` obsahuje **jen syntaxe z `valid-syntax-keys.json`**. Ostatní povolené syntaxe (uživatelské) se přesouvají do `warnings`.
+
+### `apply(Texy $texy, array $config): array`
 
 Aplikuje konfiguraci na Texy instanci. **Výchozí stav: vše zakázáno.** Povolí se jen to, co je v `$config`.
 
 ```php
-Texyla\Config::apply($texy, $config);
+$messages = Texyla\Config::apply($texy, $config);
 ```
 
-Hodí `\InvalidArgumentException` při nevalidní struktuře.
+**Vrací strukturu zpráv:**
+
+```php
+[
+    'error' => [
+        ['code' => 'INVALID_ALLOWED_SYNTAX', 'message' => '...'],
+    ],
+    'warning' => [
+        ['code' => 'UNKNOWN_SYNTAX', 'message' => '...'],
+    ],
+]
+```
+
+**Neplatné položky se nevyhazují jako výjimka** — přesouvají se do `error` nebo `warning` a zpracování pokračuje. Platné položky se aplikují.
 
 ### `toJson(array $config): string`
 
@@ -87,36 +113,6 @@ Serializuje konfiguraci do JSON. HTML citlivé znaky jsou zakódovány pomocí `
 $json = Texyla\Config::toJson($config);
 ```
 
-## `Texyla\Endpoint`
+### `loadValidSyntaxKeys(): array`
 
-HTTP endpoint pro AJAX náhled.
-
-### `handle(): void`
-
-Přečte vstup, zpracuje text přes Texy, vrátí JSON.
-
-```php
-(new Texyla\Endpoint())->handle();
-```
-
-### `render(string $text, array $texyConfig): string`
-
-Veřejná metoda pro server-side render se stejnou konfigurací, jakou používá náhled. **Garantuje shodu mezi náhledem a skutečným renderováním.**
-
-```php
-$html = (new Texyla\Endpoint())->render($text, $texyConfig);
-```
-
-## Bezpečnostní konstanta `TEXYLA_ENTRY`
-
-PHP soubory v balíčku `Texyla/PHP/` (kromě `functions.php`) kontrolují, zda je definována konstanta `TEXYLA_ENTRY`. Bez ní skončí s HTTP 403.
-
-**Hostitelská aplikace musí definovat `TEXYLA_ENTRY` ve svém vstupním skriptu** před použitím Texyly:
-
-```php
-define('TEXYLA_ENTRY', true);
-require __DIR__ . '/vendor/autoload.php';
-```
-
-To zabraňuje přímému HTTP přístupu k PHP souborům balíčku.
-```
+Načte registr platných syntaxí z `Texyla/config/valid-syntax-keys.json`. Vrací `list<string>`. Slouží jako jediný zdroj pravdy pro validaci syntaxí.

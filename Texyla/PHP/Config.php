@@ -390,17 +390,29 @@ final class Config
                 continue;
             }
 
+            if ($key === 'headingTop') {
+                if (!is_int($optionValue) || $optionValue < 1 || $optionValue > 6) {
+                    self::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        'config.headingTop must be an integer between 1 and 6.',
+                    );
+                    continue;
+                }
+                $texy->config->headingTop = $optionValue;
+                continue;
+            }
+
             if (!is_int($optionValue)) {
                 self::addError(
                     $messages,
                     'INVALID_TEXY_CONFIG_VALUE',
                     sprintf('config.%s must be an integer.', $key),
                 );
-
                 continue;
             }
 
-            $texy->config->$key = $optionValue;
+            $texy->config->$key = $optionValue;        
         }
     }
 
