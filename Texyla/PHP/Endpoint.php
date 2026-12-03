@@ -210,8 +210,10 @@ final class Endpoint
             'version' => self::CONTRACT_VERSION,
             'success' => true,
             'html' => $html,
-            'errors' => [],
-            'warnings' => [],
+            'messages' => [
+                'error' => [],
+                'warning' => [],
+            ],
         ]);
     }
 
@@ -224,13 +226,15 @@ final class Endpoint
             'version' => self::CONTRACT_VERSION,
             'success' => false,
             'html' => null,
-            'errors' => [
-                [
-                    'code' => $code,
-                    'message' => $message,
+            'messages' => [
+                'error' => [
+                    [
+                        'code' => $code,
+                        'message' => $message,
+                    ],
                 ],
+                'warning' => [],
             ],
-            'warnings' => [],
         ]);
     }
 

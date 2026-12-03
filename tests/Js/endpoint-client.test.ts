@@ -12,6 +12,7 @@ beforeEach(() => {
   (globalThis as any).window = window;
   (globalThis as any).document = window.document;
   (globalThis as any).fetch = window.fetch;
+  (globalThis as any).DOMException = (window as any).DOMException;
   vi.resetModules();
 });
 
@@ -47,8 +48,7 @@ describe('endpoint-client', () => {
         version: 1,
         success: true,
         html: '<p>hello</p>',
-        errors: [],
-        warnings: [],
+        messages: { error: [], warning: [] },
       }),
     }) as any;
 

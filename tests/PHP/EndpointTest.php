@@ -62,14 +62,19 @@ final class EndpointTest extends TestCase
     ): void {
         self::assertFalse($response['success']);
         self::assertNull($response['html']);
-        self::assertIsArray($response['errors']);
-        self::assertArrayHasKey(0, $response['errors']);
-        self::assertIsArray($response['errors'][0]);
-        self::assertArrayHasKey('code', $response['errors'][0]);
+
+        self::assertIsArray($response['messages']);
+        self::assertIsArray($response['messages']['error']);
+        self::assertIsArray($response['messages']['warning']);
+
+        self::assertArrayHasKey(0, $response['messages']['error']);
+        self::assertIsArray($response['messages']['error'][0]);
+        self::assertArrayHasKey('code', $response['messages']['error'][0]);
+        self::assertArrayHasKey('message', $response['messages']['error'][0]);
 
         self::assertSame(
             $expectedCode,
-            $response['errors'][0]['code'],
+            $response['messages']['error'][0]['code'],
         );
     }
 
@@ -87,7 +92,15 @@ final class EndpointTest extends TestCase
 
         self::assertTrue($response['success']);
         self::assertIsString($response['html']);
-        self::assertSame([], $response['errors']);
+        self::assertSame('', $response['html']);
+
+        self::assertSame(
+            [
+                'error' => [],
+                'warning' => [],
+            ],
+            $response['messages'],
+        );
     }
 
     public function testSuccessWithHeading(): void

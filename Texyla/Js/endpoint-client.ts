@@ -98,16 +98,19 @@ function isValidResponse(value: unknown): value is TexylaEndpointResponse {
   if (typeof v.version !== 'number') return false;
   if (typeof v.success !== 'boolean') return false;
   if (v.html !== null && typeof v.html !== 'string') return false;
-  if (!Array.isArray(v.errors)) return false;
-  if (!Array.isArray(v.warnings)) return false;
+  if (typeof v.messages !== 'object' || v.messages === null) return false;
 
-  for (const err of v.errors) {
+  const messages = v.messages as Record<string, unknown>;
+  if (!Array.isArray(messages.error)) return false;
+  if (!Array.isArray(messages.warning)) return false;
+
+  for (const err of messages.error) {
     if (typeof err !== 'object' || err === null) return false;
     if (typeof (err as any).code !== 'string') return false;
     if (typeof (err as any).message !== 'string') return false;
   }
 
-  for (const w of v.warnings) {
+  for (const w of messages.warning) {
     if (typeof w !== 'object' || w === null) return false;
     if (typeof (w as any).code !== 'string') return false;
     if (typeof (w as any).message !== 'string') return false;

@@ -35,6 +35,7 @@ beforeEach(() => {
   (globalThis as any).document = document;
   (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
   (globalThis as any).fetch = window.fetch;
+  (globalThis as any).DOMException = (window as any).DOMException;
   vi.resetModules();
 });
 
@@ -77,8 +78,7 @@ describe('refreshPreview', () => {
         version: 1,
         success: true,
         html: '<p>hello</p>',
-        errors: [],
-        warnings: [],
+        messages: { error: [], warning: [] },
       }),
     }) as any;
 
@@ -87,7 +87,6 @@ describe('refreshPreview', () => {
     editor.setValue('hello');
     editor.refreshPreview();
 
-    // Počkat na dokončení async operace.
     await new Promise((r) => setTimeout(r, 10));
 
     expect(editor.getErrors()).toEqual([]);
@@ -131,17 +130,15 @@ describe('refreshPreview', () => {
     editor.setValue('second');
     editor.refreshPreview();
 
-    // Dokončíme druhý požadavek jako první.
     resolveSecond({
       ok: true,
-      json: async () => ({ version: 1, success: true, html: '<p>second</p>', errors: [], warnings: [] }),
+      json: async () => ({ version: 1, success: true, html: '<p>second</p>', messages: { error: [], warning: [] } }),
     });
     await new Promise((r) => setTimeout(r, 10));
 
-    // Dokončíme první požadavek jako druhý — měl by se zahodit.
     resolveFirst({
       ok: true,
-      json: async () => ({ version: 1, success: true, html: '<p>first</p>', errors: [], warnings: [] }),
+      json: async () => ({ version: 1, success: true, html: '<p>first</p>', messages: { error: [], warning: [] } }),
     });
     await new Promise((r) => setTimeout(r, 10));
 

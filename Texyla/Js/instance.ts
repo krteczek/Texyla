@@ -144,14 +144,19 @@ export class Instance implements TexylaEditor {
       .then((data) => {
         if (requestId !== this.requestCounter) return;
 
-        if (!data.success) {
-          for (const err of data.errors) {
-            this.addError(err.code, err.message, 'error', 'endpoint');
-          }
-          return;
+        // Chyby z endpointu (i při success: false).
+        for (const err of data.messages.error) {
+          this.addError(
+            err.code,
+            err.message,
+            'error',
+            'endpoint',
+            err.syntax,
+          );
         }
 
-        for (const w of data.warnings) {
+        // Varování z endpointu (i při success: true).
+        for (const w of data.messages.warning) {
           this.addError(
             w.code,
             w.message,
@@ -159,6 +164,10 @@ export class Instance implements TexylaEditor {
             'texy',
             w.syntax,
           );
+        }
+
+        if (!data.success) {
+          return;
         }
 
         // TODO: vykreslit data.html do náhledu (věc budoucí etapy).
@@ -197,25 +206,25 @@ export class Instance implements TexylaEditor {
 
   // ── Chyby a varování ──────────────────────────────────────────
 
-addError(
-  code: string,
-  message: string,
-  severity: 'error' | 'warning' = 'error',
-  source: TexylaErrorSource = 'instance',
-  syntax?: string,
-): void {
-  const error: TexylaError = {
-    code,
-    message,
-    severity,
-    source,        // ← musí tam být
-    timestamp: Date.now(),
-  };
-  if (syntax !== undefined) {
-    error.syntax = syntax;
+  addError(
+    code: string,
+    message: string,
+    severity: 'error' | 'warning' = 'error',
+    source: TexylaErrorSource = 'instance',
+    syntax?: string,
+  ): void {
+    const error: TexylaError = {
+      code,
+      message,
+      severity,
+      source,
+      timestamp: Date.now(),
+    };
+    if (syntax !== undefined) {
+      error.syntax = syntax;
+    }
+    this.errors.push(error);
   }
-  this.errors.push(error);
-}
 
   getErrors(): ReadonlyArray<TexylaError> {
     return Object.freeze([...this.errors]);

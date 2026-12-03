@@ -75,17 +75,17 @@ export interface TexylaConfigPayload {
   htmlPolicy: TexylaHtmlPolicy;
 }
 
-/** Varování v odpovědi endpointu (zatím vždy prázdné — Texy 4 varování nemá). */
-export interface TexylaEndpointWarning {
+/** Zpráva v odpovědi endpointu (chyba nebo varování). */
+export interface TexylaEndpointMessage {
   code: string;
   message: string;
   syntax?: string;
 }
 
-/** Chyba v odpovědi endpointu. */
-export interface TexylaEndpointError {
-  code: string;
-  message: string;
+/** Zprávy v odpovědi endpointu. */
+export interface TexylaEndpointMessages {
+  error: TexylaEndpointMessage[];
+  warning: TexylaEndpointMessage[];
 }
 
 /** Odpověď endpointu (úspěch i chyba). */
@@ -93,8 +93,7 @@ export interface TexylaEndpointResponse {
   version: number;
   success: boolean;
   html: string | null;
-  errors: TexylaEndpointError[];
-  warnings: TexylaEndpointWarning[];
+  messages: TexylaEndpointMessages;
 }
 
 /** Možnosti inicializace (options) — obsah se dopracuje. */
