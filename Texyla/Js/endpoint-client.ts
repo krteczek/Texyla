@@ -1,0 +1,117 @@
+import type {
+  TexylaConfigPayload,
+  TexylaEndpointResponse,
+} from './types.js';
+
+/**
+ * HTTP klient pro komunikaci s PHP endpointem.
+ *
+ * Posílá požadavek, zpracovává odpověď a vrací ji jako
+ * TexylaEndpointResponse. Chyby (HTTP, JSON, kontrakt) hází jako
+ * EndpointClientError.
+ */
+
+export class EndpointClientError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'EndpointClientError';
+  }
+}
+
+export interface EndpointRequest {
+  text: string;
+  texyConfig: {
+    allowedSyntax: string[];
+    config: TexylaConfigPayload['config'];
+    htmlPolicy: TexylaConfigPayload['htmlPolicy'];
+  };
+}
+
+/**
+ * Odešle požadavek na endpoint a vrátí odpověď.
+ *
+ * @throws EndpointClientError při HTTP chybě, neplatném JSON nebo neplatném kontraktu
+ */
+export async function requestPreview(
+  endpoint: string,
+  request: EndpointRequest,
+  signal: AbortSignal,
+): Promise<TexylaEndpointResponse> {
+  let response: Response;
+
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 1,
+        text: request.text,
+        texyConfig: request.texyConfig,
+      }),
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new EndpointClientError(
+      'ENDPOINT_NETWORK_ERROR',
+      'Nepodařilo se připojit k endpointu.',
+    );
+  }
+
+  if (!response.ok) {
+    throw new EndpointClientError(
+      'ENDPOINT_HTTP_ERROR',
+      `Endpoint vrátil HTTP ${response.status}.`,
+    );
+  }
+
+  let data: unknown;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new EndpointClientError(
+      'ENDPOINT_INVALID_JSON',
+      'Neplatný JSON v odpovědi endpointu.',
+    );
+  }
+
+  if (!isValidResponse(data)) {
+    throw new EndpointClientError(
+      'ENDPOINT_INVALID_CONTRACT',
+      'Odpověď endpointu nemá platný kontrakt.',
+    );
+  }
+
+  return data;
+}
+
+function isValidResponse(value: unknown): value is TexylaEndpointResponse {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+
+  if (typeof v.version !== 'number') return false;
+  if (typeof v.success !== 'boolean') return false;
+  if (v.html !== null && typeof v.html !== 'string') return false;
+  if (!Array.isArray(v.errors)) return false;
+  if (!Array.isArray(v.warnings)) return false;
+
+  for (const err of v.errors) {
+    if (typeof err !== 'object' || err === null) return false;
+    if (typeof (err as any).code !== 'string') return false;
+    if (typeof (err as any).message !== 'string') return false;
+  }
+
+  for (const w of v.warnings) {
+    if (typeof w !== 'object' || w === null) return false;
+    if (typeof (w as any).code !== 'string') return false;
+    if (typeof (w as any).message !== 'string') return false;
+  }
+
+  return true;
+}

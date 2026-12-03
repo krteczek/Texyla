@@ -1,4 +1,4 @@
-/* Texyla — nová JavaScriptová část. Build: 2026-12-02T22:55:09.171Z */
+/* Texyla — nová JavaScriptová část. Build: 2026-12-02T23:55:31.908Z */
 "use strict";
 var __texyla_bundle__ = (() => {
   var __defProp = Object.defineProperty;
@@ -48,22 +48,112 @@ var __texyla_bundle__ = (() => {
     }
   };
 
+  // Texyla/Js/endpoint-client.ts
+  var EndpointClientError = class extends Error {
+    constructor(code, message) {
+      super(message);
+      this.code = code;
+      this.name = "EndpointClientError";
+    }
+  };
+  async function requestPreview(endpoint, request, signal) {
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version: 1,
+          text: request.text,
+          texyConfig: request.texyConfig
+        }),
+        signal
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw err;
+      }
+      throw new EndpointClientError(
+        "ENDPOINT_NETWORK_ERROR",
+        "Nepoda\u0159ilo se p\u0159ipojit k endpointu."
+      );
+    }
+    if (!response.ok) {
+      throw new EndpointClientError(
+        "ENDPOINT_HTTP_ERROR",
+        `Endpoint vr\xE1til HTTP ${response.status}.`
+      );
+    }
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new EndpointClientError(
+        "ENDPOINT_INVALID_JSON",
+        "Neplatn\xFD JSON v odpov\u011Bdi endpointu."
+      );
+    }
+    if (!isValidResponse(data)) {
+      throw new EndpointClientError(
+        "ENDPOINT_INVALID_CONTRACT",
+        "Odpov\u011B\u010F endpointu nem\xE1 platn\xFD kontrakt."
+      );
+    }
+    return data;
+  }
+  function isValidResponse(value) {
+    if (typeof value !== "object" || value === null) return false;
+    const v = value;
+    if (typeof v.version !== "number") return false;
+    if (typeof v.success !== "boolean") return false;
+    if (v.html !== null && typeof v.html !== "string") return false;
+    if (!Array.isArray(v.errors)) return false;
+    if (!Array.isArray(v.warnings)) return false;
+    for (const err of v.errors) {
+      if (typeof err !== "object" || err === null) return false;
+      if (typeof err.code !== "string") return false;
+      if (typeof err.message !== "string") return false;
+    }
+    for (const w of v.warnings) {
+      if (typeof w !== "object" || w === null) return false;
+      if (typeof w.code !== "string") return false;
+      if (typeof w.message !== "string") return false;
+    }
+    return true;
+  }
+
   // Texyla/Js/instance.ts
   var Instance = class {
     constructor(textarea, config, options, onDestroyed) {
       this.errors = [];
+      this.abortController = null;
+      this.requestCounter = 0;
       this.textarea = textarea;
       this.config = config;
       this.options = options;
       this.lifecycle = new Lifecycle();
       this.onDestroyed = onDestroyed;
+      this.endpoint = textarea.getAttribute("data-endpoint");
     }
-    /** Synchronní inicializace — volá se z knihovny, ne přímo. */
     init() {
       this.lifecycle.transitionTo("initializing");
       try {
         for (const warning of this.config.warnings) {
-          this.addError(warning.code, warning.message, "warning");
+          this.addError(
+            warning.code,
+            warning.message,
+            "warning",
+            "config",
+            warning.syntax
+          );
+        }
+        if (this.endpoint === null || this.endpoint === "") {
+          this.addError(
+            "MISSING_ENDPOINT",
+            "Chyb\xED atribut data-endpoint. N\xE1hled nebude fungovat.",
+            "warning",
+            "instance"
+          );
         }
         this.lifecycle.transitionTo("ready");
       } catch (err) {
@@ -72,7 +162,6 @@ var __texyla_bundle__ = (() => {
         throw err;
       }
     }
-    /** Ukončení instance. Idempotentní. */
     destroy() {
       if (this.lifecycle.is("destroyed") || this.lifecycle.is("destroying")) {
         return;
@@ -80,6 +169,8 @@ var __texyla_bundle__ = (() => {
       this.lifecycle.transitionTo("destroying");
       let cleanupError = void 0;
       try {
+        this.abortController?.abort();
+        this.abortController = null;
       } catch (err) {
         cleanupError = err;
       }
@@ -89,8 +180,9 @@ var __texyla_bundle__ = (() => {
         throw cleanupError;
       }
     }
-    /** Úklid po neúspěšné inicializaci. */
     cleanupAfterFailedInit() {
+      this.abortController?.abort();
+      this.abortController = null;
     }
     // ── Veřejné API instance ──────────────────────────────────────
     getValue() {
@@ -103,30 +195,86 @@ var __texyla_bundle__ = (() => {
       this.textarea.focus();
     }
     refreshPreview() {
+      if (this.endpoint === null || this.endpoint === "") {
+        this.addError(
+          "MISSING_ENDPOINT",
+          "Chyb\xED atribut data-endpoint. N\xE1hled nelze aktualizovat.",
+          "error",
+          "instance"
+        );
+        return;
+      }
+      this.abortController?.abort();
+      this.abortController = new AbortController();
+      const requestId = ++this.requestCounter;
+      const signal = this.abortController.signal;
+      requestPreview(
+        this.endpoint,
+        {
+          text: this.textarea.value,
+          texyConfig: {
+            allowedSyntax: this.config.allowedSyntax,
+            config: this.config.config,
+            htmlPolicy: this.config.htmlPolicy
+          }
+        },
+        signal
+      ).then((data) => {
+        if (requestId !== this.requestCounter) return;
+        if (!data.success) {
+          for (const err of data.errors) {
+            this.addError(err.code, err.message, "error", "endpoint");
+          }
+          return;
+        }
+        for (const w of data.warnings) {
+          this.addError(
+            w.code,
+            w.message,
+            "warning",
+            "texy",
+            w.syntax
+          );
+        }
+      }).catch((err) => {
+        if (requestId !== this.requestCounter) return;
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (err instanceof EndpointClientError) {
+          const source = err.code === "ENDPOINT_HTTP_ERROR" || err.code === "ENDPOINT_INVALID_JSON" || err.code === "ENDPOINT_INVALID_CONTRACT" || err.code === "ENDPOINT_NETWORK_ERROR" ? "endpoint" : "instance";
+          this.addError(err.code, err.message, "error", source);
+          return;
+        }
+        this.addError(
+          "UNKNOWN_ERROR",
+          "Nezn\xE1m\xE1 chyba p\u0159i aktualizaci n\xE1hledu.",
+          "error",
+          "instance"
+        );
+      });
     }
     getElement() {
       return this.textarea;
     }
     // ── Chyby a varování ──────────────────────────────────────────
-    /**
-     * Přidá chybu nebo varování do seznamu instance.
-     *
-     * Chyby žijí pouze v paměti — při obnovení stránky se ztratí.
-     * Žádné cookies, žádné localStorage.
-     */
-    addError(code, message, severity = "error") {
-      this.errors.push({
+    addError(code, message, severity = "error", source = "instance", syntax) {
+      const error = {
         code,
         message,
         severity,
+        source,
+        // ← musí tam být
         timestamp: Date.now()
-      });
+      };
+      if (syntax !== void 0) {
+        error.syntax = syntax;
+      }
+      this.errors.push(error);
     }
-    /** Vrátí seznam chyb a varování (kopie). */
     getErrors() {
       return Object.freeze([...this.errors]);
     }
-    /** Vymaže seznam chyb a varování. */
     clearErrors() {
       this.errors.length = 0;
     }
@@ -509,6 +657,7 @@ var __texyla_bundle__ = (() => {
             code: "INIT_FAILED",
             message,
             severity: "error",
+            source: "instance",
             timestamp: Date.now()
           });
           console.error("Texyla.initAll: inicializace textarea selhala:", textarea, err);

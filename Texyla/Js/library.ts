@@ -56,11 +56,12 @@ export class Library {
         // Chyba jedné textarea nesmí zastavit ostatní.
         const message = err instanceof Error ? err.message : String(err);
         this.globalErrors.push({
-          code: 'INIT_FAILED',
-          message,
-          severity: 'error',
-          timestamp: Date.now(),
-        });
+  code: 'INIT_FAILED',
+  message,
+  severity: 'error',
+  source: 'instance',
+  timestamp: Date.now(),
+});
         console.error('Texyla.initAll: inicializace textarea selhala:', textarea, err);
       }
     }

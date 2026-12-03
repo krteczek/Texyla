@@ -55,7 +55,13 @@ final class Endpoint
             throw new EndpointException('INVALID_CONFIG', $e->getMessage());
         }
 
-        return $texy->toHtml($text);
+        try {
+            return $texy->toHtml($text);
+        } catch (\Texy\InvalidInputException $e) {
+            throw new EndpointException('TEXY_INVALID_INPUT', $e->getMessage());
+        } catch (\Texy\Exception $e) {
+            throw new EndpointException('TEXY_ERROR', $e->getMessage());
+        }
     }
 
     private function parseRequest(string $raw): EndpointRequest

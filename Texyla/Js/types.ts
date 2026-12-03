@@ -1,4 +1,3 @@
-
 /**
  * Veřejné typy a datové kontrakty.
  */
@@ -24,23 +23,29 @@ export interface SyntaxAnyRule {
 
 export type SyntaxRule = SyntaxAllRule | SyntaxAnyRule;
 
-/** Varování předané z PHP. */
+/** Varování předané z PHP v data-texyla-config. */
 export interface TexylaWarning {
   code: 'unknown-syntax';
   message: string;
   syntax: string;
 }
 
+/** Zdroj chyby nebo varování. */
+export type TexylaErrorSource =
+  | 'config'
+  | 'endpoint'
+  | 'texy'
+  | 'instance'
+  | 'external';
+
 /** Chyba nebo varování vzniklá při běhu Texyly. */
 export interface TexylaError {
-  /** Kód chyby (např. 'MISSING_ENDPOINT', 'ENDPOINT_HTTP_ERROR'). */
   code: string;
-  /** Lidsky čitelná zpráva. */
   message: string;
-  /** Závažnost — 'error' (červená) nebo 'warning' (žlutá). */
   severity: 'error' | 'warning';
-  /** Čas vzniku (ms od epochy). */
+  source: TexylaErrorSource;
   timestamp: number;
+  syntax?: string;
 }
 
 /** Blok `config` z PHP `Config::extract()`. */
@@ -70,6 +75,28 @@ export interface TexylaConfigPayload {
   htmlPolicy: TexylaHtmlPolicy;
 }
 
+/** Varování v odpovědi endpointu (zatím vždy prázdné — Texy 4 varování nemá). */
+export interface TexylaEndpointWarning {
+  code: string;
+  message: string;
+  syntax?: string;
+}
+
+/** Chyba v odpovědi endpointu. */
+export interface TexylaEndpointError {
+  code: string;
+  message: string;
+}
+
+/** Odpověď endpointu (úspěch i chyba). */
+export interface TexylaEndpointResponse {
+  version: number;
+  success: boolean;
+  html: string | null;
+  errors: TexylaEndpointError[];
+  warnings: TexylaEndpointWarning[];
+}
+
 /** Možnosti inicializace (options) — obsah se dopracuje. */
 export interface TexylaOptions {
   // Zatím prázdné.
@@ -83,6 +110,13 @@ export interface TexylaEditor {
   refreshPreview(): void;
   getElement(): HTMLTextAreaElement;
   destroy(): void;
-  /** Vrátí seznam chyb a varování vzniklých při běhu instance. */
   getErrors(): ReadonlyArray<TexylaError>;
+  addError(
+    code: string,
+    message: string,
+    severity?: 'error' | 'warning',
+    source?: TexylaErrorSource,
+    syntax?: string,
+  ): void;
+  clearErrors(): void;
 }

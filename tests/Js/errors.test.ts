@@ -37,9 +37,12 @@ beforeEach(() => {
   vi.resetModules();
 });
 
-function makeTextarea(config: object = VALID_CONFIG): HTMLTextAreaElement {
+function makeTextarea(config: object = VALID_CONFIG, endpoint: string | null = 'http://localhost/endpoint'): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
   ta.setAttribute('data-texyla-config', JSON.stringify(config));
+  if (endpoint !== null) {
+    ta.setAttribute('data-endpoint', endpoint);
+  }
   document.body.appendChild(ta);
   return ta;
 }
