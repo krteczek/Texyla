@@ -81,7 +81,8 @@ describe('toolbar', () => {
     const toolbar = document.querySelector('.texyla-toolbar');
     expect(toolbar).not.toBeNull();
 
-    const buttons = toolbar!.querySelectorAll('.texyla-toolbar__btn');
+    // Stavová tlačítka (chyby, o aplikaci) nejsou akce z button-map.
+    const buttons = toolbar!.querySelectorAll('.texyla-toolbar__btn[data-button-id]');
     expect(buttons.length).toBe(0);
 
     editor.destroy();
@@ -143,23 +144,19 @@ describe('toolbar', () => {
     editor.destroy();
   });
 
-  it('tlačítko bez znaku i ikony použije textový label', async () => {
-    const Texyla = await loadLibrary();
-    const ta = makeTextarea({
-      ...VALID_CONFIG,
-      allowedSyntax: ['phrase/notexy'],
-    });
-    const editor = Texyla.init(ta);
+  it('každé zapnuté tlačítko má ikonu nebo znak', async () => {
+    const { getButtons } = await import('../../Texyla/Js/button-registry.js');
 
-    const btn = document.querySelector(
-      '[data-button-id="notexy"]',
-    ) as HTMLElement;
+    const enabled = getButtons().filter((button) => button.enabled);
 
-    expect(btn).not.toBeNull();
-    expect(btn.classList.contains('texyla-toolbar__btn--text')).toBe(true);
-    expect(btn.querySelector('.texyla-toolbar__glyph')).toBeNull();
+    expect(enabled.length).toBeGreaterThan(0);
 
-    editor.destroy();
+    for (const button of enabled) {
+      const hasIcon = typeof button.icon === 'string' && button.icon !== '';
+      const hasGlyph = typeof button.glyph === 'string' && button.glyph !== '';
+
+      expect(hasIcon || hasGlyph, `tlačítko ${button.id}`).toBe(true);
+    }
   });
 
   it('když se ikona nenačte, tlačítko přepne na znak', async () => {    const Texyla = await loadLibrary();
@@ -178,6 +175,25 @@ describe('toolbar', () => {
     img.dispatchEvent(new (window as any).Event('error'));
 
     expect(btn.dataset.noIcon).toBe('1');
+
+    editor.destroy();
+  });
+
+  it('tlačítko bez ikony se označí, aby téma zobrazilo znak', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({
+      ...VALID_CONFIG,
+      allowedSyntax: ['phrase/strong+em'],
+    });
+    const editor = Texyla.init(ta);
+
+    const btn = document.querySelector(
+      '[data-button-id="bold-italic"]',
+    ) as HTMLElement;
+
+    expect(btn).not.toBeNull();
+    expect(btn.dataset.noIcon).toBe('1');
+    expect(btn.querySelector('.texyla-toolbar__glyph')).not.toBeNull();
 
     editor.destroy();
   });

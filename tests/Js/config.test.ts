@@ -60,6 +60,19 @@ describe('readConfigFromTextarea', () => {
     expect(cfg.config.locale).toBe('cs');
   });
 
+  it('vlastnosti navíc se ignorují', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      budouciVlastnost: true,
+      config: { ...VALID_CONFIG.config, budouciNastaveni: 1 },
+    });
+
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+
+    expect(cfg.config.locale).toBe('cs');
+    expect(cfg.allowedSyntax).toEqual([]);
+  });
+
   it('chybějící atribut → throw', () => {
     expect(() => readConfigFromTextarea(makeTextarea(null)))
       .toThrow(/chybí atribut/);

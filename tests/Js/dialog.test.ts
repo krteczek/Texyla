@@ -1,0 +1,232 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+
+/**
+ * Testy dialogů: otevření, validace, zrušení a vložená syntaxe.
+ */
+
+let dom: JSDOM;
+let window: Window;
+let document: Document;
+
+const VALID_CONFIG = {
+  allowedSyntax: [
+    'phrase/link',
+    'phrase/acronym',
+    'table',
+    'image',
+    'heading/surrounded',
+    'heading/underlined',
+    'block/code',
+  ],
+  warnings: [],
+  config: {
+    locale: 'cs',
+    typography: true,
+    hyphenation: false,
+    hyphenationWordLimit: 0,
+    headingTop: 1,
+    headingIds: true,
+    headingIdPrefix: '',
+    mergeLines: true,
+  },
+  htmlPolicy: {
+    allowedTags: false,
+    allowedClasses: false,
+    allowedStyles: false,
+  },
+};
+
+beforeEach(() => {
+  dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
+    url: 'http://localhost/',
+  });
+  window = dom.window as unknown as Window;
+  document = window.document;
+  (globalThis as any).window = window;
+  (globalThis as any).document = document;
+  (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
+  (globalThis as any).Event = (window as any).Event;
+  (globalThis as any).KeyboardEvent = (window as any).KeyboardEvent;
+  vi.resetModules();
+});
+
+function makeTextarea(endpoint: string | null = 'http://localhost/endpoint'): HTMLTextAreaElement {
+  const ta = document.createElement('textarea');
+  ta.setAttribute('data-texyla-config', JSON.stringify(VALID_CONFIG));
+
+  if (endpoint !== null) {
+    ta.setAttribute('data-endpoint', endpoint);
+  }
+
+  document.body.appendChild(ta);
+  return ta;
+}
+
+async function loadLibrary(): Promise<any> {
+  await import('../../Texyla/Js/index.js');
+  return (window as any).Texyla;
+}
+
+function click(buttonId: string): void {
+  const button = document.querySelector(
+    `[data-button-id="${buttonId}"]`,
+  ) as HTMLElement;
+
+  expect(button).not.toBeNull();
+  button.click();
+}
+
+function dialog(): HTMLElement | null {
+  return document.querySelector('.texyla-dialog');
+}
+
+function inputs(): HTMLInputElement[] {
+  return Array.from(
+    document.querySelectorAll('.texyla-dialog__input'),
+  ) as HTMLInputElement[];
+}
+
+function submit(): void {
+  const form = document.querySelector('.texyla-dialog__form') as HTMLFormElement;
+  form.dispatchEvent(new (window as any).Event('submit', { cancelable: true, bubbles: true }));
+}
+
+async function flush(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+describe('dialogy', () => {
+  it('kliknutí na tlačítko otevře dialog s poli', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('link');
+
+    expect(dialog()).not.toBeNull();
+    expect(inputs().length).toBe(2);
+
+    editor.destroy();
+  });
+
+  it('vyplnění a odeslání vloží odkaz', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('link');
+    const [text, url] = inputs();
+    text!.value = 'Texy';
+    url!.value = 'https://texy.info';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('"Texy":https://texy.info');
+    expect(dialog()).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('zrušení nic nevloží', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('link');
+    (document.querySelector('.texyla-dialog__button--cancel') as HTMLElement).click();
+    await flush();
+
+    expect(ta.value).toBe('');
+    expect(dialog()).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('prázdné povinné pole vložení zablokuje', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('link');
+    submit();
+    await flush();
+
+    expect(dialog()).not.toBeNull();
+    expect(ta.value).toBe('');
+    expect(
+      document.querySelector('.texyla-dialog__error')?.hasAttribute('hidden'),
+    ).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('Escape dialog zavře', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('link');
+    const overlay = document.querySelector('.texyla-dialog-overlay') as HTMLElement;
+    overlay.dispatchEvent(
+      new (window as any).KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await flush();
+
+    expect(dialog()).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('tabulka vygeneruje mřížku s hlavičkou', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('table');
+    const [rows, cols] = inputs();
+    rows!.value = '2';
+    cols!.value = '2';
+    submit();
+    await flush();
+
+    const lines = ta.value.split('\n');
+
+    expect(lines.length).toBe(3);
+    expect(lines[1]).toBe('|----|----|');
+    expect(lines[0]).toMatch(/^\|.*\|$/);
+
+    editor.destroy();
+  });
+
+  it('obrázek se zarovnáním uzavře hranatou závorku', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('image');
+    const [url, alt, align] = inputs();
+    url!.value = 'https://texy.info/a.png';
+    alt!.value = 'Logo';
+    align!.value = ' <';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('[* https://texy.info/a.png .(Logo) <]');
+
+    editor.destroy();
+  });
+
+  it('destroy zavře otevřený dialog', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('link');
+    expect(dialog()).not.toBeNull();
+
+    editor.destroy();
+
+    expect(dialog()).toBeNull();
+  });
+});

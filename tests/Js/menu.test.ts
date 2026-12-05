@@ -1,0 +1,139 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+
+/** Testy dropdown menu v toolbaru. */
+
+let dom: JSDOM;
+let window: Window;
+let document: Document;
+
+const VALID_CONFIG = {
+  allowedSyntax: [
+    'phrase/strong',
+    'list',
+    'list/decimal',
+    'list/roman',
+    'list/alpha',
+    'list/definition',
+  ],
+  warnings: [],
+  config: {
+    locale: 'cs',
+    typography: true,
+    hyphenation: false,
+    hyphenationWordLimit: 0,
+    headingTop: 1,
+    headingIds: true,
+    headingIdPrefix: '',
+    mergeLines: true,
+  },
+  htmlPolicy: {
+    allowedTags: false,
+    allowedClasses: false,
+    allowedStyles: false,
+  },
+};
+
+beforeEach(() => {
+  dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
+    url: 'http://localhost/',
+  });
+  window = dom.window as unknown as Window;
+  document = window.document;
+  (globalThis as any).window = window;
+  (globalThis as any).document = document;
+  (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
+  (globalThis as any).Event = (window as any).Event;
+  (globalThis as any).KeyboardEvent = (window as any).KeyboardEvent;
+  vi.resetModules();
+});
+
+function makeTextarea(): HTMLTextAreaElement {
+  const ta = document.createElement('textarea');
+  ta.setAttribute('data-texyla-config', JSON.stringify(VALID_CONFIG));
+  ta.setAttribute('data-endpoint', 'http://localhost/endpoint');
+  document.body.appendChild(ta);
+  return ta;
+}
+
+async function loadLibrary(): Promise<any> {
+  await import('../../Texyla/Js/index.js');
+  return (window as any).Texyla;
+}
+
+function trigger(): HTMLElement {
+  return document.querySelector('[data-menu-id="lists"]') as HTMLElement;
+}
+
+function panel(): HTMLElement {
+  return document.querySelector('.texyla-toolbar__menu-panel') as HTMLElement;
+}
+
+describe('menu v toolbaru', () => {
+  it('položky menu se nesypou naplocho, ale do panelu', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    expect(trigger()).not.toBeNull();
+    expect(panel().hidden).toBe(true);
+
+    // Tlačítka z menu nejsou v toolbaru samostatně.
+    const flat = document.querySelector(
+      '.texyla-toolbar > [data-button-id="list-decimal"]',
+    );
+    expect(flat).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('klik na tlačítko panel otevře', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    trigger().click();
+
+    expect(panel().hidden).toBe(false);
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+
+    editor.destroy();
+  });
+
+  it('výběr položky vloží syntaxi a panel zavře', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    ta.value = 'text';
+    ta.selectionStart = 0;
+    ta.selectionEnd = 4;
+
+    trigger().click();
+    (
+      document.querySelector(
+        '.texyla-toolbar__menu-item[data-button-id="list-decimal"]',
+      ) as HTMLElement
+    ).click();
+
+    expect(ta.value).toBe('1. text');
+    expect(panel().hidden).toBe(true);
+
+    editor.destroy();
+  });
+
+  it('Escape panel zavře', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    trigger().click();
+    panel().dispatchEvent(
+      new (window as any).KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+
+    expect(panel().hidden).toBe(true);
+
+    editor.destroy();
+  });
+});

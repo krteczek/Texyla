@@ -14,7 +14,9 @@ const options = {
   sourcemap: true,
   minify: false,
   banner: {
-    js: '/* Texyla — nová JavaScriptová část. Build: ' + new Date().toISOString() + ' */'
+    // Statický banner – build musí být reprodukovatelný, aby CI poznalo
+    // rozdíl mezi zdroji a commitnutým balíčkem.
+    js: '/* Texyla – generováno z Texyla/Js/*.ts, neupravujte ručně. */'
   }
 };
 

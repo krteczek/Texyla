@@ -16,7 +16,13 @@ return [
             'phrase/sub',
             'phrase/link',
             'phrase/span',
+            'phrase/acronym',
+            'phrase/quicklink',
+            'phrase/wikilink',
+            'phrase/markdown',
             'link/url' ,
+            'link/reference' ,
+            'link/definition' ,
             'link/email' ,
             'image' ,
             'figure' ,
@@ -30,11 +36,16 @@ return [
             'horizline' ,
             'block/code' ,
             'block/pre' ,
+            'block/div' ,
+            'block/text' ,
+            'block/comment' ,
             'blocks' ,
+            'fenced-code' ,
+            'image/definition' ,
         ],
         'config' => [
             'headingTop' => 3,
-            'mergeLines' ,
+            'mergeLines' => true,
         ],
         'htmlPolicy' => [
             'allowedTags' => [
@@ -43,7 +54,11 @@ return [
                 'a' => ['href', 'title'],
                 'code' => [],
                 'img' => ['src', 'alt', 'width', 'height'],
+                'div' => ['class'],
+                'b' => [],
+                'i' => [],
             ],
+            'allowedClasses' => true,
         ],
     ],
     'forum' => [
@@ -55,12 +70,18 @@ return [
             'link/url' ,
             'link/email' ,
             'phrase/span',
+            'phrase/quicklink',
+            'phrase/wikilink',
+            'phrase/markdown',
+            'link/reference' ,
+            'link/definition' ,
             'blockquote' ,
             'list' ,
+            'fenced-code' ,
         ],
         'config' => [
             'headingTop' => 3,
-            'mergeLines' ,
+            'mergeLines' => true,
         ],
         'htmlPolicy' => [
             'allowedTags' => [
@@ -83,7 +104,7 @@ return [
         ],
         'config' => [
             'headingTop' => 3,
-            'mergeLines' ,
+            'mergeLines' => true,
         ],
         'htmlPolicy' => [
             'allowedTags' => [

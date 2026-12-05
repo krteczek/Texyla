@@ -22,6 +22,8 @@ export interface PreviewStrings {
   missingEndpoint: string;
   /** Popis neznámé chyby. */
   unknownError: string;
+  /** Popisek rozbalovacího zdrojového HTML. */
+  source: string;
 }
 
 export class PreviewView {
@@ -81,10 +83,30 @@ export class PreviewView {
       rendered.className = 'texyla-preview-rendered';
       rendered.innerHTML = html;
       this.panel.appendChild(rendered);
+      this.panel.appendChild(this.sourceDetails(html));
     }
 
     this.busy = false;
     this.updateButton();
+  }
+
+  /** Rozbalovací zobrazení zdrojového HTML náhledu. */
+  private sourceDetails(html: string): HTMLElement {
+    const details = document.createElement('details');
+    details.className = 'texyla-preview-source-details';
+
+    const summary = document.createElement('summary');
+    summary.className = 'texyla-preview-source-label';
+    summary.textContent = this.strings.source;
+
+    const pre = document.createElement('pre');
+    pre.className = 'texyla-preview-source';
+    pre.textContent = html;
+
+    details.appendChild(summary);
+    details.appendChild(pre);
+
+    return details;
   }
 
   /** Zobrazí chybu náhledu. Obsah textarea zůstává nedotčen. */

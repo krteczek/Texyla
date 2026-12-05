@@ -58,6 +58,18 @@ export function iconUrl(
   return withVersion(`${assetsBase}/themes/${theme}/icons/${icon}`, version);
 }
 
+/** Cesta k obecnému assetu knihovny (logo, dokumentace). */
+export function assetUrl(
+  assetsBase: string,
+  path: string,
+  version: string | null = null,
+): string {
+  return withVersion(
+    `${assetsBase}/${path.replace(/^\/+/, '')}`,
+    version,
+  );
+}
+
 /**
  * Připojí verzi assetu jako query parametr.
  *

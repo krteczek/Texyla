@@ -37,7 +37,7 @@ export function readConfigFromTextarea(
     throw new Error('Texyla: kořen data-texyla-config musí být objekt.');
   }
 
-  assertExactKeys(
+  assertRequiredKeys(
     parsed,
     ['allowedSyntax', 'warnings', 'config', 'htmlPolicy'],
     'data-texyla-config',
@@ -118,7 +118,7 @@ function parseWarnings(value: unknown): TexylaWarning[] {
       throw new Error(`Texyla: warnings[${i}] musí být objekt.`);
     }
 
-    assertExactKeys(
+    assertRequiredKeys(
       item,
       ['code', 'message', 'syntax'],
       `warnings[${i}]`,
@@ -160,7 +160,7 @@ function parseConfig(value: unknown): TexylaTexyConfig {
     throw new Error('Texyla: config musí být objekt.');
   }
 
-  assertExactKeys(
+  assertRequiredKeys(
     value,
     [
       'locale',
@@ -231,7 +231,7 @@ function parseHtmlPolicy(value: unknown): TexylaHtmlPolicy {
     throw new Error('Texyla: htmlPolicy musí být objekt.');
   }
 
-  assertExactKeys(
+  assertRequiredKeys(
     value,
     ['allowedTags', 'allowedClasses', 'allowedStyles'],
     'htmlPolicy',
@@ -342,25 +342,20 @@ function parseStringList(
 }
 
 /**
- * Ověří přesnou množinu vlastností objektu.
- * Neznámé ani chybějící vlastnosti nejsou povoleny.
+ * Ověří, že objekt obsahuje všechny povinné vlastnosti.
+ *
+ * Vlastnosti navíc se ignorují: PHP část může konfiguraci v budoucnu
+ * rozšířit a starší JavaScript kvůli tomu nesmí přestat fungovat.
+ * Chybějící povinná vlastnost naopak znamená rozbitý kontrakt.
  */
-function assertExactKeys(
+function assertRequiredKeys(
   value: Record<string, unknown>,
   expected: readonly string[],
   path: string,
 ): void {
-  const expectedSet = new Set(expected);
-
   for (const key of expected) {
     if (!Object.prototype.hasOwnProperty.call(value, key)) {
       throw new Error(`${path}: chybí povinná vlastnost "${key}".`);
-    }
-  }
-
-  for (const key of Object.keys(value)) {
-    if (!expectedSet.has(key)) {
-      throw new Error(`${path}: neznámá vlastnost "${key}".`);
     }
   }
 }

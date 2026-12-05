@@ -215,6 +215,26 @@ describe('náhled – zobrazení', () => {
     expect(empty!.textContent).toBe('Žádný obsah');
   });
 
+  it('vykreslený náhled nabídne zdrojové HTML', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>Ahoj</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const details = document.querySelector('.texyla-preview-source-details');
+    const source = document.querySelector('.texyla-preview-source');
+
+    expect(details).not.toBeNull();
+    expect(source).not.toBeNull();
+    expect(source!.textContent).toBe('<p>Ahoj</p>');
+
+    editor.destroy();
+  });
+
   it('chyba serveru zobrazí hlášku v panelu a textarea zůstane', async () => {
     const Texyla = await loadLibrary();
     globalThis.fetch = vi.fn().mockResolvedValue({

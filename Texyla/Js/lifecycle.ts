@@ -10,7 +10,7 @@ const ALLOWED_TRANSITIONS: Record<LifecycleState, readonly LifecycleState[]> = {
   ready:        ['destroying'],
   destroying:   ['destroyed'],
   destroyed:    [],
-  failed:       ['initializing'] // opakovaný init po chybě (viz otevřené body)
+  failed:       ['initializing', 'destroying'] // destroy i po chybě inicializace
 };
 
 /**

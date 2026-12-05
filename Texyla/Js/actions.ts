@@ -1,15 +1,30 @@
 import type { ButtonDefinition } from './button-registry.js';
-import { wrapSelection, insertAtCursor } from './selection.js';
+import {
+  getSelection,
+  insertAtCursor,
+  replaceSelection,
+  wrapSelection,
+} from './selection.js';
+import type { DialogManager } from './dialog.js';
+import {
+  buildDialogInsertion,
+  initialDialogValues,
+  isBlockDialog,
+} from './dialog-forms.js';
 
 export interface ActionContext {
   textarea: HTMLTextAreaElement;
   button: ButtonDefinition;
+  dialogs: DialogManager;
+  translations: Record<string, string>;
+  onError: (code: string, message: string) => void;
 }
 
 /**
  * Provede akci tlačítka.
  *
- * Dialogy zatím nejsou implementované — vyhodí chybu.
+ * Dialogy se otevírají asynchronně; chyby se hlásí přes onError,
+ * aby neskončily jako neodchycená výjimka.
  */
 export function executeAction(context: ActionContext): void {
   const { textarea, button } = context;
@@ -22,9 +37,8 @@ export function executeAction(context: ActionContext): void {
       executeInsert(textarea, button);
       break;
     case 'dialog':
-      throw new Error(
-        `Texyla: dialog "${button.id}" zatím není implementován.`,
-      );
+      void openDialog(context);
+      break;
     default:
       throw new Error(
         `Texyla: neznámý typ akce "${(button as { type: string }).type}".`,
@@ -33,9 +47,7 @@ export function executeAction(context: ActionContext): void {
 }
 
 function executeWrap(textarea: HTMLTextAreaElement, button: ButtonDefinition): void {
-  const insert = button.insert as
-    | { before?: string; after?: string; placeholder?: string }
-    | undefined;
+  const insert = button.insert;
 
   if (typeof insert?.before !== 'string' || typeof insert?.after !== 'string') {
     throw new Error(
@@ -52,9 +64,7 @@ function executeWrap(textarea: HTMLTextAreaElement, button: ButtonDefinition): v
 }
 
 function executeInsert(textarea: HTMLTextAreaElement, button: ButtonDefinition): void {
-  const insert = button.insert as
-    | { before?: string; after?: string }
-    | undefined;
+  const insert = button.insert;
 
   if (typeof insert?.before !== 'string') {
     throw new Error(
@@ -63,4 +73,99 @@ function executeInsert(textarea: HTMLTextAreaElement, button: ButtonDefinition):
   }
 
   insertAtCursor(textarea, insert.before);
+}
+
+async function openDialog(context: ActionContext): Promise<void> {
+  const { textarea, button, dialogs, translations, onError } = context;
+  const definition = button.dialog;
+
+  if (definition === undefined) {
+    onError(
+      'DIALOG_INVALID',
+      `Texyla: tlačítko "${button.id}" nemá definici dialogu.`,
+    );
+    return;
+  }
+
+  const selection = getSelection(textarea);
+
+  let values: Record<string, string> | null;
+
+  try {
+    values = await dialogs.open({
+      title:
+        translations[`dialog.${button.id}.title`] ??
+        translations[button.labelKey] ??
+        button.id,
+      fields: definition.fields,
+      labels: {
+        submit: translations['dialog.submit'] ?? 'Vložit',
+        cancel: translations['dialog.cancel'] ?? 'Zrušit',
+        required: translations['dialog.required'] ?? 'Vyplňte povinná pole.',
+      },
+      translate: (key) => translations[key] ?? null,
+      initial: initialDialogValues(button, selection),
+    });
+  } catch (err) {
+    onError(
+      'DIALOG_ERROR',
+      err instanceof Error ? err.message : String(err),
+    );
+    return;
+  }
+
+  if (values === null) {
+    return;
+  }
+
+  const insertion = buildDialogInsertion(button, values);
+
+  if (insertion === null) {
+    onError(
+      'DIALOG_INVALID',
+      `Texyla: z dialogu "${button.id}" nešlo sestavit text.`,
+    );
+    return;
+  }
+
+  const replacesSelection = definition.fields.some(
+    (field) => field.name === 'text',
+  );
+
+  if (isBlockDialog(button)) {
+    insertBlock(textarea, insertion, replacesSelection);
+  } else if (replacesSelection) {
+    replaceSelection(textarea, insertion);
+  } else {
+    insertAtCursor(textarea, insertion);
+  }
+}
+
+/**
+ * Vloží text jako samostatný blok. Když dialog obaluje existující text,
+ * nahradí výběr; jinak vloží na kurzor a výběr nechá být.
+ */
+function insertBlock(
+  textarea: HTMLTextAreaElement,
+  text: string,
+  replace: boolean,
+): void {
+  const start = textarea.selectionStart ?? 0;
+  const end = replace ? (textarea.selectionEnd ?? start) : start;
+  const value = textarea.value;
+
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+
+  const prefix = before === '' || before.endsWith('\n') ? '' : '\n\n';
+  const suffix = after === '' || after.startsWith('\n') ? '' : '\n';
+
+  const inserted = prefix + text + suffix;
+
+  textarea.value = before + inserted + after;
+
+  const caret = start + inserted.length;
+  textarea.selectionStart = caret;
+  textarea.selectionEnd = caret;
+  textarea.focus();
 }

@@ -44,9 +44,50 @@ Typy tlačítek:
 
 | Typ | Stav |
 |---|---|
-| `wrap` | Hotovo – obalí výběr předponou a příponou. |
-| `insert` | Hotovo – vloží text na kurzor. |
-| `dialog` | **Zatím neimplementováno** – kliknutí ohlásí chybu `ACTION_ERROR`. |
+| `wrap` | Obalí výběr předponou a příponou. |
+| `insert` | Vloží text na kurzor. |
+| `dialog` | Otevře dialog s poli a vloží sestavenou syntaxi. |
+
+### Dialogy
+
+Dialog je společný mechanismus. Pole definuje `button-map.json` v `dialog.fields`, výslednou syntaxi skládá `insert.template`:
+
+```json
+{
+  "id": "link",
+  "insert": { "template": "\"{text}\":{url}" },
+  "dialog": {
+    "id": "link",
+    "fields": [
+      { "name": "text", "type": "text", "required": true },
+      { "name": "url",  "type": "url",  "required": true }
+    ]
+  }
+}
+```
+
+Typy polí: `text`, `url`, `number` (s `min`/`max`), `textarea`, `select` (s `options`) a `checkbox`.
+
+Popisky se berou z překladů podle konvence — není je potřeba psát do mapy:
+
+| Co | Klíč |
+|---|---|
+| titulek dialogu | `dialog.<id>.title` |
+| popisek pole | `dialog.<název pole>` |
+| tlačítka | `dialog.submit`, `dialog.cancel` |
+| hláška validace | `dialog.required` |
+
+Chování:
+
+- Enter odešle, Escape a klik mimo dialog zruší,
+- povinná pole se ověří před vložením a označí se `aria-invalid`,
+- fokus se po zavření vrátí tam, odkud dialog vznikl,
+- `destroy()` instance otevřený dialog zavře,
+- textové pole `text` se předvyplní aktuálním výběrem; pokud ho dialog má, vložení výběr nahradí, jinak se vkládá na kurzor.
+
+Tabulka a obrázek se neskládají šablonou, ale v kódu (`dialog-forms.ts`) — tabulka potřebuje vygenerovat mřížku podle počtu řádků a sloupců a obrázek musí zarovnáním uzavřít hranatou závorku (`[* url .(popis) <]`).
+
+Hotové dialogy: akronym, odkaz, nadpis obklopený i podtržený, tabulka, blok kódu a obrázek. Zbylé dialogy jsou v `button-map.json` připravené, ale vypnuté (`enabled: false`).
 
 ### Ikona, znak, nebo text
 
@@ -66,11 +107,27 @@ Instance vykreslí **ikonu i znak zároveň** a rozhodnutí nechá na CSS:
                             .texyla-theme-classic .texyla-toolbar__glyph { display: none; }
 ```
 
-Když se ikona nenačte (téma ji nemá), tlačítko dostane atribut `data-no-icon`
-a přepne se na znak. Téma tak nemusí mít žádné assety a přesto je použitelné.
+Když tlačítko ikonu nemá (nebo se nenačte), dostane atribut `data-no-icon`
+a zobrazí se jeho znak. Téma tak nemusí mít kompletní sadu ikon a přesto
+je použitelné.
 
 Přístupný název nese `aria-label` z `titleKey`; znak i ikona jsou dekorace
 (`aria-hidden`, respektive prázdný `alt`).
+
+### Menu v toolbaru
+
+Tlačítka, která mají v `button-map.json` vyplněné `menu`, se nevysypou naplocho — seskupí se do rozbalovacího menu. Trigger nese znak první dostupné položky a šipku.
+
+Chování: klik otevře panel, Escape nebo klik mimo zavře, otevřené je vždy nejvýš jedno menu. Po `destroy()` se otevřená menu zavřou. Panel má `role="menu"`, položky `role="menuitem"` a trigger `aria-haspopup` / `aria-expanded`.
+
+### Chyby a o aplikaci
+
+Vpravo v toolbaru jsou dvě stavová tlačítka:
+
+- **chyby** (⚠ s počtem) — zobrazí se, jen když instance nějaké chyby nebo varování má; klik otevře seznam se závažností, kódem a textem,
+- **o aplikaci** (logo Texyly) — verze, odkazy na dokumentaci a na `texyla.krteczek.com`.
+
+Obě používají stejný dialogový mechanismus jako akce, takže se zavírají stejně (Escape, klik mimo, tlačítko).
 
 ## Náhled
 
@@ -81,6 +138,7 @@ Náhled je pod textareou a přepíná se tlačítkem `.texyla-preview-btn`.
   Náhled se tedy sám neobnovuje — obnovení je vždy vyžádané.
 - Během načítání je tlačítko zamčené a panel ukazuje „Načítám…“.
 - Prázdné HTML se zobrazí jako „Žádný obsah“.
+- Pod vykresleným HTML je rozbalovací „Zdrojové HTML“ (`.texyla-preview-source`), takže je vidět přesně to, co endpoint vrátil.
 - Chyba (HTTP, neplatný JSON, neplatný kontrakt, `success: false`)
   se zobrazí v panelu jako `.texyla-error`; **obsah textarea zůstává nedotčen**.
 - Zastaralá odpověď se zahodí a po `destroy()` náhled do DOM nezasahuje.

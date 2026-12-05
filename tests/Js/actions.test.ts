@@ -31,6 +31,7 @@ function makeTextarea(value: string = '', start: number = 0, end: number = 0): H
 }
 
 import { executeAction } from '../../Texyla/Js/actions.js';
+import { DialogManager } from '../../Texyla/Js/dialog.js';
 import type { ButtonDefinition } from '../../Texyla/Js/button-registry.js';
 
 function makeButton(overrides: Partial<ButtonDefinition>): ButtonDefinition {
@@ -47,6 +48,19 @@ function makeButton(overrides: Partial<ButtonDefinition>): ButtonDefinition {
   };
 }
 
+function makeContext(
+  textarea: HTMLTextAreaElement,
+  button: ButtonDefinition,
+): Parameters<typeof executeAction>[0] {
+  return {
+    textarea,
+    button,
+    dialogs: new DialogManager(document.createElement('div')),
+    translations: {},
+    onError: vi.fn(),
+  };
+}
+
 describe('executeAction', () => {
   describe('wrap', () => {
     it('obalí neprázdný výběr', () => {
@@ -56,7 +70,7 @@ describe('executeAction', () => {
         insert: { before: '**', after: '**', placeholder: 'text' },
       });
 
-      executeAction({ textarea: ta, button });
+      executeAction(makeContext(ta, button));
 
       expect(ta.value).toBe('**hello** world');
       expect(ta.selectionStart).toBe(2);
@@ -70,7 +84,7 @@ describe('executeAction', () => {
         insert: { before: '**', after: '**', placeholder: 'text' },
       });
 
-      executeAction({ textarea: ta, button });
+      executeAction(makeContext(ta, button));
 
       expect(ta.value).toBe('**text**');
       expect(ta.selectionStart).toBe(2);
@@ -84,7 +98,7 @@ describe('executeAction', () => {
         insert: { before: '**' }, // chybí after
       });
 
-      expect(() => executeAction({ textarea: ta, button })).toThrow(/before\/after/);
+      expect(() => executeAction(makeContext(ta, button))).toThrow(/before\/after/);
     });
   });
 
@@ -96,7 +110,7 @@ describe('executeAction', () => {
         insert: { before: '\n---\n' },
       });
 
-      executeAction({ textarea: ta, button });
+      executeAction(makeContext(ta, button));
 
       expect(ta.value).toBe('hello\n---\n');
       expect(ta.selectionStart).toBe(10);
@@ -109,19 +123,24 @@ describe('executeAction', () => {
         insert: {},
       });
 
-      expect(() => executeAction({ textarea: ta, button })).toThrow(/before/);
+      expect(() => executeAction(makeContext(ta, button))).toThrow(/before/);
     });
   });
 
   describe('dialog', () => {
-    it('vyhodí chybu (zatím neimplementováno)', () => {
+    it('tlačítko bez definice dialogu ohlásí chybu', () => {
       const ta = makeTextarea('hello', 0, 5);
-      const button = makeButton({
-        type: 'dialog',
-        insert: { template: '"{text}":{url}' },
-      });
+      const button = makeButton({ type: 'dialog' });
+      const onError = vi.fn();
+      const context = { ...makeContext(ta, button), onError };
 
-      expect(() => executeAction({ textarea: ta, button })).toThrow(/dialog/);
+      executeAction(context);
+
+      expect(onError).toHaveBeenCalledWith(
+        'DIALOG_INVALID',
+        expect.any(String),
+      );
+      expect(ta.value).toBe('hello');
     });
   });
 
@@ -132,7 +151,7 @@ describe('executeAction', () => {
         type: 'unknown' as any,
       });
 
-      expect(() => executeAction({ textarea: ta, button })).toThrow(/neznámý typ/);
+      expect(() => executeAction(makeContext(ta, button))).toThrow(/neznámý typ/);
     });
   });
 });

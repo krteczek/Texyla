@@ -199,7 +199,7 @@
     },
     {
       "id": "notexy",
-      "glyph": null,
+      "glyph": "''",
       "labelKey": "button.notexy",
       "titleKey": "button.notexy.title",
       "icon": null,
@@ -246,9 +246,9 @@
       "menu": "more-links",
       "type": "dialog",
       "syntax": ["phrase/quicklink"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
-        "template": "{text}:{url}"
+        "template": "{text}:[{url}]"
       },
       "dialog": {
         "id": "quicklink",
@@ -260,7 +260,7 @@
     },
     {
       "id": "wikilink",
-      "glyph": null,
+      "glyph": "[[",
       "labelKey": "button.wikilink",
       "titleKey": "button.wikilink.title",
       "icon": null,
@@ -268,7 +268,7 @@
       "menu": "more-links",
       "type": "dialog",
       "syntax": ["phrase/wikilink"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "template": "[{text} | {url}]"
       },
@@ -290,7 +290,7 @@
       "menu": "more-links",
       "type": "dialog",
       "syntax": ["phrase/markdown"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "template": "[{text}]({url})"
       },
@@ -304,7 +304,7 @@
     },
     {
       "id": "reference-link",
-      "glyph": null,
+      "glyph": "[^]",
       "labelKey": "button.referenceLink",
       "titleKey": "button.referenceLink.title",
       "icon": null,
@@ -312,7 +312,7 @@
       "menu": "more-links",
       "type": "dialog",
       "syntax": ["link/reference"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "template": "\"{text}\":[{reference}]"
       },
@@ -336,7 +336,7 @@
       "syntax": ["heading/underlined"],
       "enabled": true,
       "insert": {
-        "template": "{text}\n{underline}"
+        "template": "{text}\n{level}"
       },
       "dialog": {
         "id": "heading-underlined",
@@ -344,9 +344,8 @@
           { "name": "text", "type": "text", "required": true },
           { "name": "level", "type": "select", "required": true,
             "options": [
-              { "value": "=", "labelKey": "heading.level.1" },
-              { "value": "-", "labelKey": "heading.level.2" },
-              { "value": "#", "labelKey": "heading.level.3" }
+              { "value": "====", "labelKey": "heading.level.1" },
+              { "value": "----", "labelKey": "heading.level.2" }
             ]
           }
         ]
@@ -364,7 +363,7 @@
       "syntax": ["heading/surrounded"],
       "enabled": true,
       "insert": {
-        "template": "{marks} {text}"
+        "template": "{level} {text}"
       },
       "dialog": {
         "id": "heading-surrounded",
@@ -372,9 +371,9 @@
           { "name": "text", "type": "text", "required": true },
           { "name": "level", "type": "select", "required": true,
             "options": [
-              { "value": "====", "labelKey": "heading.level.1" },
-              { "value": "===", "labelKey": "heading.level.2" },
-              { "value": "==", "labelKey": "heading.level.3" }
+              { "value": "####", "labelKey": "heading.level.1" },
+              { "value": "###", "labelKey": "heading.level.2" },
+              { "value": "##", "labelKey": "heading.level.3" }
             ]
           }
         ]
@@ -553,7 +552,7 @@
       "menu": null,
       "type": "dialog",
       "syntax": ["fenced-code"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "template": "```{lang}\n{content}\n```"
       },
@@ -575,9 +574,9 @@
       "menu": null,
       "type": "dialog",
       "syntax": ["block/div"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
-        "template": "/--div{modifier}\n{content}\n\\--"
+        "template": "/--div .[{modifier}]\n{content}\n\\--"
       },
       "dialog": {
         "id": "block-div",
@@ -610,7 +609,7 @@
     },
     {
       "id": "block-text",
-      "glyph": null,
+      "glyph": "¶",
       "labelKey": "button.blockText",
       "titleKey": "button.blockText.title",
       "icon": null,
@@ -618,7 +617,7 @@
       "menu": null,
       "type": "dialog",
       "syntax": ["block/text"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "template": "/--text\n{content}\n\\--"
       },
@@ -631,7 +630,7 @@
     },
     {
       "id": "block-comment",
-      "glyph": null,
+      "glyph": "▨",
       "labelKey": "button.blockComment",
       "titleKey": "button.blockComment.title",
       "icon": null,
@@ -639,7 +638,7 @@
       "menu": null,
       "type": "dialog",
       "syntax": ["block/comment"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "template": "/--comment\n{content}\n\\--"
       },
@@ -681,7 +680,7 @@
     },
     {
       "id": "image-reference",
-      "glyph": null,
+      "glyph": "▧",
       "labelKey": "button.imageReference",
       "titleKey": "button.imageReference.title",
       "icon": null,
@@ -689,7 +688,7 @@
       "menu": null,
       "type": "dialog",
       "syntax": ["image/definition"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "template": "[* {reference} *]\n\n[* {reference} *]: {url}"
       },

@@ -1,0 +1,141 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+
+/** Testy stavových prvků toolbaru: chyby a dialog „O Texyle“. */
+
+let dom: JSDOM;
+let window: Window;
+let document: Document;
+
+const BASE_CONFIG = {
+  allowedSyntax: [] as string[],
+  warnings: [] as Array<{ code: string; message: string; syntax: string }>,
+  config: {
+    locale: 'cs',
+    typography: true,
+    hyphenation: false,
+    hyphenationWordLimit: 0,
+    headingTop: 1,
+    headingIds: true,
+    headingIdPrefix: '',
+    mergeLines: true,
+  },
+  htmlPolicy: {
+    allowedTags: false,
+    allowedClasses: false,
+    allowedStyles: false,
+  },
+};
+
+beforeEach(() => {
+  dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
+    url: 'http://localhost/',
+  });
+  window = dom.window as unknown as Window;
+  document = window.document;
+  (globalThis as any).window = window;
+  (globalThis as any).document = document;
+  (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
+  (globalThis as any).Event = (window as any).Event;
+  (globalThis as any).KeyboardEvent = (window as any).KeyboardEvent;
+  vi.resetModules();
+});
+
+function makeTextarea(warnings: typeof BASE_CONFIG.warnings): HTMLTextAreaElement {
+  const ta = document.createElement('textarea');
+  ta.setAttribute(
+    'data-texyla-config',
+    JSON.stringify({ ...BASE_CONFIG, warnings }),
+  );
+  ta.setAttribute('data-endpoint', 'http://localhost/endpoint');
+  document.body.appendChild(ta);
+  return ta;
+}
+
+async function loadLibrary(): Promise<any> {
+  await import('../../Texyla/Js/index.js');
+  return (window as any).Texyla;
+}
+
+function errorsButton(): HTMLButtonElement {
+  return document.querySelector(
+    '[data-action="errors"]',
+  ) as HTMLButtonElement;
+}
+
+function aboutButton(): HTMLButtonElement {
+  return document.querySelector(
+    '[data-action="about"]',
+  ) as HTMLButtonElement;
+}
+
+describe('tlačítko chyb', () => {
+  it('bez chyb je skryté', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea([]);
+    const editor = Texyla.init(ta);
+
+    expect(errorsButton().hidden).toBe(true);
+
+    editor.destroy();
+  });
+
+  it('s chybou se zobrazí a ukáže počet', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea([
+      { code: 'unknown-syntax', message: 'Neznámá syntaxe.', syntax: 'x' },
+    ]);
+    const editor = Texyla.init(ta);
+
+    expect(errorsButton().hidden).toBe(false);
+    expect(
+      errorsButton().querySelector('.texyla-toolbar__badge')?.textContent,
+    ).toBe('1');
+
+    editor.destroy();
+  });
+
+  it('klik otevře seznam chyb', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea([
+      { code: 'unknown-syntax', message: 'Neznámá syntaxe.', syntax: 'x' },
+    ]);
+    const editor = Texyla.init(ta);
+
+    errorsButton().click();
+
+    const items = document.querySelectorAll('.texyla-errors__item');
+
+    expect(items.length).toBe(1);
+    expect(items[0]!.textContent).toContain('unknown-syntax');
+    expect(items[0]!.textContent).toContain('Neznámá syntaxe.');
+
+    editor.destroy();
+  });
+});
+
+describe('dialog o aplikaci', () => {
+  it('tlačítko s logem otevře dialog s odkazy', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea([]);
+    const editor = Texyla.init(ta);
+
+    expect(aboutButton()).not.toBeNull();
+    expect(aboutButton().querySelector('.texyla-toolbar__logo')).not.toBeNull();
+
+    aboutButton().click();
+
+    expect(document.querySelector('.texyla-about')).not.toBeNull();
+
+    const links = document.querySelectorAll('.texyla-about__links a');
+    expect(links.length).toBe(5);
+
+    const website = document.querySelector(
+      '.texyla-about__website a',
+    ) as HTMLAnchorElement;
+
+    expect(website.getAttribute('href')).toBe('https://texyla.krteczek.com');
+
+    editor.destroy();
+  });
+});

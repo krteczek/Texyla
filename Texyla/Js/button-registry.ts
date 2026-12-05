@@ -1,6 +1,36 @@
 import buttonMap from '../config/button-map.json';
 import translations from '../config/translations.json';
 
+/** Co tlačítko vloží do textu (u typu wrap/insert, nebo šablona dialogu). */
+export interface InsertDefinition {
+  before?: string;
+  after?: string;
+  placeholder?: string;
+  template?: string;
+}
+
+/** Volba ve výběrovém poli dialogu. */
+export interface DialogFieldOption {
+  value: string;
+  labelKey: string;
+}
+
+/** Jedno pole dialogu. */
+export interface DialogFieldDefinition {
+  name: string;
+  type: 'text' | 'url' | 'textarea' | 'number' | 'select' | 'checkbox';
+  required?: boolean;
+  min?: number;
+  max?: number;
+  options?: DialogFieldOption[];
+}
+
+/** Definice dialogu jednoho tlačítka. */
+export interface DialogDefinition {
+  id: string;
+  fields: DialogFieldDefinition[];
+}
+
 /** Definice tlačítka. */
 export interface ButtonDefinition {
   id: string;
@@ -15,8 +45,8 @@ export interface ButtonDefinition {
   syntax?: string[];
   syntaxAny?: string[];
   enabled: boolean;
-  insert?: Record<string, unknown>;
-  dialog?: Record<string, unknown>;
+  insert?: InsertDefinition;
+  dialog?: DialogDefinition;
 }
 
 /** Definice skupiny. */
@@ -120,6 +150,12 @@ function validateButtons(value: unknown): ButtonDefinition[] {
     ) {
       throw new Error(`Texyla: button-map.json: buttons[${i}].glyph musí být řetězec nebo null.`);
     }
+    if (item.type === 'dialog') {
+      validateDialog(item.dialog, i);
+    }
+    if (item.insert !== undefined) {
+      validateInsert(item.insert, i);
+    }
     result.push(item as unknown as ButtonDefinition);
   }
   return result;
@@ -159,6 +195,50 @@ function validateMenus(value: unknown): MenuDefinition[] {
     result.push(item as unknown as MenuDefinition);
   }
   return result;
+}
+
+function validateDialog(value: unknown, index: number): void {
+  if (!isObject(value)) {
+    throw new Error(`Texyla: button-map.json: buttons[${index}].dialog musí být objekt.`);
+  }
+
+  if (typeof value.id !== 'string' || value.id === '') {
+    throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.id musí být neprázdný řetězec.`);
+  }
+
+  if (!Array.isArray(value.fields) || value.fields.length === 0) {
+    throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields musí být neprázdné pole.`);
+  }
+
+  const types = ['text', 'url', 'textarea', 'number', 'select', 'checkbox'];
+
+  for (const field of value.fields) {
+    if (!isObject(field) || typeof field.name !== 'string') {
+      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields obsahuje pole bez jména.`);
+    }
+
+    if (typeof field.type !== 'string' || !types.includes(field.type)) {
+      throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" má neplatný typ.`);
+    }
+
+    if (field.type === 'select' && !Array.isArray(field.options)) {
+      throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" musí mít options.`);
+    }
+  }
+}
+
+function validateInsert(value: unknown, index: number): void {
+  if (!isObject(value)) {
+    throw new Error(`Texyla: button-map.json: buttons[${index}].insert musí být objekt.`);
+  }
+
+  for (const key of ['before', 'after', 'placeholder', 'template']) {
+    const part = value[key];
+
+    if (part !== undefined && typeof part !== 'string') {
+      throw new Error(`Texyla: button-map.json: buttons[${index}].insert.${key} musí být řetězec.`);
+    }
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
+import { Lifecycle } from '../../Texyla/Js/lifecycle.js';
 
 /**
  * Testy životního cyklu — idempotence init/destroy, izolace instancí.
@@ -100,5 +101,15 @@ describe('životní cyklus', () => {
 
     expect(editor.getValue()).toBe('Ahoj světe');
     expect(ta.value).toBe('Ahoj světe');
+  });
+
+  it('destroy projde i po neúspěšné inicializaci', () => {
+    const lifecycle = new Lifecycle();
+
+    lifecycle.transitionTo('initializing');
+    lifecycle.transitionTo('failed');
+
+    expect(() => lifecycle.transitionTo('destroying')).not.toThrow();
+    expect(lifecycle.is('destroying')).toBe(true);
   });
 });

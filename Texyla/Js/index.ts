@@ -1,4 +1,6 @@
 import { Library } from './library.js';
+import { VERSION } from './version.js';
+import type { TexylaEditor, TexylaError, TexylaOptions } from './types.js';
 
 /**
  * Tady vzniká jediný globální objekt window.Texyla.
@@ -7,17 +9,15 @@ import { Library } from './library.js';
 
 interface TexylaGlobal {
   readonly version: string;
-  init(textarea: HTMLTextAreaElement, options?: object): object;
-  initAll(root?: ParentNode, options?: object): object[];
-  getInstance(textarea: HTMLTextAreaElement): object | null;
-  getInstances(): ReadonlyArray<object>;
+  init(textarea: HTMLTextAreaElement, options?: TexylaOptions): TexylaEditor;
+  initAll(root?: ParentNode, options?: TexylaOptions): TexylaEditor[];
+  getInstance(textarea: HTMLTextAreaElement): TexylaEditor | null;
+  getInstances(): ReadonlyArray<TexylaEditor>;
   destroy(textarea: HTMLTextAreaElement): void;
   destroyAll(): void;
   /** Vrátí globální chyby knihovny (např. z initAll). */
-  getGlobalErrors(): ReadonlyArray<object>;
+  getGlobalErrors(): ReadonlyArray<TexylaError>;
 }
-
-const VERSION = '0.2.0';
 
 declare global {
   interface Window {

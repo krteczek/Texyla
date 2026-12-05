@@ -1,4 +1,4 @@
-/* Texyla — nová JavaScriptová část. Build: 2026-12-05T00:24:13.809Z */
+/* Texyla – generováno z Texyla/Js/*.ts, neupravujte ručně. */
 "use strict";
 (() => {
   // Texyla/Js/lifecycle.ts
@@ -8,8 +8,8 @@
     ready: ["destroying"],
     destroying: ["destroyed"],
     destroyed: [],
-    failed: ["initializing"]
-    // opakovaný init po chybě (viz otevřené body)
+    failed: ["initializing", "destroying"]
+    // destroy i po chybě inicializace
   };
   var Lifecycle = class {
     constructor() {
@@ -309,7 +309,7 @@
       },
       {
         id: "notexy",
-        glyph: null,
+        glyph: "''",
         labelKey: "button.notexy",
         titleKey: "button.notexy.title",
         icon: null,
@@ -356,9 +356,9 @@
         menu: "more-links",
         type: "dialog",
         syntax: ["phrase/quicklink"],
-        enabled: false,
+        enabled: true,
         insert: {
-          template: "{text}:{url}"
+          template: "{text}:[{url}]"
         },
         dialog: {
           id: "quicklink",
@@ -370,7 +370,7 @@
       },
       {
         id: "wikilink",
-        glyph: null,
+        glyph: "[[",
         labelKey: "button.wikilink",
         titleKey: "button.wikilink.title",
         icon: null,
@@ -378,7 +378,7 @@
         menu: "more-links",
         type: "dialog",
         syntax: ["phrase/wikilink"],
-        enabled: false,
+        enabled: true,
         insert: {
           template: "[{text} | {url}]"
         },
@@ -400,7 +400,7 @@
         menu: "more-links",
         type: "dialog",
         syntax: ["phrase/markdown"],
-        enabled: false,
+        enabled: true,
         insert: {
           template: "[{text}]({url})"
         },
@@ -414,7 +414,7 @@
       },
       {
         id: "reference-link",
-        glyph: null,
+        glyph: "[^]",
         labelKey: "button.referenceLink",
         titleKey: "button.referenceLink.title",
         icon: null,
@@ -422,7 +422,7 @@
         menu: "more-links",
         type: "dialog",
         syntax: ["link/reference"],
-        enabled: false,
+        enabled: true,
         insert: {
           template: '"{text}":[{reference}]'
         },
@@ -446,7 +446,7 @@
         syntax: ["heading/underlined"],
         enabled: true,
         insert: {
-          template: "{text}\n{underline}"
+          template: "{text}\n{level}"
         },
         dialog: {
           id: "heading-underlined",
@@ -457,9 +457,8 @@
               type: "select",
               required: true,
               options: [
-                { value: "=", labelKey: "heading.level.1" },
-                { value: "-", labelKey: "heading.level.2" },
-                { value: "#", labelKey: "heading.level.3" }
+                { value: "====", labelKey: "heading.level.1" },
+                { value: "----", labelKey: "heading.level.2" }
               ]
             }
           ]
@@ -477,7 +476,7 @@
         syntax: ["heading/surrounded"],
         enabled: true,
         insert: {
-          template: "{marks} {text}"
+          template: "{level} {text}"
         },
         dialog: {
           id: "heading-surrounded",
@@ -488,9 +487,9 @@
               type: "select",
               required: true,
               options: [
-                { value: "====", labelKey: "heading.level.1" },
-                { value: "===", labelKey: "heading.level.2" },
-                { value: "==", labelKey: "heading.level.3" }
+                { value: "####", labelKey: "heading.level.1" },
+                { value: "###", labelKey: "heading.level.2" },
+                { value: "##", labelKey: "heading.level.3" }
               ]
             }
           ]
@@ -669,7 +668,7 @@
         menu: null,
         type: "dialog",
         syntax: ["fenced-code"],
-        enabled: false,
+        enabled: true,
         insert: {
           template: "```{lang}\n{content}\n```"
         },
@@ -691,9 +690,9 @@
         menu: null,
         type: "dialog",
         syntax: ["block/div"],
-        enabled: false,
+        enabled: true,
         insert: {
-          template: "/--div{modifier}\n{content}\n\\--"
+          template: "/--div .[{modifier}]\n{content}\n\\--"
         },
         dialog: {
           id: "block-div",
@@ -726,7 +725,7 @@
       },
       {
         id: "block-text",
-        glyph: null,
+        glyph: "\xB6",
         labelKey: "button.blockText",
         titleKey: "button.blockText.title",
         icon: null,
@@ -734,7 +733,7 @@
         menu: null,
         type: "dialog",
         syntax: ["block/text"],
-        enabled: false,
+        enabled: true,
         insert: {
           template: "/--text\n{content}\n\\--"
         },
@@ -747,7 +746,7 @@
       },
       {
         id: "block-comment",
-        glyph: null,
+        glyph: "\u25A8",
         labelKey: "button.blockComment",
         titleKey: "button.blockComment.title",
         icon: null,
@@ -755,7 +754,7 @@
         menu: null,
         type: "dialog",
         syntax: ["block/comment"],
-        enabled: false,
+        enabled: true,
         insert: {
           template: "/--comment\n{content}\n\\--"
         },
@@ -800,7 +799,7 @@
       },
       {
         id: "image-reference",
-        glyph: null,
+        glyph: "\u25A7",
         labelKey: "button.imageReference",
         titleKey: "button.imageReference.title",
         icon: null,
@@ -808,7 +807,7 @@
         menu: null,
         type: "dialog",
         syntax: ["image/definition"],
-        enabled: false,
+        enabled: true,
         insert: {
           template: "[* {reference} *]\n\n[* {reference} *]: {url}"
         },
@@ -928,13 +927,187 @@
       "preview.empty": "\u017D\xE1dn\xFD obsah",
       "preview.error": "Chyba n\xE1hledu",
       "preview.missingEndpoint": "Chyb\xED atribut data-endpoint.",
-      "preview.unknownError": "Nezn\xE1m\xE1 chyba."
+      "preview.unknownError": "Nezn\xE1m\xE1 chyba.",
+      "preview.source": "Zdrojov\xE9 HTML",
+      "dialog.submit": "Vlo\u017Eit",
+      "dialog.cancel": "Zru\u0161it",
+      "dialog.required": "Vypl\u0148te pros\xEDm povinn\xE1 pole.",
+      "dialog.text": "Text",
+      "dialog.title": "Vysv\u011Btlen\xED",
+      "dialog.url": "URL",
+      "dialog.alt": "Popis",
+      "dialog.align": "Zarovn\xE1n\xED",
+      "dialog.level": "\xDArove\u0148",
+      "dialog.rows": "\u0158\xE1dky",
+      "dialog.cols": "Sloupce",
+      "dialog.header": "Prvn\xED \u0159\xE1dek je hlavi\u010Dka",
+      "dialog.lang": "Jazyk",
+      "dialog.content": "Obsah",
+      "dialog.style": "Styl",
+      "dialog.reference": "Odkaz na definici",
+      "dialog.modifier": "T\u0159\xEDda",
+      "dialog.acronym.title": "Akronym",
+      "dialog.link.title": "Odkaz",
+      "dialog.heading-surrounded.title": "Nadpis (obklopen\xFD)",
+      "dialog.heading-underlined.title": "Nadpis (podtr\u017Een\xFD)",
+      "dialog.table.title": "Tabulka",
+      "dialog.block-code.title": "Blok k\xF3du",
+      "dialog.image.title": "Obr\xE1zek",
+      "errors.title": "Chyby a varov\xE1n\xED",
+      "errors.empty": "\u017D\xE1dn\xE9 chyby.",
+      "errors.error": "Chyba",
+      "errors.warning": "Varov\xE1n\xED",
+      "about.title": "O Texyle",
+      "about.close": "Zav\u0159\xEDt",
+      "about.version": "Verze",
+      "about.tagline": "Univerz\xE1ln\xED editor a n\xE1hled pro Texy! 4.",
+      "about.docs": "Dokumentace",
+      "about.website": "Domovsk\xE1 str\xE1nka",
+      "doc.editor": "Editor a toolbar",
+      "doc.api": "Ve\u0159ejn\xE9 API",
+      "doc.configuration": "Konfigurace",
+      "doc.jsonContract": "JSON kontrakt",
+      "doc.security": "Bezpe\u010Dnost"
+    },
+    en: {
+      "button.bold": "Bold",
+      "button.bold.title": "Bold (**text**)",
+      "button.italic": "Italic",
+      "button.italic.title": "Italic (//text//)",
+      "button.boldItalic": "Bold italic",
+      "button.boldItalic.title": "Bold italic (***text***)",
+      "button.inserted": "Inserted text",
+      "button.inserted.title": "Inserted text (++text++)",
+      "button.deleted": "Deleted text",
+      "button.deleted.title": "Deleted text (--text--)",
+      "button.superscript": "Superscript",
+      "button.superscript.title": "Superscript (x^^2^^)",
+      "button.subscript": "Subscript",
+      "button.subscript.title": "Subscript (H__2__O)",
+      "button.inlineCode": "Inline code",
+      "button.inlineCode.title": "Inline code (`code`)",
+      "button.inlineQuote": "Inline quote",
+      "button.inlineQuote.title": "Inline quote (>>text<<)",
+      "button.acronym": "Acronym",
+      "button.acronym.title": 'Acronym with explanation ("et al."((and others)))',
+      "button.span": "Styled text",
+      "button.span.title": "Text with a custom style",
+      "button.notexy": "Disable formatting",
+      "button.notexy.title": "Disables Texy for the text (''text'')",
+      "button.link": "Link",
+      "button.link.title": 'Link ("text":URL)',
+      "button.quicklink": "Quick link",
+      "button.quicklink.title": "Single-word link",
+      "button.wikilink": "Wiki link",
+      "button.wikilink.title": "MediaWiki style link ([text | URL])",
+      "button.markdownLink": "Markdown link",
+      "button.markdownLink.title": "Markdown style link ([text](URL))",
+      "button.referenceLink": "Reference link",
+      "button.referenceLink.title": "Link to a reference",
+      "button.headingUnderlined": "Underlined heading",
+      "button.headingUnderlined.title": "Heading underlined (H1 ===)",
+      "button.headingSurrounded": "Surrounded heading",
+      "button.headingSurrounded.title": "Heading surrounded (==== H1)",
+      "button.listBullet": "Bullet list",
+      "button.listBullet.title": "Bullet list (- item)",
+      "button.listDecimal": "Numbered list",
+      "button.listDecimal.title": "Numbered list (1. item)",
+      "button.listRoman": "Roman list",
+      "button.listRoman.title": "List with Roman numerals (I. item)",
+      "button.listAlpha": "Alphabetic list",
+      "button.listAlpha.title": "List with letters (a) item)",
+      "button.listDefinition": "Definition list",
+      "button.listDefinition.title": "Definition list (term: - definition)",
+      "button.table": "Table",
+      "button.table.title": "Insert a table",
+      "button.blockquote": "Block quote",
+      "button.blockquote.title": "Block quote (> text)",
+      "button.horizline": "Horizontal line",
+      "button.horizline.title": "Horizontal line (---)",
+      "button.blockCode": "Code block",
+      "button.blockCode.title": "Code block (/--code language \u2026 \\--)",
+      "button.fencedCode": "Markdown code block",
+      "button.fencedCode.title": "Markdown style code block (```language \u2026 ```)",
+      "button.blockDiv": "Div block",
+      "button.blockDiv.title": "Generic block (/--div \u2026 \\--)",
+      "button.blockHtml": "HTML block",
+      "button.blockHtml.title": "Block with raw HTML (/--html \u2026 \\--)",
+      "button.blockText": "Text block",
+      "button.blockText.title": "Unformatted text block (/--text \u2026 \\--)",
+      "button.blockComment": "Comment",
+      "button.blockComment.title": "Block that is not rendered (/--comment \u2026 \\--)",
+      "button.image": "Image",
+      "button.image.title": "Insert an image ([* file.jpg *])",
+      "button.imageReference": "Reference image",
+      "button.imageReference.title": "Image via a reference",
+      "group.format": "Formatting",
+      "group.links": "Links",
+      "group.block": "Blocks",
+      "group.media": "Media",
+      "menu.moreFormat": "More formatting",
+      "menu.moreLinks": "More links",
+      "menu.headings": "Headings",
+      "menu.lists": "Lists",
+      "heading.level.1": "Level 1 (H1)",
+      "heading.level.2": "Level 2 (H2)",
+      "heading.level.3": "Level 3 (H3)",
+      "image.align.none": "No float",
+      "image.align.left": "Float left",
+      "image.align.right": "Float right",
+      "preview.show": "Preview",
+      "preview.hide": "Edit",
+      "preview.loading": "Loading\u2026",
+      "preview.empty": "No content",
+      "preview.error": "Preview error",
+      "preview.missingEndpoint": "Missing data-endpoint attribute.",
+      "preview.unknownError": "Unknown error.",
+      "preview.source": "HTML source",
+      "dialog.submit": "Insert",
+      "dialog.cancel": "Cancel",
+      "dialog.required": "Please fill in the required fields.",
+      "dialog.text": "Text",
+      "dialog.title": "Explanation",
+      "dialog.url": "URL",
+      "dialog.alt": "Description",
+      "dialog.align": "Alignment",
+      "dialog.level": "Level",
+      "dialog.rows": "Rows",
+      "dialog.cols": "Columns",
+      "dialog.header": "First row is a header",
+      "dialog.lang": "Language",
+      "dialog.content": "Content",
+      "dialog.style": "Style",
+      "dialog.reference": "Reference name",
+      "dialog.modifier": "Class",
+      "dialog.acronym.title": "Acronym",
+      "dialog.link.title": "Link",
+      "dialog.heading-surrounded.title": "Heading (surrounded)",
+      "dialog.heading-underlined.title": "Heading (underlined)",
+      "dialog.table.title": "Table",
+      "dialog.block-code.title": "Code block",
+      "dialog.image.title": "Image",
+      "errors.title": "Errors and warnings",
+      "errors.empty": "No errors.",
+      "errors.error": "Error",
+      "errors.warning": "Warning",
+      "about.title": "About Texyla",
+      "about.close": "Close",
+      "about.version": "Version",
+      "about.tagline": "Universal editor and preview for Texy! 4.",
+      "about.docs": "Documentation",
+      "about.website": "Website",
+      "doc.editor": "Editor and toolbar",
+      "doc.api": "Public API",
+      "doc.configuration": "Configuration",
+      "doc.jsonContract": "JSON contract",
+      "doc.security": "Security"
     }
   };
 
   // Texyla/Js/button-registry.ts
   var cachedButtons = null;
   var cachedGroups = null;
+  var cachedMenus = null;
   function getButtons() {
     if (cachedButtons !== null) return cachedButtons;
     cachedButtons = validateButtons(button_map_default.buttons);
@@ -944,6 +1117,11 @@
     if (cachedGroups !== null) return cachedGroups;
     cachedGroups = validateGroups(button_map_default.groups);
     return cachedGroups;
+  }
+  function getMenus() {
+    if (cachedMenus !== null) return cachedMenus;
+    cachedMenus = validateMenus(button_map_default.menus);
+    return cachedMenus;
   }
   function getTranslations(locale) {
     const all = translations_default;
@@ -989,6 +1167,12 @@
       if (item.glyph !== void 0 && item.glyph !== null && typeof item.glyph !== "string") {
         throw new Error(`Texyla: button-map.json: buttons[${i}].glyph mus\xED b\xFDt \u0159et\u011Bzec nebo null.`);
       }
+      if (item.type === "dialog") {
+        validateDialog(item.dialog, i);
+      }
+      if (item.insert !== void 0) {
+        validateInsert(item.insert, i);
+      }
       result.push(item);
     }
     return result;
@@ -1010,11 +1194,81 @@
     }
     return result;
   }
+  function validateMenus(value) {
+    if (!Array.isArray(value)) {
+      throw new Error("Texyla: button-map.json: menus mus\xED b\xFDt pole.");
+    }
+    const result = [];
+    for (let i = 0; i < value.length; i++) {
+      const item = value[i];
+      if (!isObject(item)) {
+        throw new Error(`Texyla: button-map.json: menus[${i}] mus\xED b\xFDt objekt.`);
+      }
+      if (typeof item.id !== "string" || typeof item.labelKey !== "string") {
+        throw new Error(`Texyla: button-map.json: menus[${i}] mus\xED m\xEDt id a labelKey.`);
+      }
+      result.push(item);
+    }
+    return result;
+  }
+  function validateDialog(value, index) {
+    if (!isObject(value)) {
+      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog mus\xED b\xFDt objekt.`);
+    }
+    if (typeof value.id !== "string" || value.id === "") {
+      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.id mus\xED b\xFDt nepr\xE1zdn\xFD \u0159et\u011Bzec.`);
+    }
+    if (!Array.isArray(value.fields) || value.fields.length === 0) {
+      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields mus\xED b\xFDt nepr\xE1zdn\xE9 pole.`);
+    }
+    const types = ["text", "url", "textarea", "number", "select", "checkbox"];
+    for (const field of value.fields) {
+      if (!isObject(field) || typeof field.name !== "string") {
+        throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields obsahuje pole bez jm\xE9na.`);
+      }
+      if (typeof field.type !== "string" || !types.includes(field.type)) {
+        throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" m\xE1 neplatn\xFD typ.`);
+      }
+      if (field.type === "select" && !Array.isArray(field.options)) {
+        throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" mus\xED m\xEDt options.`);
+      }
+    }
+  }
+  function validateInsert(value, index) {
+    if (!isObject(value)) {
+      throw new Error(`Texyla: button-map.json: buttons[${index}].insert mus\xED b\xFDt objekt.`);
+    }
+    for (const key of ["before", "after", "placeholder", "template"]) {
+      const part = value[key];
+      if (part !== void 0 && typeof part !== "string") {
+        throw new Error(`Texyla: button-map.json: buttons[${index}].insert.${key} mus\xED b\xFDt \u0159et\u011Bzec.`);
+      }
+    }
+  }
   function isObject(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
   }
 
   // Texyla/Js/selection.ts
+  function getSelection(textarea) {
+    const start = textarea.selectionStart ?? 0;
+    const end = textarea.selectionEnd ?? 0;
+    return {
+      start,
+      end,
+      text: textarea.value.substring(start, end),
+      isEmpty: start === end
+    };
+  }
+  function replaceSelection(textarea, text) {
+    const start = textarea.selectionStart ?? 0;
+    const end = textarea.selectionEnd ?? 0;
+    textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
+    const newPos = start + text.length;
+    textarea.selectionStart = newPos;
+    textarea.selectionEnd = newPos;
+    textarea.focus();
+  }
   function wrapSelection(textarea, before, after, placeholder) {
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
@@ -1045,6 +1299,91 @@
     textarea.focus();
   }
 
+  // Texyla/Js/dialog-forms.ts
+  function isBlockDialog(button) {
+    return button.id === "table" || button.id === "block-code" || button.id.startsWith("heading-");
+  }
+  function initialDialogValues(button, selection) {
+    const values = {};
+    for (const field of button.dialog?.fields ?? []) {
+      values[field.name] = initialValue(field, selection);
+    }
+    return values;
+  }
+  function initialValue(field, selection) {
+    switch (field.type) {
+      case "select":
+        return field.options?.[0]?.value ?? "";
+      case "number":
+        return "3";
+      case "checkbox":
+        return "1";
+      default:
+        if (field.name === "text" || field.name === "content") {
+          return selection.text;
+        }
+        return "";
+    }
+  }
+  function buildDialogInsertion(button, values) {
+    switch (button.id) {
+      case "table":
+        return buildTable(values);
+      case "image":
+        return buildImage(values);
+      default:
+        return renderTemplate(button.insert?.template, values);
+    }
+  }
+  function buildTable(values) {
+    const rows = clampInteger(values.rows, 1, 50, 3);
+    const cols = clampInteger(values.cols, 1, 20, 3);
+    const header = values.header === "1";
+    const emptyCells = Array.from({ length: cols }, () => "  ");
+    const line = (cells) => `| ${cells.join(" | ")} |`;
+    const lines = [];
+    let bodyRows = rows;
+    if (header) {
+      lines.push(line(emptyCells));
+      lines.push(
+        `|${Array.from({ length: cols }, () => "----").join("|")}|`
+      );
+      bodyRows = Math.max(0, rows - 1);
+    }
+    for (let i = 0; i < bodyRows; i++) {
+      lines.push(line(emptyCells));
+    }
+    return lines.join("\n");
+  }
+  function buildImage(values) {
+    const url = (values.url ?? "").trim();
+    if (url === "") {
+      return null;
+    }
+    const alt = (values.alt ?? "").trim();
+    const align = values.align ?? "";
+    const altPart = alt === "" ? "" : ` .(${alt})`;
+    const closing = align === "" ? " *" : align;
+    return `[* ${url}${altPart}${closing}]`;
+  }
+  function renderTemplate(template, values) {
+    if (template === void 0 || template === "") {
+      return null;
+    }
+    const rendered = template.replace(
+      /\{([a-zA-Z0-9_-]+)\}/g,
+      (_match, name) => values[name] ?? ""
+    );
+    return rendered.replace(/[ \t]+$/gm, "").trim();
+  }
+  function clampInteger(value, min, max, fallback) {
+    const parsed = Number.parseInt(value ?? "", 10);
+    if (Number.isNaN(parsed)) {
+      return fallback;
+    }
+    return Math.min(max, Math.max(min, parsed));
+  }
+
   // Texyla/Js/actions.ts
   function executeAction(context) {
     const { textarea, button } = context;
@@ -1056,9 +1395,8 @@
         executeInsert(textarea, button);
         break;
       case "dialog":
-        throw new Error(
-          `Texyla: dialog "${button.id}" zat\xEDm nen\xED implementov\xE1n.`
-        );
+        void openDialog(context);
+        break;
       default:
         throw new Error(
           `Texyla: nezn\xE1m\xFD typ akce "${button.type}".`
@@ -1088,21 +1426,116 @@
     }
     insertAtCursor(textarea, insert.before);
   }
+  async function openDialog(context) {
+    const { textarea, button, dialogs, translations, onError } = context;
+    const definition = button.dialog;
+    if (definition === void 0) {
+      onError(
+        "DIALOG_INVALID",
+        `Texyla: tla\u010D\xEDtko "${button.id}" nem\xE1 definici dialogu.`
+      );
+      return;
+    }
+    const selection = getSelection(textarea);
+    let values;
+    try {
+      values = await dialogs.open({
+        title: translations[`dialog.${button.id}.title`] ?? translations[button.labelKey] ?? button.id,
+        fields: definition.fields,
+        labels: {
+          submit: translations["dialog.submit"] ?? "Vlo\u017Eit",
+          cancel: translations["dialog.cancel"] ?? "Zru\u0161it",
+          required: translations["dialog.required"] ?? "Vypl\u0148te povinn\xE1 pole."
+        },
+        translate: (key) => translations[key] ?? null,
+        initial: initialDialogValues(button, selection)
+      });
+    } catch (err) {
+      onError(
+        "DIALOG_ERROR",
+        err instanceof Error ? err.message : String(err)
+      );
+      return;
+    }
+    if (values === null) {
+      return;
+    }
+    const insertion = buildDialogInsertion(button, values);
+    if (insertion === null) {
+      onError(
+        "DIALOG_INVALID",
+        `Texyla: z dialogu "${button.id}" ne\u0161lo sestavit text.`
+      );
+      return;
+    }
+    const replacesSelection = definition.fields.some(
+      (field) => field.name === "text"
+    );
+    if (isBlockDialog(button)) {
+      insertBlock(textarea, insertion, replacesSelection);
+    } else if (replacesSelection) {
+      replaceSelection(textarea, insertion);
+    } else {
+      insertAtCursor(textarea, insertion);
+    }
+  }
+  function insertBlock(textarea, text, replace) {
+    const start = textarea.selectionStart ?? 0;
+    const end = replace ? textarea.selectionEnd ?? start : start;
+    const value = textarea.value;
+    const before = value.slice(0, start);
+    const after = value.slice(end);
+    const prefix = before === "" || before.endsWith("\n") ? "" : "\n\n";
+    const suffix = after === "" || after.startsWith("\n") ? "" : "\n";
+    const inserted = prefix + text + suffix;
+    textarea.value = before + inserted + after;
+    const caret = start + inserted.length;
+    textarea.selectionStart = caret;
+    textarea.selectionEnd = caret;
+    textarea.focus();
+  }
 
   // Texyla/Js/toolbar.ts
-  function buildToolbar(container, config, textarea, iconUrl2, onError) {
+  function buildToolbar(container, config, textarea, iconUrl2, dialogs, onError) {
     const toolbar = document.createElement("div");
     toolbar.className = "texyla-toolbar";
     toolbar.setAttribute("role", "toolbar");
     const translations = getTranslations(config.config.locale);
     const groups = getGroups();
     const buttons = getAvailableButtons(config.allowedSyntax);
+    const menus = /* @__PURE__ */ new Map();
+    for (const menu of getMenus()) {
+      menus.set(menu.id, menu);
+    }
     const buttonsByGroup = /* @__PURE__ */ new Map();
     for (const button of buttons) {
       const list = buttonsByGroup.get(button.group) ?? [];
       list.push(button);
       buttonsByGroup.set(button.group, list);
     }
+    const context = {
+      textarea,
+      translations,
+      iconUrl: iconUrl2,
+      dialogs,
+      onError
+    };
+    const openMenus = /* @__PURE__ */ new Set();
+    const registry = {
+      add: (closer) => {
+        openMenus.add(closer);
+      },
+      remove: (closer) => {
+        openMenus.delete(closer);
+      },
+      closeAll: (except) => {
+        for (const closer of [...openMenus]) {
+          if (closer !== except) {
+            closer();
+          }
+        }
+      }
+    };
     let firstGroup = true;
     for (const group of groups) {
       const groupButtons = buttonsByGroup.get(group.id);
@@ -1113,14 +1546,40 @@
         toolbar.appendChild(buildSeparator());
       }
       firstGroup = false;
+      const renderedMenus = /* @__PURE__ */ new Set();
       for (const button of groupButtons) {
-        toolbar.appendChild(
-          buildButton(button, textarea, translations, iconUrl2, onError)
-        );
+        if (button.menu !== null) {
+          const definition = menus.get(button.menu);
+          if (definition !== void 0) {
+            if (renderedMenus.has(button.menu)) {
+              continue;
+            }
+            renderedMenus.add(button.menu);
+            toolbar.appendChild(
+              buildMenu(
+                definition,
+                groupButtons.filter((item) => item.menu === button.menu),
+                context,
+                registry
+              )
+            );
+            continue;
+          }
+        }
+        toolbar.appendChild(buildButton(button, context));
       }
     }
+    const system = document.createElement("div");
+    system.className = "texyla-toolbar__system";
+    toolbar.appendChild(system);
     container.appendChild(toolbar);
-    return toolbar;
+    return {
+      element: toolbar,
+      system,
+      closeMenus: () => {
+        registry.closeAll();
+      }
+    };
   }
   function buildSeparator() {
     const separator = document.createElement("span");
@@ -1128,26 +1587,160 @@
     separator.setAttribute("aria-hidden", "true");
     return separator;
   }
-  function buildButton(button, textarea, translations, iconUrl2, onError) {
+  function buildMenu(menu, items, context, registry) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "texyla-toolbar__menu";
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "texyla-toolbar__btn texyla-toolbar__btn--menu";
+    trigger.dataset.menuId = menu.id;
+    const title = context.translations[menu.labelKey] ?? menu.id;
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    trigger.setAttribute("aria-haspopup", "true");
+    trigger.setAttribute("aria-expanded", "false");
+    const first = items[0];
+    if (first !== void 0) {
+      const glyph = firstGlyph(first);
+      if (glyph !== null) {
+        const span = document.createElement("span");
+        span.className = "texyla-toolbar__glyph";
+        if ([...glyph].length > 1) {
+          span.classList.add("texyla-toolbar__glyph--wide");
+        }
+        span.setAttribute("aria-hidden", "true");
+        span.textContent = glyph;
+        trigger.appendChild(span);
+      } else if (typeof first.icon === "string" && first.icon !== "") {
+        const img = document.createElement("img");
+        img.src = context.iconUrl(first.icon);
+        img.alt = "";
+        img.className = "texyla-toolbar__icon";
+        trigger.appendChild(img);
+      }
+    }
+    const caret = document.createElement("span");
+    caret.className = "texyla-toolbar__caret";
+    caret.setAttribute("aria-hidden", "true");
+    caret.textContent = "\u25BE";
+    trigger.appendChild(caret);
+    const panel = document.createElement("div");
+    panel.className = "texyla-toolbar__menu-panel";
+    panel.setAttribute("role", "menu");
+    panel.hidden = true;
+    let documentClick = null;
+    const close = () => {
+      if (panel.hidden) {
+        return;
+      }
+      panel.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      registry.remove(close);
+      if (documentClick !== null) {
+        document.removeEventListener("click", documentClick);
+        documentClick = null;
+      }
+    };
+    const open = () => {
+      registry.closeAll(close);
+      panel.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      registry.add(close);
+      documentClick = (event) => {
+        if (!wrapper.contains(event.target)) {
+          close();
+        }
+      };
+      document.addEventListener("click", documentClick);
+      const firstItem = panel.querySelector(
+        ".texyla-toolbar__menu-item"
+      );
+      firstItem?.focus();
+    };
+    for (const item of items) {
+      panel.appendChild(buildMenuItem(item, context, close));
+    }
+    trigger.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (panel.hidden) {
+        open();
+      } else {
+        close();
+      }
+    });
+    panel.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        trigger.focus();
+      }
+    });
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(panel);
+    return wrapper;
+  }
+  function buildMenuItem(button, context, close) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "texyla-toolbar__menu-item";
+    item.dataset.buttonId = button.id;
+    item.setAttribute("role", "menuitem");
+    const label = context.translations[button.labelKey] ?? button.id;
+    const title = context.translations[button.titleKey] ?? label;
+    item.title = title;
+    const glyph = firstGlyph(button);
+    if (glyph !== null) {
+      const span = document.createElement("span");
+      span.className = "texyla-toolbar__menu-glyph";
+      span.setAttribute("aria-hidden", "true");
+      span.textContent = glyph;
+      item.appendChild(span);
+    }
+    const text = document.createElement("span");
+    text.className = "texyla-toolbar__menu-label";
+    text.textContent = label;
+    item.appendChild(text);
+    item.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      try {
+        executeAction({ ...context, button });
+      } catch (err) {
+        context.onError(
+          "ACTION_ERROR",
+          err instanceof Error ? err.message : String(err)
+        );
+      }
+    });
+    return item;
+  }
+  function firstGlyph(button) {
+    return typeof button.glyph === "string" && button.glyph !== "" ? button.glyph : null;
+  }
+  function buildButton(button, context) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "texyla-toolbar__btn";
     btn.dataset.buttonId = button.id;
-    const label = translations[button.labelKey] ?? button.id;
-    const title = translations[button.titleKey] ?? label;
+    const label = context.translations[button.labelKey] ?? button.id;
+    const title = context.translations[button.titleKey] ?? label;
     btn.title = title;
     btn.setAttribute("aria-label", title);
     const hasIcon = typeof button.icon === "string" && button.icon !== "";
-    const glyph = typeof button.glyph === "string" && button.glyph !== "" ? button.glyph : null;
+    const glyph = firstGlyph(button);
     if (typeof button.icon === "string" && button.icon !== "") {
       const img = document.createElement("img");
-      img.src = iconUrl2(button.icon);
+      img.src = context.iconUrl(button.icon);
       img.alt = "";
       img.className = "texyla-toolbar__icon";
       img.addEventListener("error", () => {
         btn.dataset.noIcon = "1";
       });
       btn.appendChild(img);
+    } else if (glyph !== null) {
+      btn.dataset.noIcon = "1";
     }
     if (glyph !== null) {
       const span = document.createElement("span");
@@ -1166,14 +1759,406 @@
     btn.addEventListener("click", (event) => {
       event.preventDefault();
       try {
-        executeAction({ textarea, button });
+        executeAction({ ...context, button });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        onError("ACTION_ERROR", message);
+        context.onError("ACTION_ERROR", message);
       }
     });
     return btn;
   }
+
+  // Texyla/Js/dialog.ts
+  var dialogCounter = 0;
+  var DialogManager = class {
+    constructor(container) {
+      this.container = container;
+      this.current = null;
+    }
+    isOpen() {
+      return this.current !== null;
+    }
+    /**
+     * Otevře dialog a vrátí vyplněné hodnoty, nebo null při zrušení.
+     * Otevřený dialog se vždy nejdřív zavře.
+     */
+    open(request) {
+      this.close();
+      return new Promise((resolve) => {
+        const built = this.build(request, resolve);
+        this.current = { element: built.overlay, finish: built.finish };
+        this.container.appendChild(built.overlay);
+        built.focus();
+      });
+    }
+    /** Zavře otevřený dialog bez výsledku. */
+    close() {
+      this.current?.finish(null);
+    }
+    /**
+     * Otevře dialog s připraveným obsahem a jediným tlačítkem pro zavření.
+     */
+    openContent(request) {
+      this.close();
+      return new Promise((resolve) => {
+        const titleId = `texyla-dialog-title-${++dialogCounter}`;
+        const previousFocus = document.activeElement;
+        const restoreFocus = previousFocus !== null && "focus" in previousFocus ? previousFocus : null;
+        const overlay = document.createElement("div");
+        overlay.className = "texyla-dialog-overlay";
+        const dialog = document.createElement("div");
+        dialog.className = "texyla-dialog";
+        dialog.setAttribute("role", "dialog");
+        dialog.setAttribute("aria-modal", "true");
+        dialog.setAttribute("aria-labelledby", titleId);
+        const title = document.createElement("h2");
+        title.className = "texyla-dialog__title";
+        title.id = titleId;
+        title.textContent = request.title;
+        const body = document.createElement("div");
+        body.className = "texyla-dialog__content";
+        body.appendChild(request.content);
+        const footer = document.createElement("div");
+        footer.className = "texyla-dialog__footer";
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.className = "texyla-dialog__button texyla-dialog__button--submit";
+        closeButton.textContent = request.closeLabel;
+        footer.appendChild(closeButton);
+        dialog.appendChild(title);
+        dialog.appendChild(body);
+        dialog.appendChild(footer);
+        overlay.appendChild(dialog);
+        const finish = () => {
+          if (!overlay.isConnected) {
+            return;
+          }
+          overlay.remove();
+          if (restoreFocus !== null && restoreFocus.isConnected) {
+            restoreFocus.focus();
+          }
+          resolve();
+        };
+        closeButton.addEventListener("click", () => finish());
+        overlay.addEventListener("click", (event) => {
+          if (event.target === overlay) {
+            finish();
+          }
+        });
+        overlay.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            finish();
+          }
+        });
+        this.current = { element: overlay, finish: () => finish() };
+        this.container.appendChild(overlay);
+        closeButton.focus();
+      });
+    }
+    build(request, resolve) {
+      const dialogCounterId = `texyla-dialog-title-${++dialogCounter}`;
+      const previousFocus = document.activeElement;
+      const restoreFocus = previousFocus !== null && "focus" in previousFocus ? previousFocus : null;
+      const controls = /* @__PURE__ */ new Map();
+      const overlay = document.createElement("div");
+      overlay.className = "texyla-dialog-overlay";
+      const dialog = document.createElement("div");
+      dialog.className = "texyla-dialog";
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      dialog.setAttribute("aria-labelledby", dialogCounterId);
+      const title = document.createElement("h2");
+      title.className = "texyla-dialog__title";
+      title.id = dialogCounterId;
+      title.textContent = request.title;
+      dialog.appendChild(title);
+      const form = document.createElement("form");
+      form.className = "texyla-dialog__form";
+      form.setAttribute("novalidate", "novalidate");
+      for (const field of request.fields) {
+        form.appendChild(this.buildField(field, request, controls));
+      }
+      const error = document.createElement("p");
+      error.className = "texyla-dialog__error";
+      error.setAttribute("role", "alert");
+      error.hidden = true;
+      form.appendChild(error);
+      const footer = document.createElement("div");
+      footer.className = "texyla-dialog__footer";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "texyla-dialog__button texyla-dialog__button--cancel";
+      cancel.textContent = request.labels.cancel;
+      cancel.addEventListener("click", () => finish(null));
+      const submit = document.createElement("button");
+      submit.type = "submit";
+      submit.className = "texyla-dialog__button texyla-dialog__button--submit";
+      submit.textContent = request.labels.submit;
+      footer.appendChild(cancel);
+      footer.appendChild(submit);
+      form.appendChild(footer);
+      dialog.appendChild(form);
+      overlay.appendChild(dialog);
+      const finish = (result) => {
+        if (!overlay.isConnected) {
+          return;
+        }
+        overlay.remove();
+        if (restoreFocus !== null && restoreFocus.isConnected) {
+          restoreFocus.focus();
+        }
+        resolve(result);
+      };
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const values = this.collect(request.fields, controls);
+        const missing = this.validate(request.fields, controls);
+        if (missing) {
+          error.textContent = request.labels.required;
+          error.hidden = false;
+          missing.focus();
+          return;
+        }
+        finish(values);
+      });
+      overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) {
+          finish(null);
+        }
+      });
+      overlay.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          finish(null);
+        }
+      });
+      return {
+        overlay,
+        finish,
+        focus: () => {
+          const first = controls.values().next();
+          if (!first.done) {
+            first.value.focus();
+          }
+        }
+      };
+    }
+    buildField(field, request, controls) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "texyla-dialog__field";
+      const controlId = `texyla-dialog-field-${dialogCounter}-${field.name}`;
+      const labelText = request.translate(`dialog.${field.name}`) ?? request.translate(`dialog.field.${field.name}`) ?? field.name;
+      const label = document.createElement("label");
+      label.className = "texyla-dialog__label";
+      label.htmlFor = controlId;
+      label.textContent = labelText;
+      let control;
+      switch (field.type) {
+        case "textarea": {
+          const textarea = document.createElement("textarea");
+          textarea.rows = 4;
+          control = textarea;
+          break;
+        }
+        case "select": {
+          const select = document.createElement("select");
+          for (const option of field.options ?? []) {
+            const element = document.createElement("option");
+            element.value = option.value;
+            element.textContent = request.translate(option.labelKey) ?? option.value;
+            select.appendChild(element);
+          }
+          control = select;
+          break;
+        }
+        case "checkbox": {
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          control = input;
+          break;
+        }
+        case "number": {
+          const input = document.createElement("input");
+          input.type = "number";
+          if (field.min !== void 0) {
+            input.min = String(field.min);
+          }
+          if (field.max !== void 0) {
+            input.max = String(field.max);
+          }
+          control = input;
+          break;
+        }
+        case "url": {
+          const input = document.createElement("input");
+          input.type = "url";
+          control = input;
+          break;
+        }
+        default: {
+          const input = document.createElement("input");
+          input.type = "text";
+          control = input;
+          break;
+        }
+      }
+      control.id = controlId;
+      control.className = "texyla-dialog__input";
+      if (field.required === true && field.type !== "checkbox") {
+        control.setAttribute("aria-required", "true");
+      }
+      const initial = request.initial?.[field.name];
+      const fallback = field.type === "select" ? field.options?.[0]?.value ?? "" : field.type === "number" ? "3" : field.type === "checkbox" ? "1" : "";
+      const value = initial ?? fallback;
+      if (field.type === "checkbox") {
+        control.checked = value === "1";
+        wrapper.appendChild(control);
+        wrapper.appendChild(label);
+      } else {
+        control.value = value;
+        wrapper.appendChild(label);
+        wrapper.appendChild(control);
+      }
+      controls.set(field.name, control);
+      return wrapper;
+    }
+    collect(fields, controls) {
+      const values = {};
+      for (const field of fields) {
+        const control = controls.get(field.name);
+        if (control === void 0) {
+          continue;
+        }
+        if (field.type === "checkbox") {
+          values[field.name] = control.checked ? "1" : "";
+        } else {
+          values[field.name] = control.value;
+        }
+      }
+      return values;
+    }
+    /** Vrátí první neplatný ovládací prvek, nebo null. */
+    validate(fields, controls) {
+      for (const field of fields) {
+        const control = controls.get(field.name);
+        if (control === void 0) {
+          continue;
+        }
+        control.removeAttribute("aria-invalid");
+        if (field.required === true && field.type !== "checkbox" && control.value.trim() === "") {
+          control.setAttribute("aria-invalid", "true");
+          return control;
+        }
+        if (field.type === "number" && control.value.trim() !== "") {
+          const value = Number(control.value);
+          if (Number.isNaN(value) || field.min !== void 0 && value < field.min) {
+            control.setAttribute("aria-invalid", "true");
+            return control;
+          }
+        }
+      }
+      return null;
+    }
+  };
+
+  // Texyla/Js/about.ts
+  function buildAboutContent(options) {
+    const root = document.createElement("div");
+    root.className = "texyla-about";
+    const head = document.createElement("div");
+    head.className = "texyla-about__head";
+    const logo = document.createElement("img");
+    logo.className = "texyla-about__logo";
+    logo.src = options.logoUrl;
+    logo.alt = "";
+    head.appendChild(logo);
+    const titles = document.createElement("div");
+    const name = document.createElement("strong");
+    name.className = "texyla-about__name";
+    name.textContent = "Texyla";
+    const version = document.createElement("span");
+    version.className = "texyla-about__version";
+    version.textContent = `${options.strings.version} ${options.version}`;
+    titles.appendChild(name);
+    titles.appendChild(version);
+    head.appendChild(titles);
+    root.appendChild(head);
+    const tagline = document.createElement("p");
+    tagline.className = "texyla-about__tagline";
+    tagline.textContent = options.strings.tagline;
+    root.appendChild(tagline);
+    if (options.docs.length > 0) {
+      const heading = document.createElement("h3");
+      heading.className = "texyla-about__heading";
+      heading.textContent = options.strings.docs;
+      root.appendChild(heading);
+      const list = document.createElement("ul");
+      list.className = "texyla-about__links";
+      for (const doc of options.docs) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = doc.href;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = doc.label;
+        item.appendChild(link);
+        list.appendChild(item);
+      }
+      root.appendChild(list);
+    }
+    const website = document.createElement("p");
+    website.className = "texyla-about__website";
+    const websiteLink = document.createElement("a");
+    websiteLink.href = options.website;
+    websiteLink.target = "_blank";
+    websiteLink.rel = "noopener";
+    websiteLink.textContent = options.website;
+    website.textContent = `${options.strings.website}: `;
+    website.appendChild(websiteLink);
+    root.appendChild(website);
+    return root;
+  }
+
+  // Texyla/Js/notices.ts
+  function buildErrorsContent(errors, strings) {
+    const root = document.createElement("div");
+    root.className = "texyla-errors";
+    if (errors.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "texyla-errors__empty";
+      empty.textContent = strings.empty;
+      root.appendChild(empty);
+      return root;
+    }
+    const list = document.createElement("ul");
+    list.className = "texyla-errors__list";
+    for (const error of errors) {
+      const item = document.createElement("li");
+      item.className = `texyla-errors__item texyla-errors__item--${error.severity}`;
+      const head = document.createElement("div");
+      head.className = "texyla-errors__head";
+      const severity = document.createElement("span");
+      severity.className = "texyla-errors__severity";
+      severity.textContent = error.severity === "error" ? strings.error : strings.warning;
+      const code = document.createElement("code");
+      code.className = "texyla-errors__code";
+      code.textContent = error.code;
+      head.appendChild(severity);
+      head.appendChild(code);
+      const message = document.createElement("p");
+      message.className = "texyla-errors__message";
+      message.textContent = error.message;
+      item.appendChild(head);
+      item.appendChild(message);
+      list.appendChild(item);
+    }
+    root.appendChild(list);
+    return root;
+  }
+
+  // Texyla/Js/version.ts
+  var VERSION = "0.2.0";
 
   // Texyla/Js/preview.ts
   var PreviewView = class {
@@ -1220,9 +2205,24 @@
         rendered.className = "texyla-preview-rendered";
         rendered.innerHTML = html;
         this.panel.appendChild(rendered);
+        this.panel.appendChild(this.sourceDetails(html));
       }
       this.busy = false;
       this.updateButton();
+    }
+    /** Rozbalovací zobrazení zdrojového HTML náhledu. */
+    sourceDetails(html) {
+      const details = document.createElement("details");
+      details.className = "texyla-preview-source-details";
+      const summary = document.createElement("summary");
+      summary.className = "texyla-preview-source-label";
+      summary.textContent = this.strings.source;
+      const pre = document.createElement("pre");
+      pre.className = "texyla-preview-source";
+      pre.textContent = html;
+      details.appendChild(summary);
+      details.appendChild(pre);
+      return details;
     }
     /** Zobrazí chybu náhledu. Obsah textarea zůstává nedotčen. */
     setError(title, message) {
@@ -1278,6 +2278,12 @@
   function iconUrl(assetsBase, theme, icon, version = null) {
     return withVersion(`${assetsBase}/themes/${theme}/icons/${icon}`, version);
   }
+  function assetUrl(assetsBase, path, version = null) {
+    return withVersion(
+      `${assetsBase}/${path.replace(/^\/+/, "")}`,
+      version
+    );
+  }
   function withVersion(url, version) {
     if (version === null || version === "") {
       return url;
@@ -1325,6 +2331,13 @@
       this.toolbar = null;
       /** Vytvořený náhled. */
       this.preview = null;
+      /** Správce dialogů této instance. */
+      this.dialogs = null;
+      /** Zavření otevřených menu toolbaru (při destroy). */
+      this.closeMenus = null;
+      /** Tlačítko chyb a jeho odznak. */
+      this.errorsButton = null;
+      this.errorsBadge = null;
       /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
       this.addedTexylaMarker = false;
       this.textarea = textarea;
@@ -1405,17 +2418,22 @@
       this.wrapper = wrapper;
       wrapper.appendChild(this.textarea);
       this.ensureTexylaMarker();
-      const toolbar = buildToolbar(
+      const dialogs = new DialogManager(wrapper);
+      this.dialogs = dialogs;
+      const built = buildToolbar(
         wrapper,
         this.config,
         this.textarea,
         (icon) => iconUrl(this.assetsBase, this.theme, icon, this.assetsVersion),
+        dialogs,
         (code, message) => {
           this.addError(code, message, "error", "instance");
         }
       );
-      wrapper.insertBefore(toolbar, this.textarea);
-      this.toolbar = toolbar;
+      wrapper.insertBefore(built.element, this.textarea);
+      this.toolbar = built.element;
+      this.closeMenus = built.closeMenus;
+      this.buildSystemButtons(built.system, dialogs);
       const preview = new PreviewView(this.previewStrings());
       preview.button.addEventListener("click", () => {
         this.togglePreview();
@@ -1431,6 +2449,12 @@
         this.addedTexylaMarker = false;
       }
       this.preview = null;
+      this.closeMenus?.();
+      this.closeMenus = null;
+      this.errorsButton = null;
+      this.errorsBadge = null;
+      this.dialogs?.close();
+      this.dialogs = null;
       if (this.toolbar !== null) {
         this.toolbar.remove();
         this.toolbar = null;
@@ -1609,8 +2633,115 @@
         empty: translations["preview.empty"] ?? "\u017D\xE1dn\xFD obsah",
         errorTitle: translations["preview.error"] ?? "Chyba n\xE1hledu",
         missingEndpoint: translations["preview.missingEndpoint"] ?? "Chyb\xED atribut data-endpoint.",
-        unknownError: translations["preview.unknownError"] ?? "Nezn\xE1m\xE1 chyba."
+        unknownError: translations["preview.unknownError"] ?? "Nezn\xE1m\xE1 chyba.",
+        source: translations["preview.source"] ?? "Zdrojov\xE9 HTML"
       };
+    }
+    // ── Stavové prvky toolbaru ────────────────────────────────────
+    buildSystemButtons(system, dialogs) {
+      const translations = getTranslations(this.config.config.locale);
+      const errors = document.createElement("button");
+      errors.type = "button";
+      errors.className = "texyla-toolbar__btn texyla-toolbar__btn--errors";
+      errors.title = translations["errors.title"] ?? "Errors and warnings";
+      errors.setAttribute("aria-label", errors.title);
+      errors.dataset.action = "errors";
+      errors.hidden = true;
+      const icon = document.createElement("span");
+      icon.className = "texyla-toolbar__glyph";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "\u26A0";
+      errors.appendChild(icon);
+      const badge = document.createElement("span");
+      badge.className = "texyla-toolbar__badge";
+      badge.hidden = true;
+      errors.appendChild(badge);
+      errors.addEventListener("click", (event) => {
+        event.preventDefault();
+        this.showErrors(dialogs);
+      });
+      const about = document.createElement("button");
+      about.type = "button";
+      about.className = "texyla-toolbar__btn texyla-toolbar__btn--about";
+      about.title = translations["about.title"] ?? "About Texyla";
+      about.setAttribute("aria-label", about.title);
+      about.dataset.action = "about";
+      const logo = document.createElement("img");
+      logo.className = "texyla-toolbar__logo";
+      logo.src = assetUrl(this.assetsBase, "texyla.png", this.assetsVersion);
+      logo.alt = "";
+      about.appendChild(logo);
+      about.addEventListener("click", (event) => {
+        event.preventDefault();
+        this.showAbout(dialogs);
+      });
+      system.appendChild(errors);
+      system.appendChild(about);
+      this.errorsButton = errors;
+      this.errorsBadge = badge;
+      this.refreshErrorsButton();
+    }
+    refreshErrorsButton() {
+      const button = this.errorsButton;
+      if (button === null) {
+        return;
+      }
+      const count = this.errors.length;
+      const translations = getTranslations(this.config.config.locale);
+      const title = translations["errors.title"] ?? "Errors and warnings";
+      button.hidden = count === 0;
+      button.title = title;
+      button.setAttribute(
+        "aria-label",
+        count === 0 ? title : `${title} (${count})`
+      );
+      const badge = this.errorsBadge;
+      if (badge !== null) {
+        badge.textContent = String(count);
+        badge.hidden = count === 0;
+      }
+    }
+    showErrors(dialogs) {
+      const translations = getTranslations(this.config.config.locale);
+      void dialogs.openContent({
+        title: translations["errors.title"] ?? "Errors and warnings",
+        content: buildErrorsContent(this.getErrors(), {
+          empty: translations["errors.empty"] ?? "No errors.",
+          error: translations["errors.error"] ?? "Error",
+          warning: translations["errors.warning"] ?? "Warning"
+        }),
+        closeLabel: translations["about.close"] ?? "Close"
+      });
+    }
+    showAbout(dialogs) {
+      const translations = getTranslations(this.config.config.locale);
+      const docFiles = [
+        ["doc.editor", "doc/cs/editor.md"],
+        ["doc.api", "doc/cs/api.md"],
+        ["doc.configuration", "doc/cs/configuration.md"],
+        ["doc.jsonContract", "doc/cs/json-contract.md"],
+        ["doc.security", "doc/cs/security.md"]
+      ];
+      const docs = docFiles.map(([key, path]) => ({
+        label: translations[key] ?? path,
+        href: assetUrl(this.assetsBase, path, this.assetsVersion)
+      }));
+      void dialogs.openContent({
+        title: translations["about.title"] ?? "About Texyla",
+        content: buildAboutContent({
+          strings: {
+            version: translations["about.version"] ?? "Version",
+            tagline: translations["about.tagline"] ?? "Universal Texy! editor and preview library.",
+            docs: translations["about.docs"] ?? "Documentation",
+            website: translations["about.website"] ?? "Website"
+          },
+          version: VERSION,
+          logoUrl: assetUrl(this.assetsBase, "texyla.png", this.assetsVersion),
+          docs,
+          website: "https://texyla.krteczek.com"
+        }),
+        closeLabel: translations["about.close"] ?? "Close"
+      });
     }
     // ── Chyby a varování ──────────────────────────────────────────
     addError(code, message, severity = "error", source = "instance", syntax) {
@@ -1625,12 +2756,14 @@
         error.syntax = syntax;
       }
       this.errors.push(error);
+      this.refreshErrorsButton();
     }
     getErrors() {
       return Object.freeze([...this.errors]);
     }
     clearErrors() {
       this.errors.length = 0;
+      this.refreshErrorsButton();
     }
   };
 
@@ -1731,7 +2864,7 @@
     if (!isObject2(parsed)) {
       throw new Error("Texyla: ko\u0159en data-texyla-config mus\xED b\xFDt objekt.");
     }
-    assertExactKeys(
+    assertRequiredKeys(
       parsed,
       ["allowedSyntax", "warnings", "config", "htmlPolicy"],
       "data-texyla-config"
@@ -1786,7 +2919,7 @@
       if (!isObject2(item)) {
         throw new Error(`Texyla: warnings[${i}] mus\xED b\xFDt objekt.`);
       }
-      assertExactKeys(
+      assertRequiredKeys(
         item,
         ["code", "message", "syntax"],
         `warnings[${i}]`
@@ -1818,7 +2951,7 @@
     if (!isObject2(value)) {
       throw new Error("Texyla: config mus\xED b\xFDt objekt.");
     }
-    assertExactKeys(
+    assertRequiredKeys(
       value,
       [
         "locale",
@@ -1875,7 +3008,7 @@
     if (!isObject2(value)) {
       throw new Error("Texyla: htmlPolicy mus\xED b\xFDt objekt.");
     }
-    assertExactKeys(
+    assertRequiredKeys(
       value,
       ["allowedTags", "allowedClasses", "allowedStyles"],
       "htmlPolicy"
@@ -1947,16 +3080,10 @@
     }
     return result;
   }
-  function assertExactKeys(value, expected, path) {
-    const expectedSet = new Set(expected);
+  function assertRequiredKeys(value, expected, path) {
     for (const key of expected) {
       if (!Object.prototype.hasOwnProperty.call(value, key)) {
         throw new Error(`${path}: chyb\xED povinn\xE1 vlastnost "${key}".`);
-      }
-    }
-    for (const key of Object.keys(value)) {
-      if (!expectedSet.has(key)) {
-        throw new Error(`${path}: nezn\xE1m\xE1 vlastnost "${key}".`);
       }
     }
   }
@@ -2062,7 +3189,6 @@
   };
 
   // Texyla/Js/index.ts
-  var VERSION = "0.2.0";
   function install() {
     if (typeof window === "undefined") {
       throw new Error("Texyla: vy\u017Eaduje prohl\xED\u017Ee\u010Dov\xE9 prost\u0159ed\xED (window).");

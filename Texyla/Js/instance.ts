@@ -8,10 +8,15 @@ import type {
 import { Lifecycle } from './lifecycle.js';
 import { requestPreview, EndpointClientError } from './endpoint-client.js';
 import { buildToolbar } from './toolbar.js';
+import { DialogManager } from './dialog.js';
+import { buildAboutContent } from './about.js';
+import { buildErrorsContent } from './notices.js';
+import { VERSION } from './version.js';
 import { PreviewView } from './preview.js';
 import type { PreviewStrings } from './preview.js';
 import { getTranslations } from './button-registry.js';
 import {
+  assetUrl,
   ensureThemeStylesheet,
   iconUrl,
   normalizeAssetsBase,
@@ -46,6 +51,13 @@ export class Instance implements TexylaEditor {
   private toolbar: HTMLElement | null = null;
   /** Vytvořený náhled. */
   private preview: PreviewView | null = null;
+  /** Správce dialogů této instance. */
+  private dialogs: DialogManager | null = null;
+  /** Zavření otevřených menu toolbaru (při destroy). */
+  private closeMenus: (() => void) | null = null;
+  /** Tlačítko chyb a jeho odznak. */
+  private errorsButton: HTMLButtonElement | null = null;
+  private errorsBadge: HTMLElement | null = null;
   /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
   private addedTexylaMarker = false;
 
@@ -160,19 +172,26 @@ export class Instance implements TexylaEditor {
     this.ensureTexylaMarker();
 
     // Toolbar nad textareou.
-    const toolbar = buildToolbar(
+    const dialogs = new DialogManager(wrapper);
+    this.dialogs = dialogs;
+
+    const built = buildToolbar(
       wrapper,
       this.config,
       this.textarea,
       (icon: string) =>
         iconUrl(this.assetsBase, this.theme, icon, this.assetsVersion),
+      dialogs,
       (code, message) => {
         this.addError(code, message, 'error', 'instance');
       },
     );
 
-    wrapper.insertBefore(toolbar, this.textarea);
-    this.toolbar = toolbar;
+    wrapper.insertBefore(built.element, this.textarea);
+    this.toolbar = built.element;
+    this.closeMenus = built.closeMenus;
+
+    this.buildSystemButtons(built.system, dialogs);
 
     // Tlačítko náhledu a panel náhledu pod textareou.
     const preview = new PreviewView(this.previewStrings());
@@ -195,6 +214,12 @@ export class Instance implements TexylaEditor {
     }
 
     this.preview = null;
+    this.closeMenus?.();
+    this.closeMenus = null;
+    this.errorsButton = null;
+    this.errorsBadge = null;
+    this.dialogs?.close();
+    this.dialogs = null;
 
     if (this.toolbar !== null) {
       this.toolbar.remove();
@@ -435,7 +460,143 @@ export class Instance implements TexylaEditor {
         'Chybí atribut data-endpoint.',
       unknownError:
         translations['preview.unknownError'] ?? 'Neznámá chyba.',
+      source: translations['preview.source'] ?? 'Zdrojové HTML',
     };
+  }
+
+  // ── Stavové prvky toolbaru ────────────────────────────────────
+
+  private buildSystemButtons(
+    system: HTMLElement,
+    dialogs: DialogManager,
+  ): void {
+    const translations = getTranslations(this.config.config.locale);
+
+    const errors = document.createElement('button');
+    errors.type = 'button';
+    errors.className = 'texyla-toolbar__btn texyla-toolbar__btn--errors';
+    errors.title = translations['errors.title'] ?? 'Errors and warnings';
+    errors.setAttribute('aria-label', errors.title);
+    errors.dataset.action = 'errors';
+    errors.hidden = true;
+
+    const icon = document.createElement('span');
+    icon.className = 'texyla-toolbar__glyph';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '⚠';
+    errors.appendChild(icon);
+
+    const badge = document.createElement('span');
+    badge.className = 'texyla-toolbar__badge';
+    badge.hidden = true;
+    errors.appendChild(badge);
+
+    errors.addEventListener('click', (event) => {
+      event.preventDefault();
+      this.showErrors(dialogs);
+    });
+
+    const about = document.createElement('button');
+    about.type = 'button';
+    about.className = 'texyla-toolbar__btn texyla-toolbar__btn--about';
+    about.title = translations['about.title'] ?? 'About Texyla';
+    about.setAttribute('aria-label', about.title);
+    about.dataset.action = 'about';
+
+    const logo = document.createElement('img');
+    logo.className = 'texyla-toolbar__logo';
+    logo.src = assetUrl(this.assetsBase, 'texyla.png', this.assetsVersion);
+    logo.alt = '';
+    about.appendChild(logo);
+
+    about.addEventListener('click', (event) => {
+      event.preventDefault();
+      this.showAbout(dialogs);
+    });
+
+    system.appendChild(errors);
+    system.appendChild(about);
+
+    this.errorsButton = errors;
+    this.errorsBadge = badge;
+
+    this.refreshErrorsButton();
+  }
+
+  private refreshErrorsButton(): void {
+    const button = this.errorsButton;
+
+    if (button === null) {
+      return;
+    }
+
+    const count = this.errors.length;
+    const translations = getTranslations(this.config.config.locale);
+    const title = translations['errors.title'] ?? 'Errors and warnings';
+
+    button.hidden = count === 0;
+    button.title = title;
+    button.setAttribute(
+      'aria-label',
+      count === 0 ? title : `${title} (${count})`,
+    );
+
+    const badge = this.errorsBadge;
+
+    if (badge !== null) {
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    }
+  }
+
+  private showErrors(dialogs: DialogManager): void {
+    const translations = getTranslations(this.config.config.locale);
+
+    void dialogs.openContent({
+      title: translations['errors.title'] ?? 'Errors and warnings',
+      content: buildErrorsContent(this.getErrors(), {
+        empty: translations['errors.empty'] ?? 'No errors.',
+        error: translations['errors.error'] ?? 'Error',
+        warning: translations['errors.warning'] ?? 'Warning',
+      }),
+      closeLabel: translations['about.close'] ?? 'Close',
+    });
+  }
+
+  private showAbout(dialogs: DialogManager): void {
+    const translations = getTranslations(this.config.config.locale);
+
+    const docFiles: Array<[string, string]> = [
+      ['doc.editor', 'doc/cs/editor.md'],
+      ['doc.api', 'doc/cs/api.md'],
+      ['doc.configuration', 'doc/cs/configuration.md'],
+      ['doc.jsonContract', 'doc/cs/json-contract.md'],
+      ['doc.security', 'doc/cs/security.md'],
+    ];
+
+    const docs = docFiles.map(([key, path]) => ({
+      label: translations[key] ?? path,
+      href: assetUrl(this.assetsBase, path, this.assetsVersion),
+    }));
+
+    void dialogs.openContent({
+      title: translations['about.title'] ?? 'About Texyla',
+      content: buildAboutContent({
+        strings: {
+          version: translations['about.version'] ?? 'Version',
+          tagline:
+            translations['about.tagline'] ??
+            'Universal Texy! editor and preview library.',
+          docs: translations['about.docs'] ?? 'Documentation',
+          website: translations['about.website'] ?? 'Website',
+        },
+        version: VERSION,
+        logoUrl: assetUrl(this.assetsBase, 'texyla.png', this.assetsVersion),
+        docs,
+        website: 'https://texyla.krteczek.com',
+      }),
+      closeLabel: translations['about.close'] ?? 'Close',
+    });
   }
 
   // ── Chyby a varování ──────────────────────────────────────────
@@ -458,6 +619,7 @@ export class Instance implements TexylaEditor {
       error.syntax = syntax;
     }
     this.errors.push(error);
+    this.refreshErrorsButton();
   }
 
   getErrors(): ReadonlyArray<TexylaError> {
@@ -466,5 +628,6 @@ export class Instance implements TexylaEditor {
 
   clearErrors(): void {
     this.errors.length = 0;
+    this.refreshErrorsButton();
   }
 }
