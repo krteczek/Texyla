@@ -29,16 +29,24 @@ final class Editor
         string $endpoint,
         string $theme = 'default',
         string $assetsBaseUrl = 'texyla',
+        ?string $assetsVersion = null,
     ): array {
         $config = Config::extract($texy);
 
-        return [
+        $attributes = [
             'data-texyla' => '1',
             'data-texyla-config' => $this->escapeAttribute(Config::toJson($config)),
             'data-endpoint' => $this->escapeAttribute($endpoint),
             'data-theme' => $this->escapeAttribute($theme),
             'data-assets-base' => $this->escapeAttribute($assetsBaseUrl),
         ];
+
+        // Verze assetů brání prohlížeči použít zastaralé téma z cache.
+        if ($assetsVersion !== null && $assetsVersion !== '') {
+            $attributes['data-assets-version'] = $this->escapeAttribute($assetsVersion);
+        }
+
+        return $attributes;
     }
 
     private function escapeAttribute(string $value): string

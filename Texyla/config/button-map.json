@@ -2,6 +2,7 @@
   "buttons": [
     {
       "id": "bold",
+      "glyph": "B",
       "labelKey": "button.bold",
       "titleKey": "button.bold.title",
       "icon": "bold.png",
@@ -18,6 +19,7 @@
     },
     {
       "id": "italic",
+      "glyph": "I",
       "labelKey": "button.italic",
       "titleKey": "button.italic.title",
       "icon": "italic.png",
@@ -34,6 +36,7 @@
     },
     {
       "id": "bold-italic",
+      "glyph": "BI",
       "labelKey": "button.boldItalic",
       "titleKey": "button.boldItalic.title",
       "icon": null,
@@ -50,6 +53,7 @@
     },
     {
       "id": "inserted",
+      "glyph": "U",
       "labelKey": "button.inserted",
       "titleKey": "button.inserted.title",
       "icon": "text.png",
@@ -66,6 +70,7 @@
     },
     {
       "id": "deleted",
+      "glyph": "S",
       "labelKey": "button.deleted",
       "titleKey": "button.deleted.title",
       "icon": "del.png",
@@ -82,6 +87,7 @@
     },
     {
       "id": "superscript",
+      "glyph": "x²",
       "labelKey": "button.superscript",
       "titleKey": "button.superscript.title",
       "icon": "sup.png",
@@ -98,6 +104,7 @@
     },
     {
       "id": "subscript",
+      "glyph": "x₂",
       "labelKey": "button.subscript",
       "titleKey": "button.subscript.title",
       "icon": "sub.png",
@@ -114,6 +121,7 @@
     },
     {
       "id": "inline-code",
+      "glyph": "‹›",
       "labelKey": "button.inlineCode",
       "titleKey": "button.inlineCode.title",
       "icon": "codeInline.png",
@@ -130,6 +138,7 @@
     },
     {
       "id": "inline-quote",
+      "glyph": "❝",
       "labelKey": "button.inlineQuote",
       "titleKey": "button.inlineQuote.title",
       "icon": null,
@@ -146,6 +155,7 @@
     },
     {
       "id": "acronym",
+      "glyph": "ABC",
       "labelKey": "button.acronym",
       "titleKey": "button.acronym.title",
       "icon": "acronym.png",
@@ -167,6 +177,7 @@
     },
     {
       "id": "span",
+      "glyph": "▭",
       "labelKey": "button.span",
       "titleKey": "button.span.title",
       "icon": null,
@@ -188,6 +199,7 @@
     },
     {
       "id": "notexy",
+      "glyph": null,
       "labelKey": "button.notexy",
       "titleKey": "button.notexy.title",
       "icon": null,
@@ -204,6 +216,7 @@
     },
     {
       "id": "link",
+      "glyph": "→",
       "labelKey": "button.link",
       "titleKey": "button.link.title",
       "icon": "link.png",
@@ -225,6 +238,7 @@
     },
     {
       "id": "quicklink",
+      "glyph": "»",
       "labelKey": "button.quicklink",
       "titleKey": "button.quicklink.title",
       "icon": null,
@@ -246,6 +260,7 @@
     },
     {
       "id": "wikilink",
+      "glyph": null,
       "labelKey": "button.wikilink",
       "titleKey": "button.wikilink.title",
       "icon": null,
@@ -267,6 +282,7 @@
     },
     {
       "id": "markdown-link",
+      "glyph": "[]",
       "labelKey": "button.markdownLink",
       "titleKey": "button.markdownLink.title",
       "icon": null,
@@ -288,6 +304,7 @@
     },
     {
       "id": "reference-link",
+      "glyph": null,
       "labelKey": "button.referenceLink",
       "titleKey": "button.referenceLink.title",
       "icon": null,
@@ -309,6 +326,7 @@
     },
     {
       "id": "heading-underlined",
+      "glyph": "H",
       "labelKey": "button.headingUnderlined",
       "titleKey": "button.headingUnderlined.title",
       "icon": "heading.png",
@@ -336,6 +354,7 @@
     },
     {
       "id": "heading-surrounded",
+      "glyph": "#H",
       "labelKey": "button.headingSurrounded",
       "titleKey": "button.headingSurrounded.title",
       "icon": "heading.png",
@@ -363,6 +382,7 @@
     },
     {
       "id": "list-bullet",
+      "glyph": "•",
       "labelKey": "button.listBullet",
       "titleKey": "button.listBullet.title",
       "icon": "list.png",
@@ -379,6 +399,7 @@
     },
     {
       "id": "list-decimal",
+      "glyph": "1.",
       "labelKey": "button.listDecimal",
       "titleKey": "button.listDecimal.title",
       "icon": "listNumber.png",
@@ -395,6 +416,7 @@
     },
     {
       "id": "list-roman",
+      "glyph": "I.",
       "labelKey": "button.listRoman",
       "titleKey": "button.listRoman.title",
       "icon": null,
@@ -411,6 +433,7 @@
     },
     {
       "id": "list-alpha",
+      "glyph": "a)",
       "labelKey": "button.listAlpha",
       "titleKey": "button.listAlpha.title",
       "icon": null,
@@ -427,6 +450,7 @@
     },
     {
       "id": "list-definition",
+      "glyph": "≡",
       "labelKey": "button.listDefinition",
       "titleKey": "button.listDefinition.title",
       "icon": null,
@@ -443,6 +467,7 @@
     },
     {
       "id": "table",
+      "glyph": "▦",
       "labelKey": "button.table",
       "titleKey": "button.table.title",
       "icon": "table.png",
@@ -465,6 +490,7 @@
     },
     {
       "id": "blockquote",
+      "glyph": "❞",
       "labelKey": "button.blockquote",
       "titleKey": "button.blockquote.title",
       "icon": "quote.png",
@@ -481,6 +507,7 @@
     },
     {
       "id": "horizline",
+      "glyph": "—",
       "labelKey": "button.horizline",
       "titleKey": "button.horizline.title",
       "icon": "hr.png",
@@ -496,6 +523,7 @@
     },
     {
       "id": "block-code",
+      "glyph": "{}",
       "labelKey": "button.blockCode",
       "titleKey": "button.blockCode.title",
       "icon": "code.png",
@@ -517,6 +545,7 @@
     },
     {
       "id": "fenced-code",
+      "glyph": "```",
       "labelKey": "button.fencedCode",
       "titleKey": "button.fencedCode.title",
       "icon": null,
@@ -538,6 +567,7 @@
     },
     {
       "id": "block-div",
+      "glyph": "□",
       "labelKey": "button.blockDiv",
       "titleKey": "button.blockDiv.title",
       "icon": null,
@@ -559,6 +589,7 @@
     },
     {
       "id": "block-html",
+      "glyph": null,
       "labelKey": "button.blockHtml",
       "titleKey": "button.blockHtml.title",
       "icon": null,
@@ -579,6 +610,7 @@
     },
     {
       "id": "block-text",
+      "glyph": null,
       "labelKey": "button.blockText",
       "titleKey": "button.blockText.title",
       "icon": null,
@@ -599,6 +631,7 @@
     },
     {
       "id": "block-comment",
+      "glyph": null,
       "labelKey": "button.blockComment",
       "titleKey": "button.blockComment.title",
       "icon": null,
@@ -619,6 +652,7 @@
     },
     {
       "id": "image",
+      "glyph": "▣",
       "labelKey": "button.image",
       "titleKey": "button.image.title",
       "icon": "image.png",
@@ -647,6 +681,7 @@
     },
     {
       "id": "image-reference",
+      "glyph": null,
       "labelKey": "button.imageReference",
       "titleKey": "button.imageReference.title",
       "icon": null,

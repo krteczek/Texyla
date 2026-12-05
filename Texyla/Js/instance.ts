@@ -8,6 +8,16 @@ import type {
 import { Lifecycle } from './lifecycle.js';
 import { requestPreview, EndpointClientError } from './endpoint-client.js';
 import { buildToolbar } from './toolbar.js';
+import { PreviewView } from './preview.js';
+import type { PreviewStrings } from './preview.js';
+import { getTranslations } from './button-registry.js';
+import {
+  ensureThemeStylesheet,
+  iconUrl,
+  normalizeAssetsBase,
+  normalizeThemeName,
+  wrapperClassName,
+} from './theme.js';
 
 /**
  * Jedna instance editoru. Navenek implementuje TexylaEditor,
@@ -23,13 +33,21 @@ export class Instance implements TexylaEditor {
   private readonly errors: TexylaError[] = [];
 
   private readonly endpoint: string | null;
+  private readonly theme: string;
+  private readonly assetsBase: string;
+  private readonly assetsVersion: string | null;
+
   private abortController: AbortController | null = null;
   private requestCounter = 0;
 
-  /** Vytvořený wrapper (obsahuje toolbar + textarea). */
+  /** Vytvořený wrapper (obsahuje toolbar, textarea a náhled). */
   private wrapper: HTMLElement | null = null;
   /** Vytvořený toolbar. */
   private toolbar: HTMLElement | null = null;
+  /** Vytvořený náhled. */
+  private preview: PreviewView | null = null;
+  /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
+  private addedTexylaMarker = false;
 
   constructor(
     textarea: HTMLTextAreaElement,
@@ -43,6 +61,11 @@ export class Instance implements TexylaEditor {
     this.lifecycle = new Lifecycle();
     this.onDestroyed = onDestroyed;
     this.endpoint = textarea.getAttribute('data-endpoint');
+    this.theme = normalizeThemeName(textarea.getAttribute('data-theme'));
+    this.assetsBase = normalizeAssetsBase(
+      textarea.getAttribute('data-assets-base'),
+    );
+    this.assetsVersion = textarea.getAttribute('data-assets-version');
   }
 
   init(): void {
@@ -60,7 +83,7 @@ export class Instance implements TexylaEditor {
         );
       }
 
-      if (this.endpoint === null || this.endpoint === '') {
+      if (!this.hasEndpoint()) {
         this.addError(
           'MISSING_ENDPOINT',
           'Chybí atribut data-endpoint. Náhled nebude fungovat.',
@@ -114,52 +137,98 @@ export class Instance implements TexylaEditor {
   // ── DOM ──────────────────────────────────────────────────────
 
   private buildDom(): void {
-    // Wrapper kolem textarea.
+    // Wrapper kolem celého editoru.
     const wrapper = document.createElement('div');
-    wrapper.className = 'texyla-wrapper';
+    wrapper.className = wrapperClassName(this.theme);
 
-    // Vložit wrapper před textarea.
     const parent = this.textarea.parentNode;
+
     if (parent === null) {
       throw new Error(
         'Texyla: textarea nemá rodičovský element, nelze vytvořit editor.',
       );
     }
+
     parent.insertBefore(wrapper, this.textarea);
+
+    // Wrapper si zapamatujeme hned – když cokoli níže selže,
+    // destroyDom() už má co uklidit.
+    this.wrapper = wrapper;
 
     // Přesunout textarea do wrapperu.
     wrapper.appendChild(this.textarea);
+    this.ensureTexylaMarker();
 
-    // Toolbar.
+    // Toolbar nad textareou.
     const toolbar = buildToolbar(
       wrapper,
       this.config,
       this.textarea,
+      (icon: string) =>
+        iconUrl(this.assetsBase, this.theme, icon, this.assetsVersion),
       (code, message) => {
         this.addError(code, message, 'error', 'instance');
       },
     );
 
-    // Přesunout toolbar před textarea (toolbar nahoře).
     wrapper.insertBefore(toolbar, this.textarea);
-
-    this.wrapper = wrapper;
     this.toolbar = toolbar;
+
+    // Tlačítko náhledu a panel náhledu pod textareou.
+    const preview = new PreviewView(this.previewStrings());
+    preview.button.addEventListener('click', () => {
+      this.togglePreview();
+    });
+
+    wrapper.appendChild(preview.button);
+    wrapper.appendChild(preview.panel);
+    this.preview = preview;
+
+    ensureThemeStylesheet(this.assetsBase, this.theme, this.assetsVersion);
   }
 
   private destroyDom(): void {
-    // Odstranit toolbar.
+    // Marker data-texyla jsme si přidali, tak ho zase odebereme.
+    if (this.addedTexylaMarker) {
+      this.textarea.removeAttribute('data-texyla');
+      this.addedTexylaMarker = false;
+    }
+
+    this.preview = null;
+
     if (this.toolbar !== null) {
       this.toolbar.remove();
       this.toolbar = null;
     }
 
-    // Vrátit textarea zpět na původní místo (před wrapper).
-    if (this.wrapper !== null && this.wrapper.parentNode !== null) {
-      this.wrapper.parentNode.insertBefore(this.textarea, this.wrapper);
-      this.wrapper.remove();
+    if (this.wrapper !== null) {
+      const wrapper = this.wrapper;
+
+      if (wrapper.contains(this.textarea)) {
+        if (wrapper.parentNode !== null) {
+          // Vrátit textarea přesně na původní místo.
+          wrapper.parentNode.insertBefore(this.textarea, wrapper);
+        } else {
+          wrapper.removeChild(this.textarea);
+        }
+      }
+
+      wrapper.remove();
       this.wrapper = null;
     }
+  }
+
+  /**
+   * CSS témat cílí na `textarea[data-texyla]`. PHP atribut posílá,
+   * ale instance ho musí mít i při ruční inicializaci.
+   */
+  private ensureTexylaMarker(): void {
+    if (this.textarea.hasAttribute('data-texyla')) {
+      return;
+    }
+
+    this.textarea.setAttribute('data-texyla', '1');
+    this.addedTexylaMarker = true;
   }
 
   // ── Veřejné API instance ──────────────────────────────────────
@@ -176,8 +245,70 @@ export class Instance implements TexylaEditor {
     this.textarea.focus();
   }
 
+  /**
+   * Vytvoří nový náhled. Nemění, zda je náhled zobrazený – to dělá
+   * tlačítko náhledu. Programová změna obsahu se tak neprojeví
+   * přepnutím režimu.
+   */
   refreshPreview(): void {
-    if (this.endpoint === null || this.endpoint === '') {
+    this.loadPreview();
+  }
+
+  getElement(): HTMLTextAreaElement {
+    return this.textarea;
+  }
+
+  // ── Náhled ────────────────────────────────────────────────────
+
+  private togglePreview(): void {
+    const preview = this.preview;
+
+    if (preview === null) {
+      return;
+    }
+
+    if (preview.isVisible()) {
+      this.setPreviewVisible(false);
+      return;
+    }
+
+    if (this.hasEndpoint()) {
+      this.setPreviewVisible(true);
+    } else {
+      // Bez endpointu nemá smysl skrývat editor – jen ukážeme chybu.
+      preview.setVisible(true);
+    }
+
+    this.loadPreview();
+  }
+
+  private setPreviewVisible(visible: boolean): void {
+    const preview = this.preview;
+
+    if (preview === null) {
+      return;
+    }
+
+    preview.setVisible(visible);
+    this.textarea.hidden = visible;
+
+    if (this.toolbar !== null) {
+      this.toolbar.hidden = visible;
+    }
+  }
+
+  private loadPreview(): void {
+    const preview = this.preview;
+
+    if (preview === null) {
+      return; // Instance ještě není inicializovaná.
+    }
+
+    const strings = this.previewStrings();
+    const endpoint = this.endpoint;
+
+    if (endpoint === null || endpoint === '') {
+      preview.setError(strings.errorTitle, strings.missingEndpoint);
       this.addError(
         'MISSING_ENDPOINT',
         'Chybí atribut data-endpoint. Náhled nelze aktualizovat.',
@@ -189,11 +320,14 @@ export class Instance implements TexylaEditor {
 
     this.abortController?.abort();
     this.abortController = new AbortController();
+
     const requestId = ++this.requestCounter;
     const signal = this.abortController.signal;
 
+    preview.setLoading();
+
     requestPreview(
-      this.endpoint,
+      endpoint,
       {
         text: this.textarea.value,
         texyConfig: {
@@ -205,7 +339,9 @@ export class Instance implements TexylaEditor {
       signal,
     )
       .then((data) => {
-        if (requestId !== this.requestCounter) return;
+        if (!this.isCurrentRequest(requestId)) {
+          return;
+        }
 
         // Chyby z endpointu (i při success: false).
         for (const err of data.messages.error) {
@@ -230,13 +366,19 @@ export class Instance implements TexylaEditor {
         }
 
         if (!data.success) {
+          preview.setError(
+            strings.errorTitle,
+            data.messages.error[0]?.message ?? strings.unknownError,
+          );
           return;
         }
 
-        // TODO: vykreslit data.html do náhledu (věc budoucí etapy).
+        preview.render(data.html ?? '');
       })
       .catch((err) => {
-        if (requestId !== this.requestCounter) return;
+        if (!this.isCurrentRequest(requestId)) {
+          return;
+        }
 
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
@@ -250,7 +392,9 @@ export class Instance implements TexylaEditor {
             err.code === 'ENDPOINT_NETWORK_ERROR'
               ? 'endpoint'
               : 'instance';
+
           this.addError(err.code, err.message, 'error', source);
+          preview.setError(strings.errorTitle, err.message);
           return;
         }
 
@@ -260,11 +404,38 @@ export class Instance implements TexylaEditor {
           'error',
           'instance',
         );
+        preview.setError(strings.errorTitle, strings.unknownError);
       });
   }
 
-  getElement(): HTMLTextAreaElement {
-    return this.textarea;
+  /** Odpovídá požadavek stále aktuální instanci a stavu? */
+  private isCurrentRequest(requestId: number): boolean {
+    return (
+      requestId === this.requestCounter &&
+      !this.lifecycle.is('destroying') &&
+      !this.lifecycle.is('destroyed')
+    );
+  }
+
+  private hasEndpoint(): boolean {
+    return this.endpoint !== null && this.endpoint !== '';
+  }
+
+  private previewStrings(): PreviewStrings {
+    const translations = getTranslations(this.config.config.locale);
+
+    return {
+      show: translations['preview.show'] ?? 'Náhled',
+      hide: translations['preview.hide'] ?? 'Editovat',
+      loading: translations['preview.loading'] ?? 'Načítám…',
+      empty: translations['preview.empty'] ?? 'Žádný obsah',
+      errorTitle: translations['preview.error'] ?? 'Chyba náhledu',
+      missingEndpoint:
+        translations['preview.missingEndpoint'] ??
+        'Chybí atribut data-endpoint.',
+      unknownError:
+        translations['preview.unknownError'] ?? 'Neznámá chyba.',
+    };
   }
 
   // ── Chyby a varování ──────────────────────────────────────────

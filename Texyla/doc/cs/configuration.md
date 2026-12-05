@@ -39,6 +39,8 @@ Mapa `název syntaxe → bool`. Povoluje/zakazuje jednotlivé syntaxe Texy 4.
 
 **Důležité:** Výchozí stav po `Config::apply()` je **vše zakázáno**. Musíte explicitně povolit to, co chcete.
 
+**Pozor na závislosti:** zápis odkazu `"text":https://…` vyžaduje kromě `phrase/link` i **`phrase/span`** – bez něj Texy uvozovky pouze přetypografuje a odkaz zůstane jako text. Podobně číslovaný seznam potřebuje `list/decimal` (samotné `list` nestačí) a blok kódu `/--code … \--` potřebuje `blocks`.
+
 ## `config`
 
 Nastavení chování Texy 4. Podporované vlastnosti:

@@ -29,6 +29,123 @@ final class ConfigTest extends TestCase
         self::assertSame($a, $b);
     }
 
+    public function testLoadServerConfigReadsSecurityFile(): void
+    {
+        $serverConfig = Config::loadServerConfig();
+
+        self::assertArrayHasKey('allowedSyntax', $serverConfig);
+        self::assertIsArray($serverConfig['allowedSyntax']);
+
+        self::assertContains('phrase/strong', $serverConfig['allowedSyntax']);
+
+        // Raw HTML není ve výchozím stropu povolený.
+        self::assertNotContains('html/tag', $serverConfig['allowedSyntax']);
+        self::assertNotContains('script', $serverConfig['allowedSyntax']);
+    }
+
+    public function testLoadServerConfigPrefersApplicationDirectory(): void
+    {
+        $dir = $this->makeTempConfigDir(
+            json_encode(
+                ['serverConfig' => ['allowedSyntax' => ['phrase/em']]],
+                JSON_THROW_ON_ERROR,
+            ),
+        );
+
+        try {
+            $serverConfig = Config::loadServerConfig($dir);
+
+            self::assertSame(['phrase/em'], $serverConfig['allowedSyntax']);
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    public function testLoadServerConfigFallsBackToBundledFile(): void
+    {
+        $dir = $this->makeTempConfigDir(null);
+
+        try {
+            $serverConfig = Config::loadServerConfig($dir);
+
+            self::assertArrayHasKey('allowedSyntax', $serverConfig);
+
+            $allowed = $serverConfig['allowedSyntax'];
+
+            self::assertIsArray($allowed);
+            self::assertContains('phrase/strong', $allowed);
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    public function testLoadServerConfigRejectsInvalidApplicationFile(): void
+    {
+        $dir = $this->makeTempConfigDir('{ toto není json');
+
+        try {
+            $this->expectException(\RuntimeException::class);
+
+            Config::loadServerConfig($dir);
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testLoadServerConfigUsesConfigDirConstant(): void
+    {
+        $dir = $this->makeTempConfigDir(
+            json_encode(
+                ['serverConfig' => ['allowedSyntax' => ['phrase/em']]],
+                JSON_THROW_ON_ERROR,
+            ),
+        );
+
+        define('TEXYLA_CONFIG_DIR', $dir);
+
+        try {
+            $serverConfig = Config::loadServerConfig();
+
+            self::assertSame(['phrase/em'], $serverConfig['allowedSyntax']);
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    private function makeTempConfigDir(?string $contents): string
+    {
+        $dir = sys_get_temp_dir()
+            . DIRECTORY_SEPARATOR
+            . 'texyla_config_'
+            . bin2hex(random_bytes(6));
+
+        self::assertTrue(mkdir($dir));
+
+        if ($contents !== null) {
+            self::assertNotFalse(
+                file_put_contents(
+                    $dir . DIRECTORY_SEPARATOR . 'texyla-security.json',
+                    $contents,
+                ),
+            );
+        }
+
+        return $dir;
+    }
+
+    private function removeTempConfigDir(string $dir): void
+    {
+        $file = $dir . DIRECTORY_SEPARATOR . 'texyla-security.json';
+
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        rmdir($dir);
+    }
+
     public function testExtractReturnsListOfStrings(): void
     {
         $texy = new Texy();
@@ -177,5 +294,115 @@ final class ConfigTest extends TestCase
         );
 
         self::assertSame([], $messages['warning']);
+    }
+
+    public function testConstrainWithoutServerConfigKeepsRequested(): void
+    {
+        $requested = [
+            'allowedSyntax' => ['phrase/strong'],
+            'config' => ['typography' => false],
+        ];
+
+        $result = Config::constrain($requested, []);
+
+        self::assertSame($requested, $result['config']);
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainIntersectsAllowedSyntax(): void
+    {
+        $result = Config::constrain(
+            ['allowedSyntax' => ['phrase/strong', 'phrase/em', 'phrase/code']],
+            ['allowedSyntax' => ['phrase/em']],
+        );
+
+        self::assertSame(
+            ['allowedSyntax' => ['phrase/em']],
+            $result['config'],
+        );
+
+        self::assertCount(2, $result['messages']['warning']);
+        self::assertSame(
+            'SERVER_RESTRICTED_SYNTAX',
+            $result['messages']['warning'][0]['code'],
+        );
+    }
+
+    public function testConstrainDoesNotWidenAllowedSyntax(): void
+    {
+        $result = Config::constrain(
+            ['allowedSyntax' => ['phrase/em']],
+            ['allowedSyntax' => ['phrase/strong', 'phrase/em']],
+        );
+
+        self::assertSame(
+            ['allowedSyntax' => ['phrase/em']],
+            $result['config'],
+        );
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainForbidsRawHtml(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => true]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            $result['config'],
+        );
+    }
+
+    public function testConstrainNarrowsTagAttributes(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href', 'onclick']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            $result['config'],
+        );
+        self::assertSame(
+            'SERVER_RESTRICTED_HTML_POLICY',
+            $result['messages']['warning'][0]['code'],
+        );
+    }
+
+    public function testConstrainForcesTexyOption(): void
+    {
+        $result = Config::constrain(
+            ['config' => ['typography' => false]],
+            ['config' => ['typography' => true]],
+        );
+
+        self::assertSame(
+            ['config' => ['typography' => true]],
+            $result['config'],
+        );
+        self::assertSame(
+            'SERVER_FORCED_CONFIG',
+            $result['messages']['warning'][0]['code'],
+        );
+    }
+
+    public function testConstrainDoesNotAddKeyClientOmitted(): void
+    {
+        $result = Config::constrain(
+            [],
+            ['allowedSyntax' => ['phrase/em']],
+        );
+
+        self::assertSame([], $result['config']);
+    }
+
+    public function testConstrainRejectsUnknownServerKey(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain([], ['neznama' => true]);
     }
 }

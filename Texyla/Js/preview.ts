@@ -1,0 +1,131 @@
+/**
+ * Vykreslení náhledu.
+ *
+ * Tento modul umí pouze zobrazovat: přepínat panel, zobrazit načítání,
+ * vykreslit HTML, prázdný stav a chybu. Komunikaci se serverem řeší
+ * endpoint-client a rozhodování instance – díky tomu jde náhled
+ * testovat bez sítě a síť bez DOM.
+ */
+
+export interface PreviewStrings {
+  /** Text tlačítka, když je zobrazený editor. */
+  show: string;
+  /** Text tlačítka, když je zobrazený náhled. */
+  hide: string;
+  /** Text během načítání. */
+  loading: string;
+  /** Text prázdného náhledu. */
+  empty: string;
+  /** Nadpis chybové hlášky. */
+  errorTitle: string;
+  /** Chybějící data-endpoint. */
+  missingEndpoint: string;
+  /** Popis neznámé chyby. */
+  unknownError: string;
+}
+
+export class PreviewView {
+  readonly button: HTMLButtonElement;
+  readonly panel: HTMLElement;
+
+  private readonly strings: PreviewStrings;
+  private visible = false;
+  private busy = false;
+
+  constructor(strings: PreviewStrings) {
+    this.strings = strings;
+
+    this.button = document.createElement('button');
+    this.button.type = 'button';
+    this.button.className = 'texyla-preview-btn';
+    this.button.textContent = strings.show;
+
+    this.panel = document.createElement('div');
+    this.panel.className = 'texyla-preview';
+    this.panel.hidden = true;
+  }
+
+  isVisible(): boolean {
+    return this.visible;
+  }
+
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.panel.hidden = !visible;
+    this.updateButton();
+  }
+
+  /** Zobrazí stav načítání a zamkne tlačítko. */
+  setLoading(): void {
+    this.clear();
+    this.panel.appendChild(this.paragraph(this.strings.loading, 'texyla-empty'));
+
+    this.busy = true;
+    this.updateButton();
+  }
+
+  /**
+   * Vykreslí HTML náhledu.
+   *
+   * HTML pochází z PHP endpointu, který ho vygeneroval přes Texy
+   * s HTML politikou předanou hostitelskou aplikací. Vkládá se proto
+   * jako důvěryhodný obsah – nikdy ne surový vstup od uživatele.
+   */
+  render(html: string): void {
+    this.clear();
+
+    if (html.trim() === '') {
+      this.panel.appendChild(this.paragraph(this.strings.empty, 'texyla-empty'));
+    } else {
+      const rendered = document.createElement('div');
+      rendered.className = 'texyla-preview-rendered';
+      rendered.innerHTML = html;
+      this.panel.appendChild(rendered);
+    }
+
+    this.busy = false;
+    this.updateButton();
+  }
+
+  /** Zobrazí chybu náhledu. Obsah textarea zůstává nedotčen. */
+  setError(title: string, message: string): void {
+    this.clear();
+
+    const error = document.createElement('div');
+    error.className = 'texyla-error';
+
+    const heading = document.createElement('p');
+    heading.textContent = title;
+
+    const detail = document.createElement('small');
+    detail.textContent = message;
+
+    error.appendChild(heading);
+    error.appendChild(detail);
+    this.panel.appendChild(error);
+
+    this.busy = false;
+    this.updateButton();
+  }
+
+  /** Odstraní obsah panelu. */
+  clear(): void {
+    this.panel.replaceChildren();
+  }
+
+  private paragraph(text: string, className: string): HTMLElement {
+    const element = document.createElement('p');
+    element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  private updateButton(): void {
+    this.button.disabled = this.busy;
+    this.button.textContent = this.busy
+      ? this.strings.loading
+      : this.visible
+        ? this.strings.hide
+        : this.strings.show;
+  }
+}

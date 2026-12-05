@@ -19,9 +19,11 @@ $editor = Texyla\editor();
 
 Připravuje HTML atributy pro `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla'): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null): array<string, string>`
 
 Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atributový kontext.
+
+`$assetsVersion` je nepovinná verze assetů: připojí se jako `?v=…` k CSS tématu i k ikonám, aby prohlížeč po úpravě tématu nesáhl po staré kopii z cache. V praxi se předává čas změny souboru (`filemtime`).
 
 ```php
 $attributes = Texyla\editor()->getAttributes(
@@ -105,6 +107,19 @@ $messages = Texyla\Config::apply($texy, $config);
 
 **Neplatné položky se nevyhazují jako výjimka** — přesouvají se do `error` nebo `warning` a zpracování pokračuje. Platné položky se aplikují.
 
+### `constrain(array $requested, array $server): array`
+
+Protne klientskou konfiguraci se serverovým stropem. Strop má stejný tvar jako konfigurace instance a může ji jen **zúžit**, nikdy rozšířit. Slouží k tomu, aby hostitelská aplikace určila, co je na jejím serveru přípustné, aniž by Texyla rozhodovala za ni.
+
+```php
+$result = Texyla\Config::constrain($texyConfig, $serverConfig);
+
+$effective = $result['config'];
+$messages = $result['messages']; // varování SERVER_*
+```
+
+Co strop omezí, vrací jako varování: `SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`. Neplatný strop vyhodí `\InvalidArgumentException`.
+
 ### `toJson(array $config): string`
 
 Serializuje konfiguraci do JSON. HTML citlivé znaky jsou zakódovány pomocí `JSON_HEX_*`. Při vkládání do HTML atributu je přesto nutné provést HTML escapování pomocí `htmlspecialchars()`.
@@ -116,3 +131,7 @@ $json = Texyla\Config::toJson($config);
 ### `loadValidSyntaxKeys(): array`
 
 Načte registr platných syntaxí z `Texyla/config/valid-syntax-keys.json`. Vrací `list<string>`. Slouží jako jediný zdroj pravdy pro validaci syntaxí.
+
+### `loadServerConfig(?string $configDir = null): array`
+
+Načte serverový strop. Soubor `texyla-security.json` hledá nejdřív v `$configDir`, pak v adresáři z konstanty `TEXYLA_CONFIG_DIR`, a když tam není, použije dodávaný `Texyla/config/texyla-security.json`. Vrací pole ve tvaru konfigurace instance, nebo prázdné pole, když žádný strop není. Neplatný soubor vyhodí `\RuntimeException` (chyba nasazení) – tiše se na dodávaný soubor nepřepíná.

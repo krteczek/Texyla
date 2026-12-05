@@ -26,7 +26,7 @@ const VALID_CONFIG = {
 };
 
 beforeEach(() => {
-  dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
+  dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
     url: 'http://localhost/',
   });
   window = dom.window as unknown as Window;
@@ -54,6 +54,25 @@ async function loadLibrary(): Promise<any> {
   return (window as any).Texyla;
 }
 
+function previewResponse(html: string | null) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      version: 1,
+      success: true,
+      html,
+      messages: { error: [], warning: [] },
+    }),
+  };
+}
+
+function clickPreviewButton(): void {
+  const button = document.querySelector('.texyla-preview-btn');
+  expect(button).not.toBeNull();
+  (button as HTMLButtonElement).click();
+}
+
 describe('refreshPreview', () => {
   it('chybějící data-endpoint → chyba v getErrors', async () => {
     const Texyla = await loadLibrary();
@@ -72,15 +91,7 @@ describe('refreshPreview', () => {
 
   it('úspěšná odpověď nevyvolá chybu', async () => {
     const Texyla = await loadLibrary();
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        version: 1,
-        success: true,
-        html: '<p>hello</p>',
-        messages: { error: [], warning: [] },
-      }),
-    }) as any;
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>hello</p>')) as any;
 
     const ta = makeTextarea('http://localhost/endpoint');
     const editor = Texyla.init(ta);
@@ -130,18 +141,148 @@ describe('refreshPreview', () => {
     editor.setValue('second');
     editor.refreshPreview();
 
-    resolveSecond({
-      ok: true,
-      json: async () => ({ version: 1, success: true, html: '<p>second</p>', messages: { error: [], warning: [] } }),
-    });
+    resolveSecond(previewResponse('<p>second</p>'));
     await new Promise((r) => setTimeout(r, 10));
 
-    resolveFirst({
-      ok: true,
-      json: async () => ({ version: 1, success: true, html: '<p>first</p>', messages: { error: [], warning: [] } }),
-    });
+    resolveFirst(previewResponse('<p>first</p>'));
     await new Promise((r) => setTimeout(r, 10));
 
     expect(editor.getErrors()).toEqual([]);
+    expect(document.querySelector('.texyla-preview-rendered')!.innerHTML)
+      .toBe('<p>second</p>');
+  });
+});
+
+describe('náhled – zobrazení', () => {
+  it('tlačítko zobrazí náhled a vykreslí HTML', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>Ahoj</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+    ta.value = 'Ahoj';
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const panel = document.querySelector('.texyla-preview') as HTMLElement;
+    const button = document.querySelector('.texyla-preview-btn') as HTMLButtonElement;
+
+    expect(panel.hidden).toBe(false);
+    expect(ta.hidden).toBe(true);
+    expect(button.textContent).toBe('Editovat');
+    expect(document.querySelector('.texyla-preview-rendered')!.innerHTML)
+      .toBe('<p>Ahoj</p>');
+
+    editor.destroy();
+  });
+
+  it('druhé kliknutí vrátí editor', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>Ahoj</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const panel = document.querySelector('.texyla-preview') as HTMLElement;
+    const button = document.querySelector('.texyla-preview-btn') as HTMLButtonElement;
+
+    expect(panel.hidden).toBe(true);
+    expect(ta.hidden).toBe(false);
+    expect(button.textContent).toBe('Náhled');
+
+    editor.destroy();
+  });
+
+  it('prázdné HTML zobrazí stav „žádný obsah“', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const empty = document.querySelector('.texyla-preview .texyla-empty');
+    expect(empty).not.toBeNull();
+    expect(empty!.textContent).toBe('Žádný obsah');
+  });
+
+  it('chyba serveru zobrazí hlášku v panelu a textarea zůstane', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+    }) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+    ta.value = 'Rozepsaný text';
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const error = document.querySelector('.texyla-preview .texyla-error');
+    expect(error).not.toBeNull();
+    expect(ta.value).toBe('Rozepsaný text');
+
+    editor.destroy();
+  });
+
+  it('success: false zobrazí zprávu z messages', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 400,
+      json: async () => ({
+        version: 1,
+        success: false,
+        html: null,
+        messages: {
+          error: [{ code: 'INVALID_JSON', message: 'Neplatný JSON.' }],
+          warning: [],
+        },
+      }),
+    }) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const error = document.querySelector('.texyla-error');
+    expect(error).not.toBeNull();
+    expect(error!.textContent).toContain('Neplatný JSON.');
+
+    expect(editor.getErrors().some((e: any) => e.code === 'INVALID_JSON')).toBe(true);
+  });
+
+  it('po destroy náhled nezasahuje do DOM', async () => {
+    const Texyla = await loadLibrary();
+    let resolveRequest: any;
+
+    globalThis.fetch = vi.fn()
+      .mockImplementationOnce(() => new Promise((r) => { resolveRequest = r; })) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    editor.destroy();
+
+    resolveRequest(previewResponse('<p>pozdě</p>'));
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(document.querySelector('.texyla-preview')).toBeNull();
+    expect(document.body.contains(ta)).toBe(true);
+    expect(ta.value).toBe('');
   });
 });

@@ -90,7 +90,7 @@ describe('endpoint-client', () => {
         success: true,
         html: '<p>hello</p>',
         messages: {
-          error: [{ code: 'INVALID_CONFIG', message: 'Něco bylo ignorováno.' }],
+          error: [{ code: 'INVALID_TEXY_CONFIG_VALUE', message: 'Něco bylo ignorováno.' }],
           warning: [],
         },
       }),

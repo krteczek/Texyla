@@ -60,7 +60,7 @@ describe('toolbar', () => {
     const toolbar = document.querySelector('.texyla-toolbar');
     expect(toolbar).not.toBeNull();
 
-    const buttons = toolbar!.querySelectorAll('.texyla-button');
+    const buttons = toolbar!.querySelectorAll('.texyla-toolbar__btn');
     expect(buttons.length).toBeGreaterThan(0);
 
     // Bold by měl být dostupný (phrase/strong je povoleno).
@@ -81,7 +81,7 @@ describe('toolbar', () => {
     const toolbar = document.querySelector('.texyla-toolbar');
     expect(toolbar).not.toBeNull();
 
-    const buttons = toolbar!.querySelectorAll('.texyla-button');
+    const buttons = toolbar!.querySelectorAll('.texyla-toolbar__btn');
     expect(buttons.length).toBe(0);
 
     editor.destroy();
@@ -114,7 +114,7 @@ describe('toolbar', () => {
     editor.destroy();
 
     expect(document.querySelector('.texyla-toolbar')).toBeNull();
-    expect(document.querySelector('.texyla-wrapper')).toBeNull();
+    expect(document.querySelector('.texyla-wrap')).toBeNull();
   });
 
   it('textarea zůstane v DOM i po destroy', async () => {
@@ -125,5 +125,82 @@ describe('toolbar', () => {
     editor.destroy();
 
     expect(document.body.contains(ta)).toBe(true);
+  });
+
+  it('tlačítko kreslí výchozí znak z button-map', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    const glyph = document.querySelector(
+      '[data-button-id="bold"] .texyla-toolbar__glyph',
+    );
+
+    expect(glyph).not.toBeNull();
+    expect(glyph!.textContent).toBe('B');
+    expect(glyph!.getAttribute('aria-hidden')).toBe('true');
+
+    editor.destroy();
+  });
+
+  it('tlačítko bez znaku i ikony použije textový label', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({
+      ...VALID_CONFIG,
+      allowedSyntax: ['phrase/notexy'],
+    });
+    const editor = Texyla.init(ta);
+
+    const btn = document.querySelector(
+      '[data-button-id="notexy"]',
+    ) as HTMLElement;
+
+    expect(btn).not.toBeNull();
+    expect(btn.classList.contains('texyla-toolbar__btn--text')).toBe(true);
+    expect(btn.querySelector('.texyla-toolbar__glyph')).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('když se ikona nenačte, tlačítko přepne na znak', async () => {    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    const btn = document.querySelector(
+      '[data-button-id="bold"]',
+    ) as HTMLElement;
+    const img = btn.querySelector(
+      'img.texyla-toolbar__icon',
+    ) as HTMLImageElement;
+
+    expect(img).not.toBeNull();
+
+    img.dispatchEvent(new (window as any).Event('error'));
+
+    expect(btn.dataset.noIcon).toBe('1');
+
+    editor.destroy();
+  });
+
+  it('verze assetů se propíše do URL ikony i CSS tématu', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    ta.setAttribute('data-assets-version', '42');
+    const editor = Texyla.init(ta);
+
+    const img = document.querySelector(
+      '[data-button-id="bold"] img.texyla-toolbar__icon',
+    ) as HTMLImageElement;
+
+    expect(img.src).toContain('?v=42');
+
+    const link = document.querySelector(
+      'link[data-texyla-theme]',
+    ) as HTMLLinkElement;
+
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toContain('?v=42');
+
+    editor.destroy();
   });
 });

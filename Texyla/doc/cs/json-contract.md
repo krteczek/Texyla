@@ -60,14 +60,14 @@ Zpracování s chybami konfigurace – HTTP 422
     "messages": {
         "error": [
             {
-                "code": "INVALID_CONFIG_ITEM",
-                "message": "Nepodporovaná položka konfigurace byla vynechána."
+                "code": "INVALID_TEXY_CONFIG_VALUE",
+                "message": "config.headingTop must be an integer between 1 and 6."
             }
         ],
         "warning": []
     }
 }
-
+    
 HTTP 422 znamená, že požadavek obsahoval chybnou nebo nepodporovanou část konfigurace. Neplatné položky se vyřadí, platné položky se použijí a zpracování textu pokračuje. Pokud nezůstane žádná použitelná položka, použije se bezpečná výchozí konfigurace. HTML proto může být k dispozici i při HTTP 422.
 
 Chyba požadavku nebo zpracování
@@ -111,7 +111,7 @@ HTTP| Význam| Chování
 
 Prázdný text
 
-Prázdný nebo chybějící "text" se považuje za prázdný řetězec. Endpoint v takovém případě Texy nespouští a vrací HTTP 200, "success: true" a "html: """.
+Prázdný nebo chybějící "text" a text složený jen z bílých znaků se považuje za prázdný řetězec. Endpoint v takovém případě Texy nespouští, nevaliduje konfiguraci a vrací HTTP 200, "success: true" a "html: """.
 
 Překročení limitů
 
@@ -130,12 +130,32 @@ Kód| Význam
 "INVALID_REQUEST"| Chybí nebo má nesprávný typ povinná část základního požadavku.
 "INVALID_JSON"| Tělo požadavku není platný JSON.
 "UNSUPPORTED_VERSION"| Nepodporovaná nebo chybějící verze kontraktu.
-"INVALID_CONFIG"| Neplatná struktura konfigurace.
-"INVALID_CONFIG_ITEM"| Neplatná položka konfigurace byla vyřazena.
-"UNKNOWN_SYNTAX"| Konfigurace obsahuje nepodporovanou syntaxi.
+"TEXY_INVALID_INPUT"| Texy odmítl vstup (např. neplatný UTF-8).
+"TEXY_ERROR"| Obecná chyba při zpracování Texy.
 "REQUEST_TOO_LARGE"| Celé HTTP tělo překročilo povolenou velikost.
-"INPUT_TOO_LONG"| Text překročil povolenou délku.
+"INPUT_TOO_LARGE"| Text překročil povolenou délku.
+"INVALID_ALLOWED_SYNTAX"| "allowedSyntax" není pole.
+"INVALID_ALLOWED_SYNTAX_ITEM"| "allowedSyntax" obsahuje ne-string.
+"INVALID_TEXY_CONFIG"| "config" není objekt.
+"INVALID_TEXY_CONFIG_VALUE"| Neplatná hodnota v "config" (např. "headingTop" mimo 1–6).
+"INVALID_HTML_POLICY"| "htmlPolicy" není objekt.
+"INVALID_HTML_POLICY_VALUE"| Neplatná hodnota v "htmlPolicy".
+"INVALID_HTML_POLICY_TAG"| Neplatný klíč v "allowedTags".
+"INVALID_HTML_POLICY_TAG_VALUE"| Neplatná hodnota v "allowedTags".
+"INVALID_HTML_POLICY_ATTRIBUTE"| Neplatný atribut v "allowedTags".
+"INVALID_HTML_POLICY_ITEM"| Neplatná položka v "allowedClasses"/"allowedStyles".
+"UNKNOWN_CONFIG_OPTION"| Neznámý klíč na top-level.
+"UNKNOWN_TEXY_CONFIG_OPTION"| Neznámý klíč v "config".
+"UNKNOWN_HTML_POLICY_OPTION"| Neznámý klíč v "htmlPolicy".
+"UNKNOWN_SYNTAX"| Konfigurace obsahuje nepodporovanou syntaxi.
+"SERVER_RESTRICTED_SYNTAX"| Syntaxe byla zakázána serverovým stropem.
+"SERVER_RESTRICTED_HTML_POLICY"| HTML politika byla zúžena serverovým stropem.
+"SERVER_FORCED_CONFIG"| Hodnota v "config" byla přepsána serverovým stropem.
 "INTERNAL_ERROR"| Neočekávaná interní chyba Endpointu.
+
+Serverový strop
+
+Hostitelská aplikace může Endpointu předat serverový strop ve stejném tvaru, jako má "texyConfig". Strop může konfiguraci jen zúžit; co omezí, vrátí jako varování ("messages.warning") s kódem "SERVER_*". HTTP status zůstává 200, protože render proběhl. Podrobnosti viz [Bezpečnost](security.md).
 
 Zprávy určené klientovi nesmějí obsahovat interní podrobnosti, text výjimky, cesty na serveru ani stack trace.
 

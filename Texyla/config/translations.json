@@ -83,6 +83,13 @@
     "heading.level.3": "Úroveň 3 (H3)",
     "image.align.none": "Bez obtékání",
     "image.align.left": "Obtékat vlevo",
-    "image.align.right": "Obtékat vpravo"
+    "image.align.right": "Obtékat vpravo",
+    "preview.show": "Náhled",
+    "preview.hide": "Editovat",
+    "preview.loading": "Načítám…",
+    "preview.empty": "Žádný obsah",
+    "preview.error": "Chyba náhledu",
+    "preview.missingEndpoint": "Chybí atribut data-endpoint.",
+    "preview.unknownError": "Neznámá chyba."
   }
 }

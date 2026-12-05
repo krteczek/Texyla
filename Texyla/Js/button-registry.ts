@@ -7,6 +7,8 @@ export interface ButtonDefinition {
   labelKey: string;
   titleKey: string;
   icon: string | null;
+  /** Výchozí znak tlačítka, nezávislý na tématu. Chybí/null = textový label. */
+  glyph?: string | null;
   group: string;
   menu: string | null;
   type: 'wrap' | 'insert' | 'dialog';
@@ -110,6 +112,13 @@ function validateButtons(value: unknown): ButtonDefinition[] {
     }
     if (item.type !== 'wrap' && item.type !== 'insert' && item.type !== 'dialog') {
       throw new Error(`Texyla: button-map.json: buttons[${i}].type má neplatnou hodnotu.`);
+    }
+    if (
+      item.glyph !== undefined &&
+      item.glyph !== null &&
+      typeof item.glyph !== 'string'
+    ) {
+      throw new Error(`Texyla: button-map.json: buttons[${i}].glyph musí být řetězec nebo null.`);
     }
     result.push(item as unknown as ButtonDefinition);
   }

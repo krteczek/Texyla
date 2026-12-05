@@ -2,6 +2,22 @@
 
 HTTP endpoint pro AJAX náhled.
 
+### `__construct(?RequestBodyReader $input, ?ResponseEmitter $output, ?array $serverConfig)`
+
+Třetí parametr je **serverový strop** ve stejném tvaru, jako má konfigurace instance:
+
+- `null` (výchozí) — použije se strop z `texyla-security.json` (hledá se v adresáři z `TEXYLA_CONFIG_DIR`, jinak v balíčku),
+- `[]` — žádný strop, platí přesně to, co pošle klient,
+- pole — vlastní strop pro tento endpoint.
+
+```php
+(new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
+(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
+(new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop
+```
+
+Strop může konfiguraci jen zúžit; co omezí, ohlásí jako varování. Podrobnosti viz [Bezpečnost](security.md).
+
 ### `handle(): void`
 
 Přečte vstup, zpracuje text přes Texy, vrátí JSON.
@@ -15,6 +31,7 @@ Přečte vstup, zpracuje text přes Texy, vrátí JSON.
 - Přečte JSON z `php://input` (max `TEXYLA_MAX_REQUEST_SIZE` bajtů).
 - Zvaliduje základní požadavek.
 - Zkontroluje `TEXYLA_MAX_INPUT_LENGTH`.
+- Protne konfiguraci se serverovým stropem (`Config::constrain()`).
 - Aplikuje konfiguraci (`Config::apply()`).
 - Vyrenderuje text přes Texy 4.
 - Vrátí JSON odpověď (viz `json-contract.md`).

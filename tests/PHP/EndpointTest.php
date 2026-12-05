@@ -13,20 +13,29 @@ final class EndpointTest extends TestCase
 {
     /**
      * @param array<string, mixed> $request
+     * @param array<string, mixed>|null $serverConfig
      */
-    private function runEndpoint(array $request): CapturingResponseEmitter
-    {
+    private function runEndpoint(
+        array $request,
+        ?array $serverConfig = null,
+    ): CapturingResponseEmitter {
         $json = json_encode($request, JSON_THROW_ON_ERROR);
 
-        return $this->runEndpointWithRawBody($json);
+        return $this->runEndpointWithRawBody($json, $serverConfig);
     }
 
-    private function runEndpointWithRawBody(string $body): CapturingResponseEmitter
-    {
+    /**
+     * @param array<string, mixed>|null $serverConfig
+     */
+    private function runEndpointWithRawBody(
+        string $body,
+        ?array $serverConfig = null,
+    ): CapturingResponseEmitter {
         $output = new CapturingResponseEmitter();
         $endpoint = new Endpoint(
             new StringRequestBodyReader($body),
             $output,
+            $serverConfig,
         );
 
         $endpoint->handle();
@@ -469,6 +478,199 @@ final class EndpointTest extends TestCase
             ],
             $response['messages'],
         );
+    }
+
+    public function testServerConfigRestrictsSyntax(): void
+    {
+        $output = $this->runEndpoint(
+            [
+                'version' => 1,
+                'text' => '**tucne**',
+                'texyConfig' => (object) [
+                    'allowedSyntax' => ['phrase/strong', 'phrase/em'],
+                ],
+            ],
+            ['allowedSyntax' => ['phrase/em']],
+        );
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertStringNotContainsString('<strong>', $response['html']);
+
+        $codes = array_map(
+            static fn (array $message): string => $message['code'],
+            $response['messages']['warning'],
+        );
+
+        self::assertContains('SERVER_RESTRICTED_SYNTAX', $codes);
+    }
+
+    public function testServerConfigDoesNotWidenSyntax(): void
+    {
+        $output = $this->runEndpoint(
+            [
+                'version' => 1,
+                'text' => '//kurziva//',
+                'texyConfig' => (object) [
+                    'allowedSyntax' => ['phrase/em'],
+                ],
+            ],
+            ['allowedSyntax' => ['phrase/strong', 'phrase/em']],
+        );
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertStringContainsString('<em>', $response['html']);
+        self::assertSame([], $response['messages']['warning']);
+    }
+
+    public function testServerConfigRestrictsHtmlPolicy(): void
+    {
+        $output = $this->runEndpoint(
+            [
+                'version' => 1,
+                'text' => '<script>alert(1)</script>',
+                'texyConfig' => (object) [
+                    'allowedSyntax' => ['html/tag'],
+                    'htmlPolicy' => (object) [
+                        'allowedTags' => true,
+                    ],
+                ],
+            ],
+            [
+                'htmlPolicy' => [
+                    'allowedTags' => ['strong' => []],
+                ],
+            ],
+        );
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertStringNotContainsString('<script>', $response['html']);
+
+        $codes = array_map(
+            static fn (array $message): string => $message['code'],
+            $response['messages']['warning'],
+        );
+
+        self::assertContains('SERVER_RESTRICTED_HTML_POLICY', $codes);
+    }
+
+    public function testServerConfigForcesTexyOption(): void
+    {
+        $output = $this->runEndpoint(
+            [
+                'version' => 1,
+                'text' => 'text',
+                'texyConfig' => (object) [
+                    'config' => (object) ['typography' => false],
+                ],
+            ],
+            ['config' => ['typography' => true]],
+        );
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        $codes = array_map(
+            static fn (array $message): string => $message['code'],
+            $response['messages']['warning'],
+        );
+
+        self::assertContains('SERVER_FORCED_CONFIG', $codes);
+    }
+
+    public function testInvalidServerConfigReturnsInternalError(): void
+    {
+        $output = $this->runEndpoint(
+            [
+                'version' => 1,
+                'text' => 'text',
+                'texyConfig' => (object) [],
+            ],
+            ['allowedSyntax' => ['neznama/syntaxe']],
+        );
+
+        self::assertSame(500, $output->statusCode);
+
+        $this->assertErrorCode(
+            $this->decodeResponse($output),
+            'INTERNAL_ERROR',
+        );
+    }
+
+    public function testDefaultServerConfigRestrictsRawHtml(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => '<script>alert(1)</script>',
+            'texyConfig' => (object) [
+                'allowedSyntax' => ['html/tag'],
+                'htmlPolicy' => (object) [
+                    'allowedTags' => true,
+                ],
+            ],
+        ]);
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertStringNotContainsString('<script>', $response['html']);
+
+        $codes = array_map(
+            static fn (array $message): string => $message['code'],
+            $response['messages']['warning'],
+        );
+
+        self::assertContains('SERVER_RESTRICTED_SYNTAX', $codes);
+    }
+
+    public function testExplicitEmptyServerConfigDisablesDefault(): void
+    {
+        $output = $this->runEndpoint(
+            [
+                'version' => 1,
+                'text' => '<script>alert(1)</script>',
+                'texyConfig' => (object) [
+                    'allowedSyntax' => ['html/tag'],
+                    'htmlPolicy' => (object) [
+                        'allowedTags' => true,
+                    ],
+                ],
+            ],
+            [], // explicitně bez stropu
+        );
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        $codes = array_map(
+            static fn (array $message): string => $message['code'],
+            $response['messages']['warning'],
+        );
+
+        self::assertNotContains('SERVER_RESTRICTED_SYNTAX', $codes);
     }
 
 }

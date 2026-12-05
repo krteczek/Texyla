@@ -1,11 +1,42 @@
-.texyla-wrap {
+/**
+ * Texyla Default
+ *
+ * Výchozí téma. Nepoužívá žádné obrázky – tlačítka kreslí znaky
+ * z button-map.json.
+ *
+ * Všechna pravidla jsou zanořená pod .texyla-theme-default, aby téma
+ * neovlivňovalo jiné editory na stejné stránce.
+ */
+
+.texyla-theme-default {
+    /* Šířka editoru – dá se přepsat z aplikace. */
+    --texyla-editor-width: 100%;
+    --texyla-editor-max-width: 48rem;
+
+    box-sizing: border-box;
+    width: var(--texyla-editor-width);
+    max-width: var(--texyla-editor-max-width);
+    margin: 1em 0;
+
     border: 1px solid #ccc;
     border-radius: 4px;
     overflow: hidden;
     background: #fff;
 }
 
-.texyla-toolbar {
+/*
+ * Editor skrývá textarea a toolbar atributem hidden v režimu náhledu.
+ * Bez tohoto pravidla by je přebila pravidla níže (display: block/flex).
+ */
+.texyla-theme-default [hidden] {
+    display: none !important;
+}
+
+/* =========================================================
+   Toolbar
+   ========================================================= */
+
+.texyla-theme-default .texyla-toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 2px;
@@ -14,7 +45,7 @@
     border-bottom: 1px solid #ccc;
 }
 
-.texyla-toolbar__btn {
+.texyla-theme-default .texyla-toolbar__btn {
     min-width: 32px;
     height: 32px;
     padding: 0 6px;
@@ -26,12 +57,56 @@
     font-size: 14px;
 }
 
-.texyla-toolbar__btn:hover {
+.texyla-theme-default .texyla-toolbar__btn:hover {
     background: #e0e0e0;
     border-color: #ccc;
 }
 
-.texyla-wrap textarea {
+.texyla-theme-default .texyla-toolbar__separator {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: #ddd;
+}
+
+/* Tlačítka: výchozí téma nemá ikony, kreslí znaky */
+
+.texyla-theme-default .texyla-toolbar__icon {
+    display: none;
+}
+
+.texyla-theme-default .texyla-toolbar__glyph {
+    display: inline-block;
+    font-size: 13px;
+    line-height: 1;
+    font-variant-emoji: text;
+}
+
+.texyla-theme-default .texyla-toolbar__glyph--wide {
+    font-size: 10px;
+    letter-spacing: -0.5px;
+}
+
+/* Když se ikona tématu nenačte, ať je vidět znak. */
+.texyla-theme-default .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__icon {
+    display: none;
+}
+
+.texyla-theme-default .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__glyph {
+    display: inline-block;
+}
+
+.texyla-theme-default .texyla-toolbar__btn--text {
+    width: auto;
+    min-width: 32px;
+    padding: 0 6px;
+}
+
+/* =========================================================
+   Textarea
+   ========================================================= */
+
+.texyla-theme-default textarea[data-texyla] {
     display: block;
     width: 100%;
     min-height: 200px;
@@ -43,7 +118,11 @@
     box-sizing: border-box;
 }
 
-.texyla-preview-btn {
+/* =========================================================
+   Náhled
+   ========================================================= */
+
+.texyla-theme-default .texyla-preview-btn {
     display: block;
     margin: 4px;
     padding: 4px 12px;
@@ -53,18 +132,27 @@
     cursor: pointer;
 }
 
-.texyla-preview-btn:hover {
+.texyla-theme-default .texyla-preview-btn:hover {
     background: #e0e0e0;
 }
 
-.texyla-preview {
+.texyla-theme-default .texyla-preview {
     padding: 8px;
     min-height: 200px;
     border-top: 1px solid #ccc;
 }
 
-.texyla-notice,
-.texyla-legacy-notice {
+.texyla-theme-default .texyla-empty {
+    color: #888;
+    font-style: italic;
+}
+
+/* =========================================================
+   Chyby a upozornění
+   ========================================================= */
+
+.texyla-theme-default .texyla-notice,
+.texyla-theme-default .texyla-legacy-notice {
     padding: 8px;
     margin: 0 0 8px 0;
     background: #fff3cd;
@@ -73,7 +161,7 @@
     font-size: 14px;
 }
 
-.texyla-error {
+.texyla-theme-default .texyla-error {
     padding: 8px;
     background: #f8d7da;
     border: 1px solid #f5c6cb;
@@ -81,23 +169,22 @@
     color: #721c24;
 }
 
-.texyla-error p {
+.texyla-theme-default .texyla-error p {
     margin: 0 0 4px 0;
     font-weight: bold;
 }
 
-.texyla-empty {
-    color: #888;
-    font-style: italic;
-}
+/* =========================================================
+   Zdrojový text náhledu
+   ========================================================= */
 
-.texyla-preview-source-label {
+.texyla-theme-default .texyla-preview-source-label {
     margin-top: 12px;
     font-size: 12px;
     color: #666;
 }
 
-.texyla-preview-source {
+.texyla-theme-default .texyla-preview-source {
     padding: 8px;
     background: #f5f5f5;
     border: 1px solid #ddd;

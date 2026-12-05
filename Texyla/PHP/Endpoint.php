@@ -20,9 +20,16 @@ final class Endpoint
 {
     private const CONTRACT_VERSION = 1;
 
+    /**
+     * @param array<string, mixed>|null $serverConfig Serverový strop ve
+     *        stejném tvaru jako konfigurace instance. Null znamená
+     *        "použij výchozí strop z Texyla/config/texyla-security.json";
+     *        prázdné pole znamená "žádný strop".
+     */
     public function __construct(
         private readonly RequestBodyReader $input = new PhpInputStream(),
         private readonly ResponseEmitter $output = new PhpResponseEmitter(),
+        private readonly ?array $serverConfig = null,
     ) {
     }
 
@@ -70,9 +77,16 @@ final class Endpoint
                 return;
             }
 
+            // Text z bílých znaků nemá co renderovat – konfiguraci
+            // nemá smysl validovat ani stropovat.
+            if (trim($request->text) === '') {
+                $this->emitSuccess('', $messages);
+                return;
+            }
+
             $html = $this->renderWithMessages(
                 $request->text,
-                $request->texyConfig,
+                $this->constrainConfig($request->texyConfig, $messages),
                 $messages,
             );
 
@@ -120,6 +134,47 @@ final class Endpoint
     }
 
     /**
+     * Aplikuje serverový strop na klientskou konfiguraci.
+     *
+     * Strop může jen zúžit, nikdy rozšířit. Co omezil, ohlásí jako
+     * varování, aby klient věděl, že náhled neodpovídá jeho požadavku.
+     *
+     * @param array<string, mixed> $texyConfig
+     * @param array{
+     *     error: list<array{code: string, message: string}>,
+     *     warning: list<array{code: string, message: string}>
+     * } $messages
+     *
+     * @return array<string, mixed>
+     */
+    private function constrainConfig(
+        array $texyConfig,
+        array &$messages,
+    ): array {
+        $serverConfig = $this->serverConfig ?? Config::loadServerConfig();
+
+        if ($serverConfig === []) {
+            return $texyConfig;
+        }
+
+        $constrained = Config::constrain(
+            $texyConfig,
+            $serverConfig,
+        );
+
+        $messages['error'] = array_merge(
+            $messages['error'],
+            $constrained['messages']['error'],
+        );
+        $messages['warning'] = array_merge(
+            $messages['warning'],
+            $constrained['messages']['warning'],
+        );
+
+        return $constrained['config'];
+    }
+
+    /**
      * Vyrenderuje text a předá zprávy o konfiguraci volajícímu.
      *
      * @param array<string, mixed> $texyConfig
@@ -139,7 +194,17 @@ final class Endpoint
 
         $texy = new Texy();
 
-        $messages = Config::apply($texy, $texyConfig);
+        $applyMessages = Config::apply($texy, $texyConfig);
+
+        // Zprávy se sčítají – nesmí přepsat varování serverového stropu.
+        $messages['error'] = array_merge(
+            $messages['error'],
+            $applyMessages['error'],
+        );
+        $messages['warning'] = array_merge(
+            $messages['warning'],
+            $applyMessages['warning'],
+        );
 
         try {
             return $texy->toHtml($text);

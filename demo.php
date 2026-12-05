@@ -8,46 +8,22 @@ require __DIR__ . '/vendor/autoload.php';
 
 use Texy\Texy;
 use Texyla\Config;
-use Texyla\Endpoint;
 
-$texyDemo = new Texy();
+// Jeden text, tři různá nastavení Texy. Každá textarea má vlastní
+// instanci Texy, takže i vlastní konfiguraci – přesně to, co umí
+// Texyla přenést do JavaScriptu a poslat zpět endpointu.
 
-// 1. Vyčistit: vše zakázáno (demo ukazuje, jak by to dělala aplikace)
 $cleaner = require __DIR__ . '/demoTexyCleaner.php';
-if (is_array($cleaner)) {
-    try {
-        Config::apply($texyDemo, $cleaner);
-    } catch (\InvalidArgumentException $e) {
-        http_response_code(500);
-        echo 'Chyba v demoTexyCleaner.php: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
-        exit;
-    }
-}
-
-// 2. Načíst profily
 $profiles = require __DIR__ . '/demoTexyProfiles.php';
+
 if (!is_array($profiles)) {
     $profiles = [];
 }
 
-$profile = 'default';
-if (isset($_GET['profile']) && is_string($_GET['profile']) && isset($profiles[$_GET['profile']])) {
-    $profile = $_GET['profile'];
-}
+$profileNames = ['admin', 'forum', 'default'];
 
-$settingsTexy = $profiles[$profile] ?? $profiles['default'] ?? [];
-
-// 3. Aplikovat profil
-try {
-    Config::apply($texyDemo, $settingsTexy);
-} catch (\InvalidArgumentException $e) {
-    http_response_code(500);
-    echo 'Chyba v demoTexyProfiles.php: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
-    exit;
-}
-
-// 4. Text a konfigurace pro textarea
 $text = file_get_contents(__DIR__ . '/demo.txt');
+
 if ($text === false) {
     $text = '';
 }
@@ -55,36 +31,106 @@ if ($text === false) {
 $endpoint = 'demo-endpoint.php';
 $assetsBase = 'Texyla';
 
-$attributesDefault = Texyla\editor()->getAttributes($texyDemo, $endpoint, 'default', $assetsBase);
-$attributesClassic = Texyla\editor()->getAttributes($texyDemo, $endpoint, 'classic', $assetsBase);
+// Téma se vybírá pro celou stránku, aby šla porovnat i vizuální stránka.
+$themes = ['default', 'classic', 'modern'];
+$theme = 'modern';
+
+if (isset($_GET['theme']) && is_string($_GET['theme']) && in_array($_GET['theme'], $themes, true)) {
+    $theme = $_GET['theme'];
+}
+
+// Verze assetů = čas změny CSS tématu, aby prohlížeč nesáhl po staré kopii.
+$themeFile = __DIR__ . '/Texyla/themes/' . $theme . '/theme.css';
+$themeMtime = is_file($themeFile) ? filemtime($themeFile) : false;
+$themeVersion = $themeMtime === false ? '' : (string) $themeMtime;
+
+/**
+ * Sestaví Texy pro jeden profil. Cleaner nejdřív všechno zakáže,
+ * profil pak povolí, co potřebuje.
+ *
+ * @param array<string, mixed> $settings
+ */
+$buildTexy = static function (array $settings, mixed $cleaner): Texy {
+    $texy = new Texy();
+
+    if (is_array($cleaner)) {
+        Config::apply($texy, $cleaner);
+    }
+
+    Config::apply($texy, $settings);
+
+    return $texy;
+};
+
+/** @var array<string, array{attributes: array<string, string>, syntaxes: int}> $editors */
+$editors = [];
+
+foreach ($profileNames as $name) {
+    $settings = $profiles[$name] ?? [];
+    $settings = is_array($settings) ? $settings : [];
+
+    $texy = $buildTexy($settings, $cleaner);
+    $allowed = $texy->allowedSyntax;
+    $enabled = 0;
+
+    foreach ($allowed as $flag) {
+        if ($flag === true) {
+            $enabled++;
+        }
+    }
+
+    $editors[$name] = [
+        'attributes' => Texyla\editor()->getAttributes(
+            $texy,
+            $endpoint,
+            $theme,
+            $assetsBase,
+            $themeVersion,
+        ),
+        'syntaxes' => $enabled,
+    ];
+}
 
 ?>
 <!DOCTYPE html>
 <html lang="cs">
 <head>
     <meta charset="utf-8">
-    <title>Texyla – demo (<?= htmlspecialchars($profile, ENT_QUOTES, 'UTF-8') ?>)</title>
+    <title>Texyla – demo (tři nastavení Texy)</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="Texyla/themes/default/theme.css?v=<?= filemtime(__DIR__ . '/Texyla/themes/default/theme.css') ?>">
+    <style>
+        body { font: 15px/1.5 system-ui, sans-serif; margin: 1.5rem auto; max-width: 52rem; padding: 0 1rem; color: #1f2328; }
+        h1 { font-size: 1.5rem; }
+        h2 { font-size: 1.15rem; margin-top: 2.5rem; }
+        .hint { color: #6b7280; font-size: 13px; margin: 0.25rem 0 0.75rem; }
+        nav a { margin-right: 0.75rem; }
+    </style>
 </head>
 <body>
-    <h1><a href="demo.php">Texyla demo — profil: <?= htmlspecialchars($profile, ENT_QUOTES, 'UTF-8') ?></a></h1>
+    <h1>Texyla demo — jeden text, tři nastavení Texy</h1>
 
-    <p>
-        <a href="?profile=admin">admin</a> |
-        <a href="?profile=forum">forum</a> |
-        <a href="?profile=default">default</a>
-    </p>
+    <p>Stejný obsah v <code>demo.txt</code>, tři různé profily konfigurace Texy.
+       Rozdíl je vidět hlavně v náhledu (tlačítko <em>Náhled</em> pod editorem).</p>
 
-    <h2>Téma: default</h2>
-    <textarea name="content_default" rows="12" <?php foreach ($attributesDefault as $attr => $value): ?>
-        <?= $attr ?>="<?= $value ?>"
-    <?php endforeach ?>><?= htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></textarea>
+    <nav>
+        Téma:
+        <?php foreach ($themes as $item): ?>
+            <?php if ($item === $theme): ?>
+                <strong><?= htmlspecialchars($item, ENT_QUOTES, 'UTF-8') ?></strong>
+            <?php else: ?>
+                <a href="?theme=<?= rawurlencode($item) ?>"><?= htmlspecialchars($item, ENT_QUOTES, 'UTF-8') ?></a>
+            <?php endif ?>
+        <?php endforeach ?>
+    </nav>
 
-    <h2>Téma: classic</h2>
-    <textarea name="content_classic" rows="12" <?php foreach ($attributesClassic as $attr => $value): ?>
-        <?= $attr ?>="<?= $value ?>"
-    <?php endforeach ?>><?= htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></textarea>
+    <?php foreach ($editors as $name => $editor): ?>
+        <h2>Profil: <?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></h2>
+        <p class="hint">Povoleno <?= $editor['syntaxes'] ?> syntaxí Texy.</p>
+
+        <textarea name="content_<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>" rows="12" <?php foreach ($editor['attributes'] as $attr => $value): ?>
+            <?= $attr ?>="<?= $value ?>"
+        <?php endforeach ?>><?= htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></textarea>
+    <?php endforeach ?>
 
     <script src="Texyla/Js/texyla.js?v=<?= filemtime(__DIR__ . '/Texyla/Js/texyla.js') ?>"></script>
 

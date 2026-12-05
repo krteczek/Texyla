@@ -7,7 +7,8 @@ const options = {
   entryPoints: ['Texyla/Js/index.ts'],
   bundle: true,
   format: 'iife',
-  globalName: '__texyla_bundle__',
+  // Bez globalName: IIFE se jen spustí a nezanechá žádnou globální
+  // proměnnou. Jediným globálem knihovny je window.Texyla.
   outfile: 'Texyla/Js/texyla.js',
   target: 'es2020',
   sourcemap: true,

@@ -1,115 +1,152 @@
-```markdown
-# Editor a toolbar
+# Editor, toolbar a náhled
 
-JavaScriptová část Texyly.
+JavaScriptová část Texyly. Vrstvy: `index` (veřejné API) → `library` (evidence instancí)
+→ `instance` (jedna instance) → `toolbar`, `actions`, `selection`, `preview`, `theme`.
 
 ## Inicializace
 
-Editor se inicializuje automaticky při načtení stránky:
-
 ```html
-<script src="Texyla/Js/config/buttons.js"></script>
-<script src="Texyla/Js/config/order.js"></script>
 <script src="Texyla/Js/texyla.js"></script>
 ```
 
-Najde všechny `<textarea data-texyla="1">` a obalí je editorem.
+Po načtení skript sám inicializuje všechny `<textarea data-texyla-config="…">`
+ve stránce. Dynamicky přidané editory se inicializují ručně:
+
+```javascript
+const editor = Texyla.init(document.querySelector('#novy-editor'));
+```
+
+`init()` je synchronní a u stejné textarey vrací existující instanci.
 
 ## Atributy textarea
 
 | Atribut | Význam |
 |---|---|
-| `data-texyla` | `"1"` – marker pro inicializaci |
-| `data-texyla-config` | JSON konfigurace Texy (výstup `Config::toJson()`) |
-| `data-endpoint` | URL AJAX endpointu |
-| `data-theme` | Název tématu (`default`, `classic`) |
-| `data-assets-base` | Základní cesta k `themes/`, `Js/` |
+| `data-texyla` | Marker pro CSS tématu. PHP ho posílá, instance ho doplní, pokud chybí. |
+| `data-texyla-config` | JSON konfigurace Texy (výstup `Config::toJson()`). |
+| `data-endpoint` | URL AJAX endpointu pro náhled. Bez něj náhled nefunguje. |
+| `data-theme` | Název tématu (`default`, `classic`, …). |
+| `data-assets-base` | Základní cesta k `themes/`. Výchozí `texyla`. |
+| `data-assets-version` | Volitelná verze assetů (`?v=…`) proti zastaralé cache. |
+
+Atributy připraví `Texyla\Editor::getAttributes()`.
 
 ## Toolbar
 
-Toolbar se generuje **dynamicky** z `allowedSyntax`. Tlačítka definujete v `Texyla/Js/config/buttons.js`, pořadí v `Texyla/Js/config/order.js`.
+Toolbar se sestavuje **dynamicky**: `button-map.json` definuje tlačítka
+a jejich vazbu na syntaxe (`syntax` = musí být povolené všechny,
+`syntaxAny` = stačí jedna), `getAvailableButtons()` vyfiltruje podle
+`allowedSyntax` z konfigurace.
 
-### `buttons.js`
+Pořadí určují skupiny v `button-map.json`; mezi skupinami se vkládá oddělovač.
 
-Mapa `Texy klíč → definice tlačítka`:
+Typy tlačítek:
 
-```js
-window.TexylaButtons = {
-    'phrase/strong': {
-        label: 'B',
-        icon: 'bold.png',
-        marker: '**',
-        title: 'Tučné',
-        group: 'format',
-    },
-    // ...
-};
+| Typ | Stav |
+|---|---|
+| `wrap` | Hotovo – obalí výběr předponou a příponou. |
+| `insert` | Hotovo – vloží text na kurzor. |
+| `dialog` | **Zatím neimplementováno** – kliknutí ohlásí chybu `ACTION_ERROR`. |
+
+### Ikona, znak, nebo text
+
+Každé tlačítko má v `button-map.json` tři volitelné vrstvy:
+
+| Pole | Význam |
+|---|---|
+| `glyph` | Výchozí znak (např. `B`, `▦`, `→`) – nezávisí na tématu. `null` = žádný. |
+| `icon` | Název souboru v `themes/<téma>/icons/` – volitelné. |
+| `labelKey` | Textový label z překladů – použije se, když není znak ani ikona. |
+
+Instance vykreslí **ikonu i znak zároveň** a rozhodnutí nechá na CSS:
+
+```css
+/* výchozí: znaky */        .texyla-toolbar__icon { display: none; }
+/* classic: ikony */        .texyla-theme-classic .texyla-toolbar__icon  { display: block; }
+                            .texyla-theme-classic .texyla-toolbar__glyph { display: none; }
 ```
 
-| Vlastnost | Význam |
-|---|---|
-| `label` | Text nebo symbol na tlačítku |
-| `marker` | Co se vloží do textarea (nebo speciální akce: `LINK`, `IMAGE`, `TABLE`, …) |
-| `title` | Tooltip |
-| `icon` | Volitelně cesta k PNG/SVG ikoně (v `themes/<theme>/icons/`) |
-| `group` | Skupina – při změně skupiny se vloží oddělovač |
+Když se ikona nenačte (téma ji nemá), tlačítko dostane atribut `data-no-icon`
+a přepne se na znak. Téma tak nemusí mít žádné assety a přesto je použitelné.
 
-### `order.js`
-
-Pole klíčů v pořadí, v jakém se mají zobrazit:
-
-```js
-window.TexylaOrder = [
-    'phrase/strong',
-    'phrase/em',
-    // ...
-];
-```
-
-**Klíče, které nejsou v `order.js`, se nezobrazí**, i když jsou v `allowedSyntax` `true`.
-
-## Speciální markery
-
-Některé markery nejsou jen text, ale spouští složitější vkládání:
-
-| Marker | Akce |
-|---|---|
-| `LINK` | Vloží `"text":[https://]` a umístí kurzor do URL |
-| `URL` | Vloží `https://` |
-| `EMAIL` | Vloží `user@example.com` |
-| `IMAGE` | Vloží `[* https:// .(popisek) *]` |
-| `FIGURE` | Vloží obrázek s popisem |
-| `CODE` | Vloží `/---code` blok |
-| `PRE` | Vloží `/---pre` blok |
-| `TABLE` | Vloží tabulku |
-| `DEF` | Vloží definiční seznam |
-| `EMO` | Vloží `:-)` |
+Přístupný název nese `aria-label` z `titleKey`; znak i ikona jsou dekorace
+(`aria-hidden`, respektive prázdný `alt`).
 
 ## Náhled
 
-Tlačítko „Náhled" odešle AJAX požadavek na `data-endpoint` s JSON kontraktem (viz [JSON kontrakt](json-contract.md)).
+Náhled je pod textareou a přepíná se tlačítkem `.texyla-preview-btn`.
 
-- Při úspěchu zobrazí HTML v `<div class="texyla-preview">`.
-- Při chybě zachová text a zobrazí chybovou zprávu.
-- Přepíná mezi režimem „Editovat" a „Náhled".
+- Tlačítko přepne editor ↔ náhled; v režimu náhledu je textarea i toolbar skrytý.
+- Požadavek se posílá při každém přepnutí do náhledu, ne během psaní.
+  Náhled se tedy sám neobnovuje — obnovení je vždy vyžádané.
+- Během načítání je tlačítko zamčené a panel ukazuje „Načítám…“.
+- Prázdné HTML se zobrazí jako „Žádný obsah“.
+- Chyba (HTTP, neplatný JSON, neplatný kontrakt, `success: false`)
+  se zobrazí v panelu jako `.texyla-error`; **obsah textarea zůstává nedotčen**.
+- Zastaralá odpověď se zahodí a po `destroy()` náhled do DOM nezasahuje.
 
-## Eventy
+Programová změna obsahu náhled neobnoví:
 
-Editor vysílá custom eventy na textarea:
-
-- `texyla:preview:success` – náhled úspěšně vyrenderován (`detail.html`)
-- `texyla:preview:error` – náhled selhal (`detail.error`)
-
-## Témata
-
-Témata jsou v `Texyla/themes/<name>/theme.css`. Načítají se dynamicky podle `data-theme`.
-
-Vytvoření nového tématu:
-
-1. Vytvořte `Texyla/themes/moje/theme.css`.
-2. V textarea nastavte `data-theme="moje"`.
-
-## Legacy prohlížeče
-
-Pokud prohlížeč nepodporuje `fetch`, `Promise` nebo `Object.assign`, editor se nezobrazí a místo něj se zobrazí upozornění. Textarea zůstává funkční pro běžný submit.
+```javascript
+editor.setValue('Nový obsah');
+editor.refreshPreview();   // explicitní požadavek na nový náhled
 ```
+
+`refreshPreview()` náhled pouze vytvoří a vykreslí do panelu; nepřepíná režim.
+
+Komunikace se serverem (`endpoint-client`) je oddělená od vykreslení (`preview`),
+takže obojí jde testovat samostatně.
+
+## Třídy a témata
+
+Instance vytváří tuto strukturu:
+
+```html
+<div class="texyla-wrap texyla-theme-classic">
+    <div class="texyla-toolbar" role="toolbar">
+        <button class="texyla-toolbar__btn" data-button-id="bold" aria-label="Tučné">
+            <img class="texyla-toolbar__icon" alt="">
+            <span class="texyla-toolbar__glyph" aria-hidden="true">B</span>
+        </button>
+        <span class="texyla-toolbar__separator" aria-hidden="true"></span>
+        <button class="texyla-toolbar__btn texyla-toolbar__btn--text">…</button>
+    </div>
+    <textarea data-texyla="1" …></textarea>
+    <button class="texyla-preview-btn">Náhled</button>
+    <div class="texyla-preview" hidden>
+        <div class="texyla-preview-rendered">…</div>
+    </div>
+</div>
+```
+
+Téma se aplikuje dvěma způsoby:
+
+1. třídou `texyla-theme-<název>` na wrapperu,
+2. načtením `CSS` z `<assets-base>/themes/<název>/theme.css` (jednou za stránku;
+   pokud je stejný soubor už v HTML staticky, nic se nevkládá).
+
+Ikony se načítají z `<assets-base>/themes/<název>/icons/`.
+
+### Témata v balíčku
+
+| Téma | Tlačítka | Poznámka |
+|---|---|---|
+| `default` | znaky | bez assetů, výchozí |
+| `classic` | PNG ikony | vzhled původní Texyly od Jana Marka; znak slouží jako záloha |
+| `modern` | znaky | bez assetů, světlý i tmavý režim (`prefers-color-scheme`) |
+| `classic1` | — | záložní kopie, nemění se |
+
+Téma ovlivňuje pouze vzhled, nikdy funkčnost. Nové téma:
+
+1. vytvořte `Texyla/themes/moje/theme.css`,
+2. nastavte `data-theme="moje"`.
+
+Téma může použít vlastní ikony (a znaky skrýt), nebo nemít žádné assety
+a nechat kreslit znaky — stačí dvě CSS pravidla popsaná výše.
+
+## Chyby a varování
+
+Instance sbírá chyby a varování (`getErrors()`). Zdroj (`source`) rozlišuje
+`config`, `endpoint`, `texy`, `instance` a `external`. Zprávy z PHP se
+do seznamu promítnou při inicializaci (varování z konfigurace) a po každém
+požadavku na náhled.

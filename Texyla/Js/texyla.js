@@ -1,23 +1,6 @@
-/* Texyla — nová JavaScriptová část. Build: 2026-12-03T23:46:39.757Z */
+/* Texyla — nová JavaScriptová část. Build: 2026-12-05T00:24:13.809Z */
 "use strict";
-var __texyla_bundle__ = (() => {
-  var __defProp = Object.defineProperty;
-  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
-  var __getOwnPropNames = Object.getOwnPropertyNames;
-  var __hasOwnProp = Object.prototype.hasOwnProperty;
-  var __copyProps = (to, from, except, desc) => {
-    if (from && typeof from === "object" || typeof from === "function") {
-      for (let key of __getOwnPropNames(from))
-        if (!__hasOwnProp.call(to, key) && key !== except)
-          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
-    }
-    return to;
-  };
-  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
-
-  // Texyla/Js/index.ts
-  var index_exports = {};
-
+(() => {
   // Texyla/Js/lifecycle.ts
   var ALLOWED_TRANSITIONS = {
     created: ["initializing", "failed"],
@@ -129,6 +112,7 @@ var __texyla_bundle__ = (() => {
     buttons: [
       {
         id: "bold",
+        glyph: "B",
         labelKey: "button.bold",
         titleKey: "button.bold.title",
         icon: "bold.png",
@@ -145,6 +129,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "italic",
+        glyph: "I",
         labelKey: "button.italic",
         titleKey: "button.italic.title",
         icon: "italic.png",
@@ -161,6 +146,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "bold-italic",
+        glyph: "BI",
         labelKey: "button.boldItalic",
         titleKey: "button.boldItalic.title",
         icon: null,
@@ -177,6 +163,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "inserted",
+        glyph: "U",
         labelKey: "button.inserted",
         titleKey: "button.inserted.title",
         icon: "text.png",
@@ -193,6 +180,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "deleted",
+        glyph: "S",
         labelKey: "button.deleted",
         titleKey: "button.deleted.title",
         icon: "del.png",
@@ -209,6 +197,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "superscript",
+        glyph: "x\xB2",
         labelKey: "button.superscript",
         titleKey: "button.superscript.title",
         icon: "sup.png",
@@ -225,6 +214,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "subscript",
+        glyph: "x\u2082",
         labelKey: "button.subscript",
         titleKey: "button.subscript.title",
         icon: "sub.png",
@@ -241,6 +231,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "inline-code",
+        glyph: "\u2039\u203A",
         labelKey: "button.inlineCode",
         titleKey: "button.inlineCode.title",
         icon: "codeInline.png",
@@ -257,6 +248,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "inline-quote",
+        glyph: "\u275D",
         labelKey: "button.inlineQuote",
         titleKey: "button.inlineQuote.title",
         icon: null,
@@ -273,6 +265,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "acronym",
+        glyph: "ABC",
         labelKey: "button.acronym",
         titleKey: "button.acronym.title",
         icon: "acronym.png",
@@ -294,6 +287,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "span",
+        glyph: "\u25AD",
         labelKey: "button.span",
         titleKey: "button.span.title",
         icon: null,
@@ -315,6 +309,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "notexy",
+        glyph: null,
         labelKey: "button.notexy",
         titleKey: "button.notexy.title",
         icon: null,
@@ -331,6 +326,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "link",
+        glyph: "\u2192",
         labelKey: "button.link",
         titleKey: "button.link.title",
         icon: "link.png",
@@ -352,6 +348,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "quicklink",
+        glyph: "\xBB",
         labelKey: "button.quicklink",
         titleKey: "button.quicklink.title",
         icon: null,
@@ -373,6 +370,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "wikilink",
+        glyph: null,
         labelKey: "button.wikilink",
         titleKey: "button.wikilink.title",
         icon: null,
@@ -394,6 +392,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "markdown-link",
+        glyph: "[]",
         labelKey: "button.markdownLink",
         titleKey: "button.markdownLink.title",
         icon: null,
@@ -415,6 +414,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "reference-link",
+        glyph: null,
         labelKey: "button.referenceLink",
         titleKey: "button.referenceLink.title",
         icon: null,
@@ -436,6 +436,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "heading-underlined",
+        glyph: "H",
         labelKey: "button.headingUnderlined",
         titleKey: "button.headingUnderlined.title",
         icon: "heading.png",
@@ -466,6 +467,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "heading-surrounded",
+        glyph: "#H",
         labelKey: "button.headingSurrounded",
         titleKey: "button.headingSurrounded.title",
         icon: "heading.png",
@@ -496,6 +498,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "list-bullet",
+        glyph: "\u2022",
         labelKey: "button.listBullet",
         titleKey: "button.listBullet.title",
         icon: "list.png",
@@ -512,6 +515,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "list-decimal",
+        glyph: "1.",
         labelKey: "button.listDecimal",
         titleKey: "button.listDecimal.title",
         icon: "listNumber.png",
@@ -528,6 +532,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "list-roman",
+        glyph: "I.",
         labelKey: "button.listRoman",
         titleKey: "button.listRoman.title",
         icon: null,
@@ -544,6 +549,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "list-alpha",
+        glyph: "a)",
         labelKey: "button.listAlpha",
         titleKey: "button.listAlpha.title",
         icon: null,
@@ -560,6 +566,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "list-definition",
+        glyph: "\u2261",
         labelKey: "button.listDefinition",
         titleKey: "button.listDefinition.title",
         icon: null,
@@ -576,6 +583,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "table",
+        glyph: "\u25A6",
         labelKey: "button.table",
         titleKey: "button.table.title",
         icon: "table.png",
@@ -598,6 +606,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "blockquote",
+        glyph: "\u275E",
         labelKey: "button.blockquote",
         titleKey: "button.blockquote.title",
         icon: "quote.png",
@@ -614,6 +623,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "horizline",
+        glyph: "\u2014",
         labelKey: "button.horizline",
         titleKey: "button.horizline.title",
         icon: "hr.png",
@@ -629,6 +639,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "block-code",
+        glyph: "{}",
         labelKey: "button.blockCode",
         titleKey: "button.blockCode.title",
         icon: "code.png",
@@ -650,6 +661,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "fenced-code",
+        glyph: "```",
         labelKey: "button.fencedCode",
         titleKey: "button.fencedCode.title",
         icon: null,
@@ -671,6 +683,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "block-div",
+        glyph: "\u25A1",
         labelKey: "button.blockDiv",
         titleKey: "button.blockDiv.title",
         icon: null,
@@ -692,6 +705,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "block-html",
+        glyph: null,
         labelKey: "button.blockHtml",
         titleKey: "button.blockHtml.title",
         icon: null,
@@ -712,6 +726,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "block-text",
+        glyph: null,
         labelKey: "button.blockText",
         titleKey: "button.blockText.title",
         icon: null,
@@ -732,6 +747,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "block-comment",
+        glyph: null,
         labelKey: "button.blockComment",
         titleKey: "button.blockComment.title",
         icon: null,
@@ -752,6 +768,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "image",
+        glyph: "\u25A3",
         labelKey: "button.image",
         titleKey: "button.image.title",
         icon: "image.png",
@@ -783,6 +800,7 @@ var __texyla_bundle__ = (() => {
       },
       {
         id: "image-reference",
+        glyph: null,
         labelKey: "button.imageReference",
         titleKey: "button.imageReference.title",
         icon: null,
@@ -903,7 +921,14 @@ var __texyla_bundle__ = (() => {
       "heading.level.3": "\xDArove\u0148 3 (H3)",
       "image.align.none": "Bez obt\xE9k\xE1n\xED",
       "image.align.left": "Obt\xE9kat vlevo",
-      "image.align.right": "Obt\xE9kat vpravo"
+      "image.align.right": "Obt\xE9kat vpravo",
+      "preview.show": "N\xE1hled",
+      "preview.hide": "Editovat",
+      "preview.loading": "Na\u010D\xEDt\xE1m\u2026",
+      "preview.empty": "\u017D\xE1dn\xFD obsah",
+      "preview.error": "Chyba n\xE1hledu",
+      "preview.missingEndpoint": "Chyb\xED atribut data-endpoint.",
+      "preview.unknownError": "Nezn\xE1m\xE1 chyba."
     }
   };
 
@@ -960,6 +985,9 @@ var __texyla_bundle__ = (() => {
       }
       if (item.type !== "wrap" && item.type !== "insert" && item.type !== "dialog") {
         throw new Error(`Texyla: button-map.json: buttons[${i}].type m\xE1 neplatnou hodnotu.`);
+      }
+      if (item.glyph !== void 0 && item.glyph !== null && typeof item.glyph !== "string") {
+        throw new Error(`Texyla: button-map.json: buttons[${i}].glyph mus\xED b\xFDt \u0159et\u011Bzec nebo null.`);
       }
       result.push(item);
     }
@@ -1062,57 +1090,78 @@ var __texyla_bundle__ = (() => {
   }
 
   // Texyla/Js/toolbar.ts
-  function buildToolbar(container, config, textarea, onError) {
+  function buildToolbar(container, config, textarea, iconUrl2, onError) {
     const toolbar = document.createElement("div");
     toolbar.className = "texyla-toolbar";
+    toolbar.setAttribute("role", "toolbar");
     const translations = getTranslations(config.config.locale);
     const groups = getGroups();
     const buttons = getAvailableButtons(config.allowedSyntax);
     const buttonsByGroup = /* @__PURE__ */ new Map();
     for (const button of buttons) {
-      const group = button.group;
-      if (!buttonsByGroup.has(group)) {
-        buttonsByGroup.set(group, []);
-      }
-      buttonsByGroup.get(group).push(button);
+      const list = buttonsByGroup.get(button.group) ?? [];
+      list.push(button);
+      buttonsByGroup.set(button.group, list);
     }
+    let firstGroup = true;
     for (const group of groups) {
       const groupButtons = buttonsByGroup.get(group.id);
-      if (!groupButtons || groupButtons.length === 0) continue;
-      const groupEl = document.createElement("div");
-      groupEl.className = "texyla-toolbar-group";
-      groupEl.dataset.group = group.id;
-      groupEl.setAttribute(
-        "aria-label",
-        translations[group.labelKey] ?? group.id
-      );
+      if (groupButtons === void 0 || groupButtons.length === 0) {
+        continue;
+      }
+      if (!firstGroup) {
+        toolbar.appendChild(buildSeparator());
+      }
+      firstGroup = false;
       for (const button of groupButtons) {
-        groupEl.appendChild(
-          buildButton(button, textarea, translations, onError)
+        toolbar.appendChild(
+          buildButton(button, textarea, translations, iconUrl2, onError)
         );
       }
-      toolbar.appendChild(groupEl);
     }
     container.appendChild(toolbar);
     return toolbar;
   }
-  function buildButton(button, textarea, translations, onError) {
+  function buildSeparator() {
+    const separator = document.createElement("span");
+    separator.className = "texyla-toolbar__separator";
+    separator.setAttribute("aria-hidden", "true");
+    return separator;
+  }
+  function buildButton(button, textarea, translations, iconUrl2, onError) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "texyla-button";
+    btn.className = "texyla-toolbar__btn";
     btn.dataset.buttonId = button.id;
-    btn.title = translations[button.titleKey] ?? button.id;
-    if (button.icon) {
+    const label = translations[button.labelKey] ?? button.id;
+    const title = translations[button.titleKey] ?? label;
+    btn.title = title;
+    btn.setAttribute("aria-label", title);
+    const hasIcon = typeof button.icon === "string" && button.icon !== "";
+    const glyph = typeof button.glyph === "string" && button.glyph !== "" ? button.glyph : null;
+    if (typeof button.icon === "string" && button.icon !== "") {
       const img = document.createElement("img");
-      img.src = button.icon;
+      img.src = iconUrl2(button.icon);
       img.alt = "";
-      img.className = "texyla-button-icon";
+      img.className = "texyla-toolbar__icon";
+      img.addEventListener("error", () => {
+        btn.dataset.noIcon = "1";
+      });
       btn.appendChild(img);
-    } else {
-      const label = document.createElement("span");
-      label.className = "texyla-button-label";
-      label.textContent = translations[button.labelKey] ?? button.id;
-      btn.appendChild(label);
+    }
+    if (glyph !== null) {
+      const span = document.createElement("span");
+      span.className = "texyla-toolbar__glyph";
+      if ([...glyph].length > 1) {
+        span.classList.add("texyla-toolbar__glyph--wide");
+      }
+      span.setAttribute("aria-hidden", "true");
+      span.textContent = glyph;
+      btn.appendChild(span);
+    }
+    if (!hasIcon && glyph === null) {
+      btn.classList.add("texyla-toolbar__btn--text");
+      btn.textContent = label;
     }
     btn.addEventListener("click", (event) => {
       event.preventDefault();
@@ -1126,22 +1175,169 @@ var __texyla_bundle__ = (() => {
     return btn;
   }
 
+  // Texyla/Js/preview.ts
+  var PreviewView = class {
+    constructor(strings) {
+      this.visible = false;
+      this.busy = false;
+      this.strings = strings;
+      this.button = document.createElement("button");
+      this.button.type = "button";
+      this.button.className = "texyla-preview-btn";
+      this.button.textContent = strings.show;
+      this.panel = document.createElement("div");
+      this.panel.className = "texyla-preview";
+      this.panel.hidden = true;
+    }
+    isVisible() {
+      return this.visible;
+    }
+    setVisible(visible) {
+      this.visible = visible;
+      this.panel.hidden = !visible;
+      this.updateButton();
+    }
+    /** Zobrazí stav načítání a zamkne tlačítko. */
+    setLoading() {
+      this.clear();
+      this.panel.appendChild(this.paragraph(this.strings.loading, "texyla-empty"));
+      this.busy = true;
+      this.updateButton();
+    }
+    /**
+     * Vykreslí HTML náhledu.
+     *
+     * HTML pochází z PHP endpointu, který ho vygeneroval přes Texy
+     * s HTML politikou předanou hostitelskou aplikací. Vkládá se proto
+     * jako důvěryhodný obsah – nikdy ne surový vstup od uživatele.
+     */
+    render(html) {
+      this.clear();
+      if (html.trim() === "") {
+        this.panel.appendChild(this.paragraph(this.strings.empty, "texyla-empty"));
+      } else {
+        const rendered = document.createElement("div");
+        rendered.className = "texyla-preview-rendered";
+        rendered.innerHTML = html;
+        this.panel.appendChild(rendered);
+      }
+      this.busy = false;
+      this.updateButton();
+    }
+    /** Zobrazí chybu náhledu. Obsah textarea zůstává nedotčen. */
+    setError(title, message) {
+      this.clear();
+      const error = document.createElement("div");
+      error.className = "texyla-error";
+      const heading = document.createElement("p");
+      heading.textContent = title;
+      const detail = document.createElement("small");
+      detail.textContent = message;
+      error.appendChild(heading);
+      error.appendChild(detail);
+      this.panel.appendChild(error);
+      this.busy = false;
+      this.updateButton();
+    }
+    /** Odstraní obsah panelu. */
+    clear() {
+      this.panel.replaceChildren();
+    }
+    paragraph(text, className) {
+      const element = document.createElement("p");
+      element.className = className;
+      element.textContent = text;
+      return element;
+    }
+    updateButton() {
+      this.button.disabled = this.busy;
+      this.button.textContent = this.busy ? this.strings.loading : this.visible ? this.strings.hide : this.strings.show;
+    }
+  };
+
+  // Texyla/Js/theme.ts
+  var DEFAULT_THEME = "default";
+  var DEFAULT_ASSETS_BASE = "texyla";
+  var THEME_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i;
+  function normalizeThemeName(theme) {
+    if (theme === null || !THEME_NAME_PATTERN.test(theme)) {
+      return DEFAULT_THEME;
+    }
+    return theme;
+  }
+  function normalizeAssetsBase(base) {
+    const value = (base ?? "").trim();
+    if (value === "") {
+      return DEFAULT_ASSETS_BASE;
+    }
+    return value.replace(/\/+$/, "");
+  }
+  function themeStylesheetHref(assetsBase, theme, version = null) {
+    return withVersion(`${assetsBase}/themes/${theme}/theme.css`, version);
+  }
+  function iconUrl(assetsBase, theme, icon, version = null) {
+    return withVersion(`${assetsBase}/themes/${theme}/icons/${icon}`, version);
+  }
+  function withVersion(url, version) {
+    if (version === null || version === "") {
+      return url;
+    }
+    return `${url}?v=${encodeURIComponent(version)}`;
+  }
+  function wrapperClassName(theme) {
+    return `texyla-wrap texyla-theme-${theme}`;
+  }
+  function ensureThemeStylesheet(assetsBase, theme, version = null) {
+    const href = themeStylesheetHref(assetsBase, theme, version);
+    const target = absoluteUrl(href);
+    const links = Array.from(
+      document.querySelectorAll('link[rel="stylesheet"]')
+    );
+    for (const link2 of links) {
+      if (absoluteUrl(link2.getAttribute("href") ?? "") === target) {
+        return;
+      }
+    }
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.dataset.texylaTheme = theme;
+    const head = document.head ?? document.documentElement;
+    head.appendChild(link);
+  }
+  function absoluteUrl(href) {
+    try {
+      return new URL(href, document.baseURI).href;
+    } catch {
+      return href;
+    }
+  }
+
   // Texyla/Js/instance.ts
   var Instance = class {
     constructor(textarea, config, options, onDestroyed) {
       this.errors = [];
       this.abortController = null;
       this.requestCounter = 0;
-      /** Vytvořený wrapper (obsahuje toolbar + textarea). */
+      /** Vytvořený wrapper (obsahuje toolbar, textarea a náhled). */
       this.wrapper = null;
       /** Vytvořený toolbar. */
       this.toolbar = null;
+      /** Vytvořený náhled. */
+      this.preview = null;
+      /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
+      this.addedTexylaMarker = false;
       this.textarea = textarea;
       this.config = config;
       this.options = options;
       this.lifecycle = new Lifecycle();
       this.onDestroyed = onDestroyed;
       this.endpoint = textarea.getAttribute("data-endpoint");
+      this.theme = normalizeThemeName(textarea.getAttribute("data-theme"));
+      this.assetsBase = normalizeAssetsBase(
+        textarea.getAttribute("data-assets-base")
+      );
+      this.assetsVersion = textarea.getAttribute("data-assets-version");
     }
     init() {
       this.lifecycle.transitionTo("initializing");
@@ -1155,7 +1351,7 @@ var __texyla_bundle__ = (() => {
             warning.syntax
           );
         }
-        if (this.endpoint === null || this.endpoint === "") {
+        if (!this.hasEndpoint()) {
           this.addError(
             "MISSING_ENDPOINT",
             "Chyb\xED atribut data-endpoint. N\xE1hled nebude fungovat.",
@@ -1198,7 +1394,7 @@ var __texyla_bundle__ = (() => {
     // ── DOM ──────────────────────────────────────────────────────
     buildDom() {
       const wrapper = document.createElement("div");
-      wrapper.className = "texyla-wrapper";
+      wrapper.className = wrapperClassName(this.theme);
       const parent = this.textarea.parentNode;
       if (parent === null) {
         throw new Error(
@@ -1206,29 +1402,62 @@ var __texyla_bundle__ = (() => {
         );
       }
       parent.insertBefore(wrapper, this.textarea);
+      this.wrapper = wrapper;
       wrapper.appendChild(this.textarea);
+      this.ensureTexylaMarker();
       const toolbar = buildToolbar(
         wrapper,
         this.config,
         this.textarea,
+        (icon) => iconUrl(this.assetsBase, this.theme, icon, this.assetsVersion),
         (code, message) => {
           this.addError(code, message, "error", "instance");
         }
       );
       wrapper.insertBefore(toolbar, this.textarea);
-      this.wrapper = wrapper;
       this.toolbar = toolbar;
+      const preview = new PreviewView(this.previewStrings());
+      preview.button.addEventListener("click", () => {
+        this.togglePreview();
+      });
+      wrapper.appendChild(preview.button);
+      wrapper.appendChild(preview.panel);
+      this.preview = preview;
+      ensureThemeStylesheet(this.assetsBase, this.theme, this.assetsVersion);
     }
     destroyDom() {
+      if (this.addedTexylaMarker) {
+        this.textarea.removeAttribute("data-texyla");
+        this.addedTexylaMarker = false;
+      }
+      this.preview = null;
       if (this.toolbar !== null) {
         this.toolbar.remove();
         this.toolbar = null;
       }
-      if (this.wrapper !== null && this.wrapper.parentNode !== null) {
-        this.wrapper.parentNode.insertBefore(this.textarea, this.wrapper);
-        this.wrapper.remove();
+      if (this.wrapper !== null) {
+        const wrapper = this.wrapper;
+        if (wrapper.contains(this.textarea)) {
+          if (wrapper.parentNode !== null) {
+            wrapper.parentNode.insertBefore(this.textarea, wrapper);
+          } else {
+            wrapper.removeChild(this.textarea);
+          }
+        }
+        wrapper.remove();
         this.wrapper = null;
       }
+    }
+    /**
+     * CSS témat cílí na `textarea[data-texyla]`. PHP atribut posílá,
+     * ale instance ho musí mít i při ruční inicializaci.
+     */
+    ensureTexylaMarker() {
+      if (this.textarea.hasAttribute("data-texyla")) {
+        return;
+      }
+      this.textarea.setAttribute("data-texyla", "1");
+      this.addedTexylaMarker = true;
     }
     // ── Veřejné API instance ──────────────────────────────────────
     getValue() {
@@ -1240,8 +1469,54 @@ var __texyla_bundle__ = (() => {
     focus() {
       this.textarea.focus();
     }
+    /**
+     * Vytvoří nový náhled. Nemění, zda je náhled zobrazený – to dělá
+     * tlačítko náhledu. Programová změna obsahu se tak neprojeví
+     * přepnutím režimu.
+     */
     refreshPreview() {
-      if (this.endpoint === null || this.endpoint === "") {
+      this.loadPreview();
+    }
+    getElement() {
+      return this.textarea;
+    }
+    // ── Náhled ────────────────────────────────────────────────────
+    togglePreview() {
+      const preview = this.preview;
+      if (preview === null) {
+        return;
+      }
+      if (preview.isVisible()) {
+        this.setPreviewVisible(false);
+        return;
+      }
+      if (this.hasEndpoint()) {
+        this.setPreviewVisible(true);
+      } else {
+        preview.setVisible(true);
+      }
+      this.loadPreview();
+    }
+    setPreviewVisible(visible) {
+      const preview = this.preview;
+      if (preview === null) {
+        return;
+      }
+      preview.setVisible(visible);
+      this.textarea.hidden = visible;
+      if (this.toolbar !== null) {
+        this.toolbar.hidden = visible;
+      }
+    }
+    loadPreview() {
+      const preview = this.preview;
+      if (preview === null) {
+        return;
+      }
+      const strings = this.previewStrings();
+      const endpoint = this.endpoint;
+      if (endpoint === null || endpoint === "") {
+        preview.setError(strings.errorTitle, strings.missingEndpoint);
         this.addError(
           "MISSING_ENDPOINT",
           "Chyb\xED atribut data-endpoint. N\xE1hled nelze aktualizovat.",
@@ -1254,8 +1529,9 @@ var __texyla_bundle__ = (() => {
       this.abortController = new AbortController();
       const requestId = ++this.requestCounter;
       const signal = this.abortController.signal;
+      preview.setLoading();
       requestPreview(
-        this.endpoint,
+        endpoint,
         {
           text: this.textarea.value,
           texyConfig: {
@@ -1266,7 +1542,9 @@ var __texyla_bundle__ = (() => {
         },
         signal
       ).then((data) => {
-        if (requestId !== this.requestCounter) return;
+        if (!this.isCurrentRequest(requestId)) {
+          return;
+        }
         for (const err of data.messages.error) {
           this.addError(
             err.code,
@@ -1286,16 +1564,24 @@ var __texyla_bundle__ = (() => {
           );
         }
         if (!data.success) {
+          preview.setError(
+            strings.errorTitle,
+            data.messages.error[0]?.message ?? strings.unknownError
+          );
           return;
         }
+        preview.render(data.html ?? "");
       }).catch((err) => {
-        if (requestId !== this.requestCounter) return;
+        if (!this.isCurrentRequest(requestId)) {
+          return;
+        }
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
         if (err instanceof EndpointClientError) {
           const source = err.code === "ENDPOINT_HTTP_ERROR" || err.code === "ENDPOINT_INVALID_JSON" || err.code === "ENDPOINT_INVALID_CONTRACT" || err.code === "ENDPOINT_NETWORK_ERROR" ? "endpoint" : "instance";
           this.addError(err.code, err.message, "error", source);
+          preview.setError(strings.errorTitle, err.message);
           return;
         }
         this.addError(
@@ -1304,10 +1590,27 @@ var __texyla_bundle__ = (() => {
           "error",
           "instance"
         );
+        preview.setError(strings.errorTitle, strings.unknownError);
       });
     }
-    getElement() {
-      return this.textarea;
+    /** Odpovídá požadavek stále aktuální instanci a stavu? */
+    isCurrentRequest(requestId) {
+      return requestId === this.requestCounter && !this.lifecycle.is("destroying") && !this.lifecycle.is("destroyed");
+    }
+    hasEndpoint() {
+      return this.endpoint !== null && this.endpoint !== "";
+    }
+    previewStrings() {
+      const translations = getTranslations(this.config.config.locale);
+      return {
+        show: translations["preview.show"] ?? "N\xE1hled",
+        hide: translations["preview.hide"] ?? "Editovat",
+        loading: translations["preview.loading"] ?? "Na\u010D\xEDt\xE1m\u2026",
+        empty: translations["preview.empty"] ?? "\u017D\xE1dn\xFD obsah",
+        errorTitle: translations["preview.error"] ?? "Chyba n\xE1hledu",
+        missingEndpoint: translations["preview.missingEndpoint"] ?? "Chyb\xED atribut data-endpoint.",
+        unknownError: translations["preview.unknownError"] ?? "Nezn\xE1m\xE1 chyba."
+      };
     }
     // ── Chyby a varování ──────────────────────────────────────────
     addError(code, message, severity = "error", source = "instance", syntax) {
@@ -1790,6 +2093,5 @@ var __texyla_bundle__ = (() => {
     }
   }
   install();
-  return __toCommonJS(index_exports);
 })();
 //# sourceMappingURL=texyla.js.map

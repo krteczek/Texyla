@@ -135,6 +135,26 @@
 
 .texyla-theme-classic .texyla-toolbar__btn--text {
     font-weight: normal;
+    width: auto;
+    min-width: var(--texyla-button-size);
+    padding: 0 4px;
+}
+
+/* Classic kreslí PNG ikony; znak slouží jen jako záloha,
+   když se ikona nenačte. */
+
+.texyla-theme-classic .texyla-toolbar__glyph {
+    display: none;
+}
+
+.texyla-theme-classic .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__icon {
+    display: none;
+}
+
+.texyla-theme-classic .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__glyph {
+    display: inline-block;
+    font-size: 12px;
+    line-height: 1;
 }
 
 /* Přístupnost */
