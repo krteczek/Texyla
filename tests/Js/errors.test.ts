@@ -132,6 +132,7 @@ describe('chyby a varování', () => {
         const globalErrors = Texyla.getGlobalErrors();
         expect(globalErrors.length).toBe(1);
         expect(globalErrors[0]!.code).toBe('INIT_FAILED');
+        expect(globalErrors[0]!.element).toBe(bad);
         expect(Texyla.getInstance(good)).not.toBeNull();
         expect(Texyla.getInstance(bad)).toBeNull();
     });

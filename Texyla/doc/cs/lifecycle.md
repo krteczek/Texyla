@@ -130,7 +130,7 @@ Platí:
 
 Vývojář musí být schopen zjistit, která textarea selhala a proč.
 
-Přesný návratový formát `initAll()` a způsob předávání chyb budou stanoveny v kontraktu veřejného API.
+`initAll()` vrací pole vytvořených instancí a chyby ukládá do `getGlobalErrors()`; každá chyba nese v poli `element` textareu, které se týká.
 
 ## 6. Dynamicky přidávané editory
 
@@ -274,7 +274,7 @@ Pozdní asynchronní odpověď nesmí změnit DOM ukončené instance ani přeps
 ## 12. Stav otevřených bodů
 
 1. `initAll()` vrací pole vytvořených instancí; chyby z hromadné inicializace sbírá `getGlobalErrors()`.
-2. Chyba `INIT_FAILED` zatím nenese odkaz na konkrétní textareu — je jen v `console.error`. Zbývá doplnit pole s prvkem.
+2. Chyba `INIT_FAILED` nese v poli `element` odkaz na konkrétní textareu.
 3. Opakovaný `init()` po neúspěšné inicializaci zkouší inicializaci znovu; neúspěšná instance se z evidence odstraní.
 4. `destroy()` vrátí textareu na původní místo a odstraní jen atribut `data-texyla`, který sám přidal; třídy ani styly textarey nemění.
 

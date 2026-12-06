@@ -46,6 +46,11 @@ export interface TexylaError {
   source: TexylaErrorSource;
   timestamp: number;
   syntax?: string;
+  /**
+   * Textarea, které se chyba týká. Vyplněné jen u globálních chyb
+   * z `initAll()`; instance svou textareu vrací přes `getElement()`.
+   */
+  element?: HTMLTextAreaElement;
 }
 
 /** Blok `config` z PHP `Config::extract()`. */

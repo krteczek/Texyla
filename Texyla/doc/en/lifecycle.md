@@ -130,7 +130,7 @@ The following applies:
 
 The developer must be able to determine which textarea failed and why.
 
-The exact return format of `initAll()` and the way errors are passed will be specified in the public API contract.
+`initAll()` returns the array of created instances and stores errors in `getGlobalErrors()`; each error carries the textarea it concerns in the `element` field.
 
 ## 6. Dynamically added editors
 
@@ -274,7 +274,7 @@ A late asynchronous response must not change the DOM of a terminated instance or
 ## 12. Status of open points
 
 1. `initAll()` returns an array of created instances; errors from the bulk initialization are collected by `getGlobalErrors()`.
-2. The `INIT_FAILED` error does not yet carry a reference to the specific textarea — it is only in `console.error`. An array with the element remains to be added.
+2. The `INIT_FAILED` error carries a reference to the specific textarea in the `element` field.
 3. Repeated `init()` after a failed initialization retries the initialization; the failed instance is removed from the registry.
 4. `destroy()` returns the textarea to its original position and removes only the `data-texyla` attribute that it added itself; it does not change the textarea's classes or styles.
 

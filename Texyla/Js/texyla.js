@@ -3148,7 +3148,8 @@
             message,
             severity: "error",
             source: "instance",
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            element: textarea
           });
           console.error("Texyla.initAll: inicializace textarea selhala:", textarea, err);
         }

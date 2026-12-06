@@ -228,3 +228,7 @@ The instance collects errors and warnings (`getErrors()`). The source (`source`)
 distinguishes `config`, `endpoint`, `texy`, `instance`, and `external`. Messages from
 PHP are reflected in the list at initialization (configuration warnings) and after
 every preview request.
+
+The error from bulk initialization (`initAll()`) is in `getGlobalErrors()` and
+carries the textarea it concerns in the `element` field, so it is traceable which
+one failed.

@@ -210,3 +210,7 @@ Instance sbírá chyby a varování (`getErrors()`). Zdroj (`source`) rozlišuje
 `config`, `endpoint`, `texy`, `instance` a `external`. Zprávy z PHP se
 do seznamu promítnou při inicializaci (varování z konfigurace) a po každém
 požadavku na náhled.
+
+Chyba z hromadné inicializace (`initAll()`) je v `getGlobalErrors()` a v poli
+`element` nese textareu, které se týká — takže je dohledatelné, která z nich
+selhala.
