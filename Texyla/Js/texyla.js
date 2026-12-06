@@ -2167,7 +2167,7 @@
   }
 
   // Texyla/Js/version.ts
-  var VERSION = "0.2.0";
+  var VERSION = "1.0.0";
 
   // Texyla/Js/preview.ts
   var PreviewView = class {
