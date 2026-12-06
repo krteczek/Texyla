@@ -136,4 +136,18 @@ describe('chyby a varování', () => {
         expect(Texyla.getInstance(good)).not.toBeNull();
         expect(Texyla.getInstance(bad)).toBeNull();
     });
+
+    it('clearGlobalErrors vymaže globální chyby', async () => {
+        const Texyla = await loadLibrary();
+
+        const bad = document.createElement('textarea');
+        bad.setAttribute('data-texyla-config', '{not json');
+        document.body.appendChild(bad);
+
+        Texyla.initAll(document);
+        expect(Texyla.getGlobalErrors().length).toBe(1);
+
+        Texyla.clearGlobalErrors();
+        expect(Texyla.getGlobalErrors().length).toBe(0);
+    });
 });

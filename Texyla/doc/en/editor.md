@@ -231,4 +231,6 @@ every preview request.
 
 The error from bulk initialization (`initAll()`) is in `getGlobalErrors()` and
 carries the textarea it concerns in the `element` field, so it is traceable which
-one failed.
+one failed. `clearGlobalErrors()` removes them from the API; it is useful when
+editors are created and destroyed dynamically, so errors do not keep references
+to old textareas.

@@ -3217,7 +3217,8 @@
       getInstances: () => library.getInstances(),
       destroy: (textarea) => library.destroy(textarea),
       destroyAll: () => library.destroyAll(),
-      getGlobalErrors: () => library.getGlobalErrors()
+      getGlobalErrors: () => library.getGlobalErrors(),
+      clearGlobalErrors: () => library.clearGlobalErrors()
     };
     window.Texyla = api;
     if (document.readyState === "loading") {

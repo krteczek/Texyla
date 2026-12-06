@@ -213,4 +213,5 @@ požadavku na náhled.
 
 Chyba z hromadné inicializace (`initAll()`) je v `getGlobalErrors()` a v poli
 `element` nese textareu, které se týká — takže je dohledatelné, která z nich
-selhala.
+selhala. `clearGlobalErrors()` je z API odstraní; hodí se při dynamickém
+vytváření a rušení editorů, aby chyby nedržely reference na staré textarey.

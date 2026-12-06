@@ -17,6 +17,8 @@ interface TexylaGlobal {
   destroyAll(): void;
   /** Vrátí globální chyby knihovny (např. z initAll). */
   getGlobalErrors(): ReadonlyArray<TexylaError>;
+  /** Vymaže globální chyby knihovny. */
+  clearGlobalErrors(): void;
 }
 
 declare global {
@@ -47,6 +49,7 @@ function install(): void {
     destroy: (textarea) => library.destroy(textarea),
     destroyAll: () => library.destroyAll(),
     getGlobalErrors: () => library.getGlobalErrors(),
+    clearGlobalErrors: () => library.clearGlobalErrors(),
   };
 
   window.Texyla = api;

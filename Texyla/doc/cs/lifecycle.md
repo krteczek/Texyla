@@ -273,7 +273,7 @@ Pozdní asynchronní odpověď nesmí změnit DOM ukončené instance ani přeps
 
 ## 12. Stav otevřených bodů
 
-1. `initAll()` vrací pole vytvořených instancí; chyby z hromadné inicializace sbírá `getGlobalErrors()`.
+1. `initAll()` vrací pole vytvořených instancí; chyby z hromadné inicializace sbírá `getGlobalErrors()` a `clearGlobalErrors()` je vymaže.
 2. Chyba `INIT_FAILED` nese v poli `element` odkaz na konkrétní textareu.
 3. Opakovaný `init()` po neúspěšné inicializaci zkouší inicializaci znovu; neúspěšná instance se z evidence odstraní.
 4. `destroy()` vrátí textareu na původní místo a odstraní jen atribut `data-texyla`, který sám přidal; třídy ani styly textarey nemění.
