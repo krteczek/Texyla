@@ -18,7 +18,7 @@ PHP/JavaScript editor a náhled pro formátovací jazyk [Texy! 4](https://texy.d
 ## Instalace
 
 ```bash
-composer require texy/texyla
+composer require texyla/texyla
 ```
 
 (V budoucnu – balíček zatím není na Packagistu.)
