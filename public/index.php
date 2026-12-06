@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 define('TEXYLA_ENTRY', true);
 
-require __DIR__ . '/vendor/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';
 
 use Texy\Texy;
 use Texyla\Config;
@@ -13,8 +13,8 @@ use Texyla\Config;
 // instanci Texy, takže i vlastní konfiguraci – přesně to, co umí
 // Texyla přenést do JavaScriptu a poslat zpět endpointu.
 
-$cleaner = require __DIR__ . '/demoTexyCleaner.php';
-$profiles = require __DIR__ . '/demoTexyProfiles.php';
+$cleaner = require __DIR__ . '/../demo/demoTexyCleaner.php';
+$profiles = require __DIR__ . '/../demo/demoTexyProfiles.php';
 
 if (!is_array($profiles)) {
     $profiles = [];
@@ -22,14 +22,14 @@ if (!is_array($profiles)) {
 
 $profileNames = ['admin', 'forum', 'default'];
 
-$text = file_get_contents(__DIR__ . '/demo.txt');
+$text = file_get_contents(__DIR__ . '/../demo/demo.txt');
 
 if ($text === false) {
     $text = '';
 }
 
-$endpoint = 'demo-endpoint.php';
-$assetsBase = 'Texyla';
+$endpoint = 'endpoint.php';
+$assetsBase = 'assets';
 
 // Téma se vybírá pro celou stránku, aby šla porovnat i vizuální stránka.
 $themes = ['default', 'classic', 'modern'];
@@ -40,7 +40,7 @@ if (isset($_GET['theme']) && is_string($_GET['theme']) && in_array($_GET['theme'
 }
 
 // Verze assetů = čas změny CSS tématu, aby prohlížeč nesáhl po staré kopii.
-$themeFile = __DIR__ . '/Texyla/themes/' . $theme . '/theme.css';
+$themeFile = __DIR__ . '/../Texyla/themes/' . $theme . '/theme.css';
 $themeMtime = is_file($themeFile) ? filemtime($themeFile) : false;
 $themeVersion = $themeMtime === false ? '' : (string) $themeMtime;
 
@@ -132,7 +132,7 @@ foreach ($profileNames as $name) {
         <?php endforeach ?>><?= htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></textarea>
     <?php endforeach ?>
 
-    <script src="Texyla/Js/texyla.js?v=<?= filemtime(__DIR__ . '/Texyla/Js/texyla.js') ?>"></script>
+    <script src="assets/texyla.js?v=<?= filemtime(__DIR__ . '/../Texyla/Js/texyla.js') ?>"></script>
 
 </body>
 </html>

@@ -11,7 +11,7 @@ define('TEXYLA_LOG_ERRORS', false);
 
 define('TEXYLA_ENTRY', true);
 
-require __DIR__ . '/vendor/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';
 
 // Serverový strop – co je na tomto serveru přípustné – se hledá takto:
 //
@@ -22,7 +22,7 @@ require __DIR__ . '/vendor/autoload.php';
 // Když existuje a je rozbitý, endpoint vrátí HTTP 500 – politika se
 // nikdy nesmí tiše změnit na jinou.
 //
-// define('TEXYLA_CONFIG_DIR', __DIR__ . '/config');
+// define('TEXYLA_CONFIG_DIR', __DIR__ . '/../config');
 //
 // Pro tento konkrétní endpoint lze strop přebít nebo vypnout:
 //
