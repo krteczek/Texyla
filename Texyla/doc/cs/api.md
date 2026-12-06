@@ -1,8 +1,3 @@
----
-
-## 1. `Texyla/doc/cs/api.md`
-
-```markdown
 # Veřejné API
 
 Texyla poskytuje tři třídy a jednu tovární funkci.

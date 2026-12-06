@@ -42,12 +42,26 @@ describe('button-registry', () => {
     expect(ids).toContain('bold');
     expect(ids).toContain('italic');
     expect(ids).not.toContain('inserted'); // phrase/ins není povoleno
-    expect(ids).not.toContain('span');     // enabled: false
+    expect(ids).not.toContain('span');     // phrase/span není povoleno
+  });
+
+  it('getAvailableButtons nabídne span a seznamy, když jsou syntaxe povolené', () => {
+    const available = getAvailableButtons([
+      'phrase/span',
+      'list/roman',
+      'list/alpha',
+      'list/definition',
+    ]);
+    const ids = available.map((b) => b.id);
+    expect(ids).toContain('span');
+    expect(ids).toContain('list-roman');
+    expect(ids).toContain('list-alpha');
+    expect(ids).toContain('list-definition');
   });
 
   it('getAvailableButtons s enabledOnly=false vrátí i vypnutá', () => {
-    const available = getAvailableButtons(['phrase/span'], false);
+    const available = getAvailableButtons(['block/html'], false);
     const ids = available.map((b) => b.id);
-    expect(ids).toContain('span'); // enabled: false, ale syntaxe povolená
+    expect(ids).toContain('block-html'); // enabled: false, ale syntaxe povolená
   });
 });

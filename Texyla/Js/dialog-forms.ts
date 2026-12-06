@@ -71,6 +71,9 @@ export function buildDialogInsertion(
     case 'image':
       return buildImage(values);
 
+    case 'span':
+      return buildSpan(values);
+
     default:
       return renderTemplate(button.insert?.template, values);
   }
@@ -117,6 +120,19 @@ function buildImage(values: Record<string, string>): string | null {
   const closing = align === '' ? ' *' : align;
 
   return `[* ${url}${altPart}${closing}]`;
+}
+
+function buildSpan(values: Record<string, string>): string | null {
+  const text = (values.text ?? '').trim();
+  const style = (values.style ?? '').trim();
+
+  if (text === '' || style === '') {
+    return null;
+  }
+
+  // Styl zapisuje Texy do složených závorek (`"text .{color:red}"`),
+  // takže se nedá vložit šablonou – ta by závorky spletla s placeholdery.
+  return `"${text} .{${style}}"`;
 }
 
 function renderTemplate(

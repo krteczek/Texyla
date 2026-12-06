@@ -47,10 +47,12 @@ $attributes = Texyla\editor()->getAttributes(
     <?= $attr ?>="<?= $value ?>"
 <?php endforeach ?>></textarea>
 
-<script src="Texyla/Js/config/buttons.js"></script>
-<script src="Texyla/Js/config/order.js"></script>
 <script src="Texyla/Js/texyla.js"></script>
 ```
+
+Konfigurace tlačítek, překladů i syntaxí je součástí `texyla.js` – načítá se
+jediný soubor. Ten se sám inicializuje nad každou `<textarea>`, které PHP
+připravilo atributy (`data-texyla-config`, `data-endpoint`, …).
 
 Endpoint (`texyla-endpoint.php`):
 
@@ -65,7 +67,7 @@ require __DIR__ . '/vendor/autoload.php';
 
 Viz [Texyla/doc/](Texyla/doc/):
 - [Čeština](Texyla/doc/cs/)
-- [English](Texyla/doc/en/) (coming soon)
+- [English](Texyla/doc/en/)
 
 ## Demo
 

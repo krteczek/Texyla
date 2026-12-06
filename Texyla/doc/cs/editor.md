@@ -39,6 +39,8 @@ a jejich vazbu na syntaxe (`syntax` = musí být povolené všechny,
 `allowedSyntax` z konfigurace.
 
 Pořadí určují skupiny v `button-map.json`; mezi skupinami se vkládá oddělovač.
+Tlačítka seznamů se sdružují do menu **Seznamy**: odrážky, číslovaný, římský,
+abecední a definiční.
 
 Typy tlačítek:
 
@@ -85,9 +87,9 @@ Chování:
 - `destroy()` instance otevřený dialog zavře,
 - textové pole `text` se předvyplní aktuálním výběrem; pokud ho dialog má, vložení výběr nahradí, jinak se vkládá na kurzor.
 
-Tabulka a obrázek se neskládají šablonou, ale v kódu (`dialog-forms.ts`) — tabulka potřebuje vygenerovat mřížku podle počtu řádků a sloupců a obrázek musí zarovnáním uzavřít hranatou závorku (`[* url .(popis) <]`).
+Tabulka a obrázek se neskládají šablonou, ale v kódu (`dialog-forms.ts`) — tabulka potřebuje vygenerovat mřížku podle počtu řádků a sloupců a obrázek musí zarovnáním uzavřít hranatou závorku (`[* url .(popis) <]`). Stylovaný text se skládá také v kódu: Texy zapisuje styl do složených závorek (`.{color:red}`) a šablona by je zaměnila za placeholder.
 
-Hotové dialogy: akronym, odkaz, nadpis obklopený i podtržený, tabulka, blok kódu a obrázek. Zbylé dialogy jsou v `button-map.json` připravené, ale vypnuté (`enabled: false`).
+Hotové dialogy: akronym, odkaz, nadpis obklopený i podtržený, tabulka, blok kódu, obrázek a stylovaný text. Jediný připravený, ale vypnutý dialog je `block-html` — `block/html` není v serverovém stropu (`texyla-security.json`), takže by ho endpoint nevykreslil.
 
 ### Ikona, znak, nebo text
 

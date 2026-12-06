@@ -1,4 +1,3 @@
-```markdown
 # Konfigurace
 
 Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializovatelná data** – žádné callbacky, vlastní renderery ani AST průchody.
@@ -7,11 +6,12 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
 
 ```json
 {
-    "allowedSyntax": {
-        "phrase/strong": true,
-        "phrase/em": true,
-        "heading/surrounded": true
-    },
+    "allowedSyntax": [
+        "phrase/strong",
+        "phrase/em",
+        "heading/surrounded"
+    ],
+    "warnings": [],
     "config": {
         "locale": "cs",
         "typography": true,
@@ -33,13 +33,33 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
 
 ## `allowedSyntax`
 
-Mapa `název syntaxe → bool`. Povoluje/zakazuje jednotlivé syntaxe Texy 4.
+**Seznam řetězců** – názvy povolených syntaxí Texy 4.
 
-**Klíče** odpovídají konstantám `Texy\Syntax`. Kompletní seznam najdete v `vendor/texy/texy/src/Syntax.php`.
+```json
+"allowedSyntax": ["phrase/strong", "phrase/em", "heading/surrounded"]
+```
+
+**Validace:** Každá syntaxe musí být v `Texyla/config/valid-syntax-keys.json`. Pokud není, PHP ji vyřadí a v `extract()` skončí ve `warnings`. V `apply()` skončí v `messages.error` (nebo `messages.warning`).
 
 **Důležité:** Výchozí stav po `Config::apply()` je **vše zakázáno**. Musíte explicitně povolit to, co chcete.
 
-**Pozor na závislosti:** zápis odkazu `"text":https://…` vyžaduje kromě `phrase/link` i **`phrase/span`** – bez něj Texy uvozovky pouze přetypografuje a odkaz zůstane jako text. Podobně číslovaný seznam potřebuje `list/decimal` (samotné `list` nestačí) a blok kódu `/--code … \--` potřebuje `blocks`.
+**Pozn.:** Registr `valid-syntax-keys.json` je jediný zdroj pravdy pro PHP i TypeScript. Obsahuje všechny nativní syntaxe Texy 4. Uživatelské syntaxe (mimo registr) se v Texyle nepodporují — jsou ignorovány s varováním.
+
+## `warnings`
+
+**Pole objektů** – varování z `Config::extract()`. Obsahuje neznámé syntaxe (povolené v Texy, ale ne v `valid-syntax-keys.json`).
+
+```json
+"warnings": [
+    {
+        "code": "unknown-syntax",
+        "message": "Syntaxe \"blog/mention\" je povolena ve vašem nastavení Texy, ale Texyla ji nezná. Z důvodu bezpečnosti byla ignorována.",
+        "syntax": "blog/mention"
+    }
+]
+```
+
+**Pozn.:** `warnings` jsou **jen výstup `extract()`** (pro inicializaci editoru). V requestu na endpoint se **neposílají**.
 
 ## `config`
 
@@ -55,6 +75,8 @@ Nastavení chování Texy 4. Podporované vlastnosti:
 | `headingIds` | `bool` | Generovat `id` pro nadpisy |
 | `headingIdPrefix` | `string` | Prefix pro `id` nadpisů |
 | `mergeLines` | `bool` | Slučovat řádky do odstavců |
+
+**Validace:** `headingTop` musí být 1–6. Ostatní hodnoty musí odpovídat typu.
 
 ## `htmlPolicy`
 
@@ -81,6 +103,8 @@ Buď `false` (žádné tagy), nebo objekt:
 ```
 
 Hodnota u tagu je seznam povolených atributů.
+
+**Pozn.:** Prázdné pole `[]` se v PHP serializuje jako `[]`, ale v TS se interpretuje jako prázdný objekt `{}`. To je speciální případ — prázdné `allowedTags` znamená „žádné tagy“.
 
 ## Co JSON nepodporuje
 
@@ -110,4 +134,15 @@ $html = (new Texyla\Endpoint())->render($text, $config);
 ```
 
 Tím je garantováno, že náhled i skutečné renderování používají stejnou konfiguraci.
-```
+
+## `valid-syntax-keys.json`
+
+Registr platných syntaxí Texy 4. Obsahuje **plochý seznam řetězců** – všechny nativní syntaxe Texy 4.
+
+**Cesta:** `Texyla/config/valid-syntax-keys.json`
+
+**Použití:**
+- PHP: `Config::loadValidSyntaxKeys()`
+- TS: `getValidSyntaxKeys()` (v `syntax-registry.ts`)
+
+**Údržba:** Když Texy 4 přidá novou syntaxi, doplňte ji do registru. Jinak ji Texyla odmítne (v `apply()`) nebo vyřadí s varováním (v `extract()`).

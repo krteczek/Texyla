@@ -1,0 +1,230 @@
+# Editor, toolbar and preview
+
+The JavaScript part of Texyla. Layers: `index` (public API) → `library` (instance registry)
+→ `instance` (a single instance) → `toolbar`, `actions`, `selection`, `preview`, `theme`.
+
+## Initialization
+
+```html
+<script src="Texyla/Js/texyla.js"></script>
+```
+
+After loading, the script initializes all `<textarea data-texyla-config="…">` elements
+on the page by itself. Dynamically added editors must be initialized manually:
+
+```javascript
+const editor = Texyla.init(document.querySelector('#novy-editor'));
+```
+
+`init()` is synchronous and returns the existing instance for the same textarea.
+
+## Textarea attributes
+
+| Attribute | Meaning |
+|---|---|
+| `data-texyla` | Marker for the theme CSS. PHP sends it; the instance adds it if missing. |
+| `data-texyla-config` | JSON configuration of Texy (output of `Config::toJson()`). |
+| `data-endpoint` | URL of the AJAX endpoint for the preview. Without it the preview does not work. |
+| `data-theme` | Theme name (`default`, `classic`, …). |
+| `data-assets-base` | Base path to `themes/`. Default `texyla`. |
+| `data-assets-version` | Optional asset version (`?v=…`) to avoid a stale cache. |
+
+The attributes are prepared by `Texyla\Editor::getAttributes()`.
+
+## Toolbar
+
+The toolbar is assembled **dynamically**: `button-map.json` defines the buttons
+and their binding to syntaxes (`syntax` = all of them must be enabled,
+`syntaxAny` = one is enough), and `getAvailableButtons()` filters them according to
+`allowedSyntax` from the configuration.
+
+The order is determined by the groups in `button-map.json`; a separator is inserted
+between groups. The list buttons are grouped into the **Lists** menu: bullet list,
+ordered list, Roman numerals, alphabetic, and definition list.
+
+Button types:
+
+| Type | State |
+|---|---|
+| `wrap` | Wraps the selection with a prefix and a suffix. |
+| `insert` | Inserts text at the cursor. |
+| `dialog` | Opens a dialog with fields and inserts the assembled syntax. |
+
+### Dialogs
+
+A dialog is a shared mechanism. The fields are defined in `button-map.json` under
+`dialog.fields`, and the resulting syntax is assembled by `insert.template`:
+
+```json
+{
+  "id": "link",
+  "insert": { "template": "\"{text}\":{url}" },
+  "dialog": {
+    "id": "link",
+    "fields": [
+      { "name": "text", "type": "text", "required": true },
+      { "name": "url",  "type": "url",  "required": true }
+    ]
+  }
+}
+```
+
+Field types: `text`, `url`, `number` (with `min`/`max`), `textarea`, `select` (with
+`options`), and `checkbox`.
+
+Labels are taken from the translations by convention — there is no need to write
+them into the map:
+
+| What | Key |
+|---|---|
+| dialog title | `dialog.<id>.title` |
+| field label | `dialog.<field name>` |
+| buttons | `dialog.submit`, `dialog.cancel` |
+| validation message | `dialog.required` |
+
+Behaviour:
+
+- Enter submits, Escape and a click outside the dialog cancel,
+- required fields are validated before insertion and marked with `aria-invalid`,
+- after closing, focus returns to where the dialog was invoked from,
+- `destroy()` closes an open dialog,
+- the `text` text field is pre-filled with the current selection; if the dialog has one, the insertion replaces the selection, otherwise the text is inserted at the cursor.
+
+The table and the image are not assembled from a template but in code
+(`dialog-forms.ts`) — the table needs to generate a grid according to the number of
+rows and columns, and the image must close the square bracket with its alignment
+(`[* url .(popis) <]`). Styled text is also assembled in code: Texy writes the style
+into curly braces (`.{color:red}`) and a template would mistake them for the
+placeholder.
+
+Ready-made dialogs: acronym, link, heading both surrounded and underlined, table,
+code block, image, and styled text. The only dialog that is prepared but disabled is
+`block-html` — `block/html` is not in the server ceiling (`texyla-security.json`), so
+the endpoint would not render it.
+
+### Icon, glyph, or text
+
+In `button-map.json`, every button has three optional layers:
+
+| Field | Meaning |
+|---|---|
+| `glyph` | Default glyph (e.g. `B`, `▦`, `→`) – independent of the theme. `null` = none. |
+| `icon` | File name in `themes/<theme>/icons/` – optional. |
+| `labelKey` | Text label from the translations – used when there is neither a glyph nor an icon. |
+
+The instance renders **both the icon and the glyph** and leaves the decision to CSS:
+
+```css
+/* default: glyphs */       .texyla-toolbar__icon { display: none; }
+/* classic: icons */        .texyla-theme-classic .texyla-toolbar__icon  { display: block; }
+                            .texyla-theme-classic .texyla-toolbar__glyph { display: none; }
+```
+
+When a button has no icon (or the icon fails to load), it gets the `data-no-icon`
+attribute and its glyph is displayed. A theme therefore does not need a complete
+icon set and is still usable.
+
+The accessible name is carried by the `aria-label` from `titleKey`; both the glyph
+and the icon are decoration (`aria-hidden`, and an empty `alt`, respectively).
+
+### Menu in the toolbar
+
+Buttons that have `menu` filled in `button-map.json` are not spread out flat — they
+are grouped into a drop-down menu. The trigger carries the glyph of the first
+available item and an arrow.
+
+Behaviour: a click opens the panel, Escape or a click outside closes it, and at most
+one menu is open at a time. After `destroy()`, open menus are closed. The panel has
+`role="menu"`, the items have `role="menuitem"`, and the trigger has `aria-haspopup` /
+`aria-expanded`.
+
+### Errors and about
+
+On the right side of the toolbar there are two status buttons:
+
+- **errors** (⚠ with a count) — shown only when the instance has any errors or warnings; clicking opens a list with severity, code, and text,
+- **about** (the Texyla logo) — version, links to the documentation and to `texyla.krteczek.com`.
+
+Both use the same dialog mechanism as the actions, so they close the same way
+(Escape, a click outside, the button).
+
+## Preview
+
+The preview is below the textarea and is toggled with the `.texyla-preview-btn` button.
+
+- The button switches between editor ↔ preview; in preview mode both the textarea and the toolbar are hidden.
+- A request is sent on every switch to the preview, not while typing.
+  The preview therefore does not refresh itself — a refresh is always requested.
+- While loading, the button is locked and the panel shows “Loading…”.
+- Empty HTML is displayed as “No content”.
+- Below the rendered HTML there is a collapsible “Source HTML” (`.texyla-preview-source`), so you can see exactly what the endpoint returned.
+- An error (HTTP, invalid JSON, invalid contract, `success: false`)
+  is displayed in the panel as `.texyla-error`; **the textarea content remains untouched**.
+- A stale response is discarded, and after `destroy()` the preview does not touch the DOM.
+
+A programmatic content change does not refresh the preview:
+
+```javascript
+editor.setValue('New content');
+editor.refreshPreview();   // explicit request for a new preview
+```
+
+`refreshPreview()` only creates a preview and renders it into the panel; it does not
+switch the mode.
+
+Communication with the server (`endpoint-client`) is separate from rendering
+(`preview`), so both can be tested independently.
+
+## Classes and themes
+
+The instance creates this structure:
+
+```html
+<div class="texyla-wrap texyla-theme-classic">
+    <div class="texyla-toolbar" role="toolbar">
+        <button class="texyla-toolbar__btn" data-button-id="bold" aria-label="Bold">
+            <img class="texyla-toolbar__icon" alt="">
+            <span class="texyla-toolbar__glyph" aria-hidden="true">B</span>
+        </button>
+        <span class="texyla-toolbar__separator" aria-hidden="true"></span>
+        <button class="texyla-toolbar__btn texyla-toolbar__btn--text">…</button>
+    </div>
+    <textarea data-texyla="1" …></textarea>
+    <button class="texyla-preview-btn">Preview</button>
+    <div class="texyla-preview" hidden>
+        <div class="texyla-preview-rendered">…</div>
+    </div>
+</div>
+```
+
+The theme is applied in two ways:
+
+1. with the `texyla-theme-<name>` class on the wrapper,
+2. by loading `CSS` from `<assets-base>/themes/<name>/theme.css` (once per page;
+   if the same file is already in the HTML statically, nothing is inserted).
+
+Icons are loaded from `<assets-base>/themes/<name>/icons/`.
+
+### Themes in the package
+
+| Theme | Buttons | Note |
+|---|---|---|
+| `default` | glyphs | no assets, default |
+| `classic` | PNG icons | the look of the original Texyla by Jan Marek; the glyph serves as a fallback |
+| `modern` | glyphs | no assets, light and dark mode (`prefers-color-scheme`) |
+| `classic1` | — | backup copy, does not change |
+
+A theme only affects appearance, never functionality. A new theme:
+
+1. create `Texyla/themes/moje/theme.css`,
+2. set `data-theme="moje"`.
+
+A theme can use custom icons (and hide the glyphs), or have no assets at all and let
+the glyphs draw — the two CSS rules described above are enough.
+
+## Errors and warnings
+
+The instance collects errors and warnings (`getErrors()`). The source (`source`)
+distinguishes `config`, `endpoint`, `texy`, `instance`, and `external`. Messages from
+PHP are reflected in the list at initialization (configuration warnings) and after
+every preview request.

@@ -122,6 +122,35 @@ describe('menu v toolbaru', () => {
     editor.destroy();
   });
 
+  it('římský, abecední a definiční seznam vloží správnou syntaxi', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    const cases = [
+      ['list-roman', 'I. text'],
+      ['list-alpha', 'a) text'],
+      ['list-definition', 'term:\n  - text'],
+    ] as const;
+
+    for (const [id, expected] of cases) {
+      ta.value = 'text';
+      ta.selectionStart = 0;
+      ta.selectionEnd = 4;
+
+      trigger().click();
+      (
+        document.querySelector(
+          `.texyla-toolbar__menu-item[data-button-id="${id}"]`,
+        ) as HTMLElement
+      ).click();
+
+      expect(ta.value).toBe(expected);
+    }
+
+    editor.destroy();
+  });
+
   it('Escape panel zavře', async () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea();

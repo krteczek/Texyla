@@ -271,14 +271,12 @@ To platí pro:
 
 Pozdní asynchronní odpověď nesmí změnit DOM ukončené instance ani přepsat novější výsledek náhledu.
 
-## 12. Otevřené body
+## 12. Stav otevřených bodů
 
-Před implementací zbývá dopracovat:
-
-1. Přesný návratový formát `initAll()` a strukturu chybových informací.
-2. Způsob identifikace konkrétní textarea při chybě `initAll()`.
-3. Chování při opakovaném `init()` nad textareou, jejíž předchozí inicializace skončila chybou.
-4. Technický způsob obnovení původních atributů, stylů a tříd tak, aby Texyla nepřepsala změny okolní aplikace.
+1. `initAll()` vrací pole vytvořených instancí; chyby z hromadné inicializace sbírá `getGlobalErrors()`.
+2. Chyba `INIT_FAILED` zatím nenese odkaz na konkrétní textareu — je jen v `console.error`. Zbývá doplnit pole s prvkem.
+3. Opakovaný `init()` po neúspěšné inicializaci zkouší inicializaci znovu; neúspěšná instance se z evidence odstraní.
+4. `destroy()` vrátí textareu na původní místo a odstraní jen atribut `data-texyla`, který sám přidal; třídy ani styly textarey nemění.
 
 ---
 

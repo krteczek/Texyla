@@ -295,10 +295,7 @@
         menu: "more-format",
         type: "dialog",
         syntax: ["phrase/span"],
-        enabled: false,
-        insert: {
-          template: '"{text} .{style}"'
-        },
+        enabled: true,
         dialog: {
           id: "span",
           fields: [
@@ -539,7 +536,7 @@
         menu: "lists",
         type: "wrap",
         syntax: ["list/roman"],
-        enabled: false,
+        enabled: true,
         insert: {
           before: "I. ",
           after: "",
@@ -556,7 +553,7 @@
         menu: "lists",
         type: "wrap",
         syntax: ["list/alpha"],
-        enabled: false,
+        enabled: true,
         insert: {
           before: "a) ",
           after: "",
@@ -573,7 +570,7 @@
         menu: "lists",
         type: "wrap",
         syntax: ["list/definition"],
-        enabled: false,
+        enabled: true,
         insert: {
           before: "term:\n  - ",
           after: "",
@@ -953,6 +950,7 @@
       "dialog.table.title": "Tabulka",
       "dialog.block-code.title": "Blok k\xF3du",
       "dialog.image.title": "Obr\xE1zek",
+      "dialog.span.title": "Text s vlastn\xEDm stylem",
       "errors.title": "Chyby a varov\xE1n\xED",
       "errors.empty": "\u017D\xE1dn\xE9 chyby.",
       "errors.error": "Chyba",
@@ -1086,6 +1084,7 @@
       "dialog.table.title": "Table",
       "dialog.block-code.title": "Code block",
       "dialog.image.title": "Image",
+      "dialog.span.title": "Text with a custom style",
       "errors.title": "Errors and warnings",
       "errors.empty": "No errors.",
       "errors.error": "Error",
@@ -1331,6 +1330,8 @@
         return buildTable(values);
       case "image":
         return buildImage(values);
+      case "span":
+        return buildSpan(values);
       default:
         return renderTemplate(button.insert?.template, values);
     }
@@ -1365,6 +1366,14 @@
     const altPart = alt === "" ? "" : ` .(${alt})`;
     const closing = align === "" ? " *" : align;
     return `[* ${url}${altPart}${closing}]`;
+  }
+  function buildSpan(values) {
+    const text = (values.text ?? "").trim();
+    const style = (values.style ?? "").trim();
+    if (text === "" || style === "") {
+      return null;
+    }
+    return `"${text} .{${style}}"`;
   }
   function renderTemplate(template, values) {
     if (template === void 0 || template === "") {

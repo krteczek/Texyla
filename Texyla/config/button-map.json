@@ -185,10 +185,7 @@
       "menu": "more-format",
       "type": "dialog",
       "syntax": ["phrase/span"],
-      "enabled": false,
-      "insert": {
-        "template": "\"{text} .{style}\""
-      },
+      "enabled": true,
       "dialog": {
         "id": "span",
         "fields": [
@@ -423,7 +420,7 @@
       "menu": "lists",
       "type": "wrap",
       "syntax": ["list/roman"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "before": "I. ",
         "after": "",
@@ -440,7 +437,7 @@
       "menu": "lists",
       "type": "wrap",
       "syntax": ["list/alpha"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "before": "a) ",
         "after": "",
@@ -457,7 +454,7 @@
       "menu": "lists",
       "type": "wrap",
       "syntax": ["list/definition"],
-      "enabled": false,
+      "enabled": true,
       "insert": {
         "before": "term:\n  - ",
         "after": "",

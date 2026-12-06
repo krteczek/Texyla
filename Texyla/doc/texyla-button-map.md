@@ -1,10 +1,6 @@
-
+# Texyla – mapování funkcí editoru a syntaxe Texy 4
 
 Je to pracovní technická dokumentace k mapování syntaxe Texy 4 na funkce editoru. Není to ADR – tedy záznam jednoho definitivního architektonického rozhodnutí. Je to podklad, ke kterému se budeme vracet při návrhu i implementaci.
-
-Zatím ho připravím jako samostatný dokument. Do GitHubu ho bez tvého výslovného souhlasu zapisovat nebudu.
-
-# Texyla – mapování funkcí editoru a syntaxe Texy 4
 
 **Stav dokumentu:** pracovní technická specifikace
 **Projekt:** Texyla
@@ -635,4 +631,5 @@ Při každém novém auditu je nutné vycházet z aktuální větve `main`, niko
 ---
 
 **Závěrečný princip:** Texy určuje, co lze použít. Texyla určuje, jak pohodlně to uživatel použije. Téma určuje, jak to bude vypadat.
+
 

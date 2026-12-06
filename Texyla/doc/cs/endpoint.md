@@ -1,3 +1,5 @@
+# Endpoint
+
 ## `Texyla\Endpoint`
 
 HTTP endpoint pro AJAX náhled.

@@ -5,7 +5,7 @@ Texyla je PHP/JavaScript knihovna pro práci s formátovacím jazykem Texy! 4.
 ## Jazyky
 
 - [Čeština](cs/) – kompletní dokumentace
-- [English](en/) – coming soon
+- [English](en/) – překlad dokumentace
 
 ## Rychlý start
 
@@ -17,4 +17,6 @@ Viz [Demo](../../demo.php).
 - [JSON kontrakt](cs/json-contract.md) – komunikace JS ↔ PHP
 - [Konfigurace](cs/configuration.md) – jak nastavit Texy přes JSON
 - [Editor a toolbar](cs/editor.md) – JS část, tlačítka, témata
+- [Endpoint](cs/endpoint.md) – HTTP endpoint pro náhled
+- [Životní cyklus](cs/lifecycle.md) – inicializace, ukončení a izolace instancí
 - [Bezpečnost](cs/security.md) – `TEXYLA_ENTRY`, bezpečný režim

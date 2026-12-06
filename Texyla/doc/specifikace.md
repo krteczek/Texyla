@@ -259,15 +259,17 @@ Finální rozdělení vznikne až po dokončení návrhu chování a datových r
 
 ## 13. Co zbývá dopracovat
 
-Před implementací je nutné upřesnit:
+Všechny body z dřívější verze specifikace jsou rozhodnuté:
 
-1. Distribuční formát JavaScriptu – IIFE, UMD nebo ES modul.
-2. Datový formát definic tlačítek a akcí.
-3. Kompletní mapu syntaxí a jejich závislostí.
-4. Datový kontrakt dialogů.
-5. Přesný kontrakt chyb a hromadné inicializace.
-6. Přesný kontrakt komunikace s PHP endpointem.
-7. Způsob načítání témat při více instancích.
+1. Distribuční formát: jeden IIFE bundle `Texyla/Js/texyla.js`.
+2. Definice tlačítek: `Texyla/config/button-map.json`.
+3. Mapa syntaxí: `Texyla/config/valid-syntax-keys.json`.
+4. Dialogy: `dialog.fields` a `insert.template`, viz `doc/cs/editor.md`.
+5. Chyby a hromadná inicializace: `getErrors()` a `getGlobalErrors()`.
+6. Komunikace s endpointem: `doc/cs/json-contract.md`.
+7. Témata: `themes/<název>/theme.css` a atribut `data-theme`.
+
+Zbývá jen `block-html`: tlačítko je připravené, ale `block/html` není v serverovém stropu.
 
 ## 14. Pracovní postup
 

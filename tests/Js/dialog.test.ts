@@ -18,6 +18,7 @@ const VALID_CONFIG = {
     'heading/surrounded',
     'heading/underlined',
     'block/code',
+    'phrase/span',
   ],
   warnings: [],
   config: {
@@ -123,6 +124,34 @@ describe('dialogy', () => {
     await flush();
 
     expect(ta.value).toBe('"Texy":https://texy.info');
+    expect(dialog()).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('dialog stylovaného textu vloží span se stylem', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    (document.querySelector('[data-menu-id="more-format"]') as HTMLElement).click();
+    (
+      document.querySelector(
+        '.texyla-toolbar__menu-item[data-button-id="span"]',
+      ) as HTMLElement
+    ).click();
+
+    expect(dialog()?.querySelector('.texyla-dialog__title')?.textContent).toBe(
+      'Text s vlastním stylem',
+    );
+
+    const [text, style] = inputs();
+    text!.value = 'text';
+    style!.value = 'color:red';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('"text .{color:red}"');
     expect(dialog()).toBeNull();
 
     editor.destroy();
