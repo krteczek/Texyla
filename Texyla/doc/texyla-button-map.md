@@ -170,7 +170,7 @@ Samotná existence `buttons-map.js` neznamená, že ji editor skutečně použí
 
 **Je nutné sjednotit mechanismus tak, aby vykreslování toolbaru vycházelo z jedné deklarativní mapy akcí a skutečné konfigurace Texy.**
 
-Před implementací je nutné znovu ověřit aktuální načítání JavaScriptových souborů v `demo.php`.
+Před implementací je nutné znovu ověřit aktuální načítání JavaScriptových souborů v `public/index.php`.
 
 ## 5. Pravidla vyhodnocování syntaxe
 
@@ -600,7 +600,7 @@ Před finální implementací je nutné ověřit syntaxi proti skutečně použ�
 - Přesné šablony pro všechny dialogy.
 - Chování modifikátorů při vkládání.
 - Přesné mapování ikon na akce.
-- Aktuální načítání všech souborů mapy v `demo.php`.
+- Aktuální načítání všech souborů mapy v `public/index.php`.
 - Přesná verze Texy instalovaná v prostředí.
 
 ### Zatím nerozhodnuto

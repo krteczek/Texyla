@@ -66,3 +66,14 @@ require __DIR__ . '/vendor/autoload.php';
 ```
 
 This prevents direct HTTP access to the package's PHP files.
+
+**It does not replace correct placement, though.** The library (`Texyla/PHP/`)
+does not belong in the document root; only the endpoint and static assets are
+public. The document root should point to `public/` (or another directory that
+contains only public files).
+
+## Placement
+
+The endpoint is part of the host application. It can live anywhere the
+application exposes it — in this repository it is `public/endpoint.php`. The
+library is loaded from `vendor/autoload.php` outside the document root.

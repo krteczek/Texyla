@@ -60,3 +60,13 @@ require __DIR__ . '/vendor/autoload.php';
 ```
 
 To zabraňuje přímému HTTP přístupu k PHP souborům balíčku.
+
+**Nenahrazuje však správné umístění.** Knihovna (`Texyla/PHP/`) do webrootu
+nepatří; veřejný je pouze endpoint a statické assety. Document root by měl
+mířit na `public/` (nebo jiný adresář, který obsahuje jen veřejné soubory).
+
+## Umístění
+
+Endpoint je součástí hostitelské aplikace. Může ležet kdekoli, kde ho aplikace
+zpřístupní – v tomto repu je to `public/endpoint.php`. Knihovna se načítá
+z `vendor/autoload.php` mimo webroot.

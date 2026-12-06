@@ -1,4 +1,3 @@
-```markdown
 # Texyla
 
 PHP/JavaScript editor a náhled pro formátovací jazyk [Texy! 4](https://texy.deegee.dev).
@@ -24,7 +23,28 @@ composer require texy/texyla
 
 (V budoucnu – balíček zatím není na Packagistu.)
 
+## Struktura projektu
+
+```
+texyla/
+├── Texyla/       knihovna: PHP, JavaScript, konfigurace, témata
+├── public/       jediný veřejný webroot
+│   ├── index.php     demo
+│   ├── endpoint.php  AJAX endpoint
+│   └── assets/       generované veřejné assety
+├── demo/         podpůrné soubory dema (mimo webroot)
+├── tests/
+└── vendor/
+```
+
+Document root webserveru musí mířit na `public/`. `Texyla/`, `vendor/`,
+`tests/` ani `demo/` nesmí být přes HTTP dostupné.
+
 ## Rychlý start
+
+Knihovna se neinstaluje do webrootu. Do veřejného docrootu patří jen její
+statické assety (`texyla.js`, `themes/`, `texyla.png`) a HTTP endpoint, který
+dodá hostitelská aplikace.
 
 ```php
 <?php
@@ -37,9 +57,9 @@ $texy->allowedSyntax['phrase/em'] = true;
 
 $attributes = Texyla\editor()->getAttributes(
     $texy,
-    'texyla-endpoint.php',
-    'default',
-    'Texyla',
+    'texyla-endpoint.php',  // URL endpointu
+    'default',              // téma
+    'assets',               // veřejná URL cesta k assetům
 );
 ?>
 
@@ -47,12 +67,14 @@ $attributes = Texyla\editor()->getAttributes(
     <?= $attr ?>="<?= $value ?>"
 <?php endforeach ?>></textarea>
 
-<script src="Texyla/Js/texyla.js"></script>
+<script src="assets/texyla.js"></script>
 ```
 
-Konfigurace tlačítek, překladů i syntaxí je součástí `texyla.js` – načítá se
-jediný soubor. Ten se sám inicializuje nad každou `<textarea>`, které PHP
-připravilo atributy (`data-texyla-config`, `data-endpoint`, …).
+`$assetsBaseUrl` je **URL cesta, ne cesta na disku** – musí odpovídat tomu,
+kam aplikace assety publikovala. Konfigurace tlačítek, překladů i syntaxí je
+součástí `texyla.js`; načítá se jediný soubor a ten se sám inicializuje nad
+každou `<textarea>`, které PHP připravilo atributy (`data-texyla-config`,
+`data-endpoint`, …).
 
 Endpoint (`texyla-endpoint.php`):
 
@@ -63,19 +85,37 @@ require __DIR__ . '/vendor/autoload.php';
 (new Texyla\Endpoint())->handle();
 ```
 
+## Demo
+
+`public/` je document root. Demo spustíte například takto:
+
+```bash
+npm install
+npm run build
+php -S localhost:8000 -t public
+```
+
+a otevřete `http://localhost:8000/`. Build generuje `public/assets/` z knihovny
+v `Texyla/`; zdroj pravdy zůstává v knihovně.
+
+## Vývoj
+
+```bash
+npm run typecheck
+npm test
+npm run build
+
+composer stan
+composer test
+```
+
 ## Dokumentace
 
 Viz [Texyla/doc/](Texyla/doc/):
+
 - [Čeština](Texyla/doc/cs/)
 - [English](Texyla/doc/en/)
-
-## Demo
-
-- `demo.php` – základní demo s profily
-- `demoTexyCleaner.php` – bezpečný režim
-- `demoTexyProfiles.php` – ukázka více profilů
 
 ## Licence
 
 MIT
-```

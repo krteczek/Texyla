@@ -9,7 +9,7 @@ Texyla je PHP/JavaScript knihovna pro práci s formátovacím jazykem Texy! 4.
 
 ## Rychlý start
 
-Viz [Demo](../../demo.php).
+Viz [Demo](../../public/index.php) – document root je `public/`.
 
 ## Struktura dokumentace
 

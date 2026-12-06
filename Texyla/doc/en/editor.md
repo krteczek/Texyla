@@ -6,8 +6,11 @@ The JavaScript part of Texyla. Layers: `index` (public API) → `library` (insta
 ## Initialization
 
 ```html
-<script src="Texyla/Js/texyla.js"></script>
+<script src="assets/texyla.js"></script>
 ```
+
+`assets` is the public URL path where the application publishes `texyla.js`
+and `themes/`; in this repository the build generates it into `public/assets/`.
 
 After loading, the script initializes all `<textarea data-texyla-config="…">` elements
 on the page by itself. Dynamically added editors must be initialized manually:
@@ -26,7 +29,7 @@ const editor = Texyla.init(document.querySelector('#novy-editor'));
 | `data-texyla-config` | JSON configuration of Texy (output of `Config::toJson()`). |
 | `data-endpoint` | URL of the AJAX endpoint for the preview. Without it the preview does not work. |
 | `data-theme` | Theme name (`default`, `classic`, …). |
-| `data-assets-base` | Base path to `themes/`. Default `texyla`. |
+| `data-assets-base` | Public URL path to the assets (`themes/`, icons). Default `texyla`. |
 | `data-assets-version` | Optional asset version (`?v=…`) to avoid a stale cache. |
 
 The attributes are prepared by `Texyla\Editor::getAttributes()`.

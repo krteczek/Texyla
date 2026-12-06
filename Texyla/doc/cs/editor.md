@@ -6,8 +6,11 @@ JavaScriptová část Texyly. Vrstvy: `index` (veřejné API) → `library` (evi
 ## Inicializace
 
 ```html
-<script src="Texyla/Js/texyla.js"></script>
+<script src="assets/texyla.js"></script>
 ```
+
+`assets` je veřejná URL cesta, na kterou aplikace publikuje `texyla.js`
+a `themes/`; v tomto repu ji generuje build do `public/assets/`.
 
 Po načtení skript sám inicializuje všechny `<textarea data-texyla-config="…">`
 ve stránce. Dynamicky přidané editory se inicializují ručně:
@@ -26,7 +29,7 @@ const editor = Texyla.init(document.querySelector('#novy-editor'));
 | `data-texyla-config` | JSON konfigurace Texy (výstup `Config::toJson()`). |
 | `data-endpoint` | URL AJAX endpointu pro náhled. Bez něj náhled nefunguje. |
 | `data-theme` | Název tématu (`default`, `classic`, …). |
-| `data-assets-base` | Základní cesta k `themes/`. Výchozí `texyla`. |
+| `data-assets-base` | Veřejná URL cesta k assetům (`themes/`, ikony). Výchozí `texyla`. |
 | `data-assets-version` | Volitelná verze assetů (`?v=…`) proti zastaralé cache. |
 
 Atributy připraví `Texyla\Editor::getAttributes()`.

@@ -20,12 +20,14 @@ Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atribut
 
 `$assetsVersion` je nepovinná verze assetů: připojí se jako `?v=…` k CSS tématu i k ikonám, aby prohlížeč po úpravě tématu nesáhl po staré kopii z cache. V praxi se předává čas změny souboru (`filemtime`).
 
+`$assetsBaseUrl` je **veřejná URL cesta**, na které hostitelská aplikace assety servíruje – nikoli cesta na disku. Musí odpovídat umístění `texyla.js`, `themes/` a `texyla.png` v docrootu (například `assets`).
+
 ```php
 $attributes = Texyla\editor()->getAttributes(
     $texy,                  // instance Texy\Texy
-    'demo-endpoint.php',    // URL AJAX endpointu
+    'texyla-endpoint.php',  // URL AJAX endpointu
     'default',              // téma
-    'Texyla',               // základní cesta k assetům (JS, CSS)
+    'assets',               // veřejná URL cesta k assetům
 );
 ```
 
@@ -44,7 +46,7 @@ Použití v šabloně:
 | `$texy` | `Texy\Texy` | Instance Texy, ze které se extrahuje konfigurace |
 | `$endpoint` | `string` | URL AJAX endpointu (musí být veřejně dostupný) |
 | `$theme` | `string` | Název tématu (`default`, `classic`, …) |
-| `$assetsBaseUrl` | `string` | Základní cesta k `themes/`, `Js/` |
+| `$assetsBaseUrl` | `string` | Veřejná URL cesta k assetům (`themes/`, `texyla.js`, `texyla.png`) |
 
 **Vrací:** `array<string, string>` – atributy `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base`.
 
