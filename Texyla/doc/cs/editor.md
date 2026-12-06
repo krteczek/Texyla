@@ -130,7 +130,7 @@ Chování: klik otevře panel, Escape nebo klik mimo zavře, otevřené je vždy
 Vpravo v toolbaru jsou dvě stavová tlačítka:
 
 - **chyby** (⚠ s počtem) — zobrazí se, jen když instance nějaké chyby nebo varování má; klik otevře seznam se závažností, kódem a textem,
-- **o aplikaci** (logo Texyly) — verze, odkazy na dokumentaci a na `texyla.krteczek.com`.
+- **o aplikaci** (logo Texyly) — verze, odkazy na dokumentaci a na `texyla.krteczek.cz`.
 
 Obě používají stejný dialogový mechanismus jako akce, takže se zavírají stejně (Escape, klik mimo, tlačítko).
 

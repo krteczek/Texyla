@@ -27,7 +27,8 @@ jobs:
         name: Distribuční balíček
         run: |
           rm -rf var/package
-          COMPOSER_ROOT_VERSION=1.0.0 composer archive --format=zip --dir=var/package
+          COMPOSER_ROOT_VERSION="$(php -r "echo json_decode(file_get_contents('package.json'))->version;")" \
+            composer archive --format=zip --dir=var/package
           php scripts/check-package.php
 
   js:

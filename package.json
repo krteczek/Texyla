@@ -1,6 +1,6 @@
 {
   "name": "texyla",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Texyla editor — nová JavaScriptová část",
   "type": "module",
   "private": true,

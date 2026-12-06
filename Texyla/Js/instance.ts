@@ -593,7 +593,7 @@ export class Instance implements TexylaEditor {
         version: VERSION,
         logoUrl: assetUrl(this.assetsBase, 'texyla.png', this.assetsVersion),
         docs,
-        website: 'https://texyla.krteczek.com',
+        website: 'https://texyla.krteczek.cz',
       }),
       closeLabel: translations['about.close'] ?? 'Close',
     });

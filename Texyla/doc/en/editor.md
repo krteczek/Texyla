@@ -146,7 +146,7 @@ one menu is open at a time. After `destroy()`, open menus are closed. The panel 
 On the right side of the toolbar there are two status buttons:
 
 - **errors** (⚠ with a count) — shown only when the instance has any errors or warnings; clicking opens a list with severity, code, and text,
-- **about** (the Texyla logo) — version, links to the documentation and to `texyla.krteczek.com`.
+- **about** (the Texyla logo) — version, links to the documentation and to `texyla.krteczek.cz`.
 
 Both use the same dialog mechanism as the actions, so they close the same way
 (Escape, a click outside, the button).

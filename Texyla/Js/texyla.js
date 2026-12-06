@@ -2167,7 +2167,7 @@
   }
 
   // Texyla/Js/version.ts
-  var VERSION = "1.0.0";
+  var VERSION = "1.0.1";
 
   // Texyla/Js/preview.ts
   var PreviewView = class {
@@ -2747,7 +2747,7 @@
           version: VERSION,
           logoUrl: assetUrl(this.assetsBase, "texyla.png", this.assetsVersion),
           docs,
-          website: "https://texyla.krteczek.com"
+          website: "https://texyla.krteczek.cz"
         }),
         closeLabel: translations["about.close"] ?? "Close"
       });

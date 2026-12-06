@@ -134,7 +134,7 @@ describe('dialog o aplikaci', () => {
       '.texyla-about__website a',
     ) as HTMLAnchorElement;
 
-    expect(website.getAttribute('href')).toBe('https://texyla.krteczek.com');
+    expect(website.getAttribute('href')).toBe('https://texyla.krteczek.cz');
 
     editor.destroy();
   });
