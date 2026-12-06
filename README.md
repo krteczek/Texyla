@@ -40,6 +40,11 @@ texyla/
 Document root webserveru musí mířit na `public/`. `Texyla/`, `vendor/`,
 `tests/` ani `demo/` nesmí být přes HTTP dostupné.
 
+Composer balíček obsahuje jen knihovnu: `Texyla/` (bez TypeScript zdrojů,
+source mapy a interních specifikací), `composer.json`, `README.md` a `LICENSE`.
+Demo, testy ani vývojové nástroje do něj nepatří. Ověří to
+`php scripts/check-package.php`.
+
 ## Rychlý start
 
 Knihovna se neinstaluje do webrootu. Do veřejného docrootu patří jen její
@@ -107,6 +112,10 @@ npm run build
 
 composer stan
 composer test
+
+# kontrola distribučního balíčku
+composer archive --format=zip --dir=var/package
+php scripts/check-package.php
 ```
 
 ## Dokumentace
