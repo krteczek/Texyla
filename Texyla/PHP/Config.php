@@ -136,6 +136,78 @@ final class Config
     }
 
     /**
+     * Cache pro loadEndpointContentType().
+     *
+     * @var array{request: string, response: string}|null
+     */
+    private static ?array $endpointContentTypeCache = null;
+
+    /**
+     * Načte Content-Type hlavičky pro endpoint.
+     *
+     * @return array{request: string, response: string}
+     *
+     * @throws \RuntimeException při chybě načtení nebo neplatné struktuře
+     */
+    public static function loadEndpointContentType(): array
+    {
+        if (self::$endpointContentTypeCache !== null) {
+            return self::$endpointContentTypeCache;
+        }
+
+        $path = __DIR__ . '/../config/endpoint-content-type.json';
+        $raw = @file_get_contents($path);
+
+        if ($raw === false) {
+            throw new \RuntimeException(
+                sprintf('Nelze načíst content-type: %s', $path),
+            );
+        }
+
+        try {
+            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \RuntimeException(
+                sprintf('Neplatný JSON v content-type: %s', $e->getMessage()),
+                0,
+                $e,
+            );
+        }
+
+        if (!is_array($data)) {
+            throw new \RuntimeException(
+                'content-type.json musí být objekt.',
+            );
+        }
+
+        if (!isset($data['request'], $data['response'])) {
+            throw new \RuntimeException(
+                'content-type.json musí obsahovat "request" a "response".',
+            );
+        }
+
+        $request = $data['request'];
+        $response = $data['response'];
+
+        if (!is_string($request)) {
+            throw new \RuntimeException(
+                'content-type.json: "request" musí být řetězec.',
+            );
+        }
+
+        if (!is_string($response)) {
+            throw new \RuntimeException(
+                'content-type.json: "response" musí být řetězec.',
+            );
+        }
+
+        self::$endpointContentTypeCache = [
+            'request' => $request,
+            'response' => $response,
+        ];
+        return self::$endpointContentTypeCache;
+    }        
+    /**
      * Zjistí, zda existuje konfigurace v adresáři aplikace.
      *
      * @throws \RuntimeException při neplatné hodnotě TEXYLA_CONFIG_DIR

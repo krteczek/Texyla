@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Texyla;
 
-use stdClass;
 use Texy\Texy;
 use Texyla\Http\PhpInputStream;
+use Texyla\Http\PhpRequestContext;
 use Texyla\Http\PhpResponseEmitter;
 use Texyla\Http\RequestBodyReader;
+use Texyla\Http\RequestContext;
 use Texyla\Http\ResponseEmitter;
 
 if (!defined('TEXYLA_ENTRY')) {
@@ -21,15 +22,13 @@ final class Endpoint
     private const CONTRACT_VERSION = 1;
 
     /**
-     * @param array<string, mixed>|null $serverConfig Serverový strop ve
-     *        stejném tvaru jako konfigurace instance. Null znamená
-     *        "použij výchozí strop z Texyla/config/texyla-security.json";
-     *        prázdné pole znamená "žádný strop".
+     * @param array<string, mixed>|null $serverConfig
      */
     public function __construct(
         private readonly RequestBodyReader $input = new PhpInputStream(),
         private readonly ResponseEmitter $output = new PhpResponseEmitter(),
-        private readonly ?array $serverConfig = null,
+        private readonly RequestContext $context = new PhpRequestContext(),
+        private ?array $serverConfig = null,
     ) {
     }
 
@@ -49,6 +48,34 @@ final class Endpoint
 
         try {
             $securityConfig = SecurityConfiguration::fromConstants();
+
+            // Načíst defaultní server config, pokud není zadán.
+            if ($this->serverConfig === null) {
+                $this->serverConfig = Config::loadServerConfig();
+            }
+
+            // 1. Kontrola metody.
+            if ($this->context->getMethod() !== 'POST') {
+                $this->emitError(
+                    405,
+                    'METHOD_NOT_ALLOWED',
+                    'Only POST is allowed.',
+                    $messages,
+                );
+                return;
+            }
+
+            // 2. Kontrola Content-Type.
+            $contentTypes = Config::loadEndpointContentType();
+            if ($this->context->getContentType() !== $contentTypes['request']) {
+                $this->emitError(
+                    415,
+                    'UNSUPPORTED_MEDIA_TYPE',
+                    sprintf('Content-Type must be "%s".', $contentTypes['request']),
+                    $messages,
+                );
+                return;
+            }
 
             $raw = $this->input->read();
 
@@ -77,16 +104,9 @@ final class Endpoint
                 return;
             }
 
-            // Text z bílých znaků nemá co renderovat – konfiguraci
-            // nemá smysl validovat ani stropovat.
-            if (trim($request->text) === '') {
-                $this->emitSuccess('', $messages);
-                return;
-            }
-
             $html = $this->renderWithMessages(
                 $request->text,
-                $this->constrainConfig($request->texyConfig, $messages),
+                $request->texyConfig,
                 $messages,
             );
 
@@ -126,57 +146,10 @@ final class Endpoint
             'warning' => [],
         ];
 
-        return $this->renderWithMessages(
-            $text,
-            $texyConfig,
-            $messages,
-        );
+        return $this->renderWithMessages($text, $texyConfig, $messages);
     }
 
     /**
-     * Aplikuje serverový strop na klientskou konfiguraci.
-     *
-     * Strop může jen zúžit, nikdy rozšířit. Co omezil, ohlásí jako
-     * varování, aby klient věděl, že náhled neodpovídá jeho požadavku.
-     *
-     * @param array<string, mixed> $texyConfig
-     * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
-     * } $messages
-     *
-     * @return array<string, mixed>
-     */
-    private function constrainConfig(
-        array $texyConfig,
-        array &$messages,
-    ): array {
-        $serverConfig = $this->serverConfig ?? Config::loadServerConfig();
-
-        if ($serverConfig === []) {
-            return $texyConfig;
-        }
-
-        $constrained = Config::constrain(
-            $texyConfig,
-            $serverConfig,
-        );
-
-        $messages['error'] = array_merge(
-            $messages['error'],
-            $constrained['messages']['error'],
-        );
-        $messages['warning'] = array_merge(
-            $messages['warning'],
-            $constrained['messages']['warning'],
-        );
-
-        return $constrained['config'];
-    }
-
-    /**
-     * Vyrenderuje text a předá zprávy o konfiguraci volajícímu.
-     *
      * @param array<string, mixed> $texyConfig
      * @param array{
      *     error: list<array{code: string, message: string}>,
@@ -188,23 +161,28 @@ final class Endpoint
         array $texyConfig,
         array &$messages,
     ): string {
-        if ($text === '') {
+        // Prázdný text (i jen bílé znaky) — vrátíme prázdné HTML bez spuštění Texy.
+        if (trim($text) === '') {
             return '';
         }
 
         $texy = new Texy();
 
-        $applyMessages = Config::apply($texy, $texyConfig);
+        // Serverový strop.
+        if ($this->serverConfig !== null && $this->serverConfig !== []) {
+            $constrained = Config::constrain($texyConfig, $this->serverConfig);
+            $texyConfig = $constrained['config'];
+            $messages = $constrained['messages'];
+        }
 
-        // Zprávy se sčítají – nesmí přepsat varování serverového stropu.
-        $messages['error'] = array_merge(
-            $messages['error'],
-            $applyMessages['error'],
-        );
-        $messages['warning'] = array_merge(
-            $messages['warning'],
-            $applyMessages['warning'],
-        );
+        $applied = Config::apply($texy, $texyConfig);
+
+        foreach ($applied['error'] as $error) {
+            $messages['error'][] = $error;
+        }
+        foreach ($applied['warning'] as $warning) {
+            $messages['warning'][] = $warning;
+        }
 
         try {
             return $texy->toHtml($text);
@@ -278,25 +256,19 @@ final class Endpoint
         }
 
         try {
-            $data = json_decode(
-                $raw,
-                flags: JSON_THROW_ON_ERROR,
-            );
+            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
-            throw new EndpointException(
-                'INVALID_JSON',
-                'Invalid JSON.',
-            );
+            throw new EndpointException('INVALID_JSON', 'Invalid JSON.');
         }
 
-        if (!$data instanceof stdClass) {
+        if (!is_array($data) || array_is_list($data)) {
             throw new EndpointException(
                 'INVALID_REQUEST',
                 'Request must be a JSON object.',
             );
         }
 
-        $version = $data->version ?? null;
+        $version = $data['version'] ?? null;
 
         if ($version !== self::CONTRACT_VERSION) {
             throw new EndpointException(
@@ -305,10 +277,10 @@ final class Endpoint
             );
         }
 
-        if (!property_exists($data, 'text')) {
+        if (!array_key_exists('text', $data)) {
             $text = '';
-        } elseif (is_string($data->text)) {
-            $text = $data->text;
+        } elseif (is_string($data['text'])) {
+            $text = $data['text'];
         } else {
             throw new EndpointException(
                 'INVALID_REQUEST',
@@ -316,54 +288,17 @@ final class Endpoint
             );
         }
 
-        $texyConfigRaw = $data->texyConfig ?? null;
+        $texyConfigRaw = $data['texyConfig'] ?? null;
 
-        if (!$texyConfigRaw instanceof stdClass) {
+        if (!is_array($texyConfigRaw)) {
             throw new EndpointException(
                 'INVALID_REQUEST',
                 'Field "texyConfig" must be an object.',
             );
         }
 
-        return new EndpointRequest(
-            $text,
-            $this->convertJsonObjectToArray($texyConfigRaw),
-        );
-    }
-
-/**
- * Převede JSON objekt na asociativní pole.
- *
- * Vnořené objekty se převedou také.
- * JSON pole zůstávají PHP poli.
- *
- * @return array<string, mixed>
- */
-private function convertJsonObjectToArray(stdClass $object): array
-{
-    /** @var array<string, mixed> $result */
-    $result = get_object_vars($object);
-
-    foreach ($result as $key => $value) {
-        $result[$key] = $this->convertJsonValue($value);
-    }
-
-    return $result;
-}
-
-    private function convertJsonValue(mixed $value): mixed
-    {
-        if ($value instanceof stdClass) {
-            return $this->convertJsonObjectToArray($value);
-        }
-
-        if (is_array($value)) {
-            foreach ($value as $key => $item) {
-                $value[$key] = $this->convertJsonValue($item);
-            }
-        }
-
-        return $value;
+        /** @var array<string, mixed> $texyConfigRaw */
+        return new EndpointRequest($text, $texyConfigRaw);
     }
 
     /**
@@ -421,9 +356,15 @@ private function convertJsonObjectToArray(stdClass $object): array
                 | JSON_UNESCAPED_UNICODE,
         );
 
+        $contentTypes = Config::loadEndpointContentType();
+
         $this->output->emit(
             $status,
-            ['Content-Type' => 'application/json; charset=utf-8'],
+            [
+                'Content-Type' => $contentTypes['response'],
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'no-store',
+            ],
             $json,
         );
     }
