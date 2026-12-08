@@ -131,7 +131,22 @@
     "doc.api": "Veřejné API",
     "doc.configuration": "Konfigurace",
     "doc.jsonContract": "JSON kontrakt",
-    "doc.security": "Bezpečnost"
+    "doc.security": "Bezpečnost",
+    "language.switch": "Změnit jazyk",
+    "message.METHOD_NOT_ALLOWED": "Povolena je jen metoda POST.",
+    "message.UNSUPPORTED_MEDIA_TYPE": "Požadavek musí mít Content-Type JSON.",
+    "message.REQUEST_TOO_LARGE": "Tělo požadavku překračuje povolenou velikost.",
+    "message.INPUT_TOO_LARGE": "Vstupní text překračuje povolenou délku.",
+    "message.INTERNAL_ERROR": "Došlo k vnitřní chybě.",
+    "message.TEXY_INVALID_INPUT": "Neplatný vstupní text.",
+    "message.TEXY_ERROR": "Zpracování textu selhalo.",
+    "message.INVALID_JSON": "Neplatný JSON.",
+    "message.UNSUPPORTED_VERSION": "Nepodporovaná verze kontraktu.",
+    "message.MISSING_ENDPOINT": "Chybí atribut data-endpoint. Náhled nelze aktualizovat.",
+    "message.UNKNOWN_ERROR": "Neznámá chyba při aktualizaci náhledu.",
+    "message.ENDPOINT_NETWORK_ERROR": "Nepodařilo se připojit k endpointu.",
+    "message.ENDPOINT_INVALID_JSON": "Neplatný JSON v odpovědi endpointu.",
+    "message.ENDPOINT_INVALID_CONTRACT": "Odpověď endpointu nemá platný kontrakt."
   },
   "en": {
     "button.bold": "Bold",
@@ -265,6 +280,21 @@
     "doc.api": "Public API",
     "doc.configuration": "Configuration",
     "doc.jsonContract": "JSON contract",
-    "doc.security": "Security"
+    "doc.security": "Security",
+    "language.switch": "Change language",
+    "message.METHOD_NOT_ALLOWED": "Only POST is allowed.",
+    "message.UNSUPPORTED_MEDIA_TYPE": "The request must have a JSON Content-Type.",
+    "message.REQUEST_TOO_LARGE": "Request body exceeds the allowed size.",
+    "message.INPUT_TOO_LARGE": "Input text exceeds the allowed length.",
+    "message.INTERNAL_ERROR": "An internal error occurred.",
+    "message.TEXY_INVALID_INPUT": "Invalid input text.",
+    "message.TEXY_ERROR": "Text processing failed.",
+    "message.INVALID_JSON": "Invalid JSON.",
+    "message.UNSUPPORTED_VERSION": "Unsupported contract version.",
+    "message.MISSING_ENDPOINT": "The data-endpoint attribute is missing. The preview cannot be updated.",
+    "message.UNKNOWN_ERROR": "Unknown error while updating the preview.",
+    "message.ENDPOINT_NETWORK_ERROR": "Could not connect to the endpoint.",
+    "message.ENDPOINT_INVALID_JSON": "Invalid JSON in the endpoint response.",
+    "message.ENDPOINT_INVALID_CONTRACT": "The endpoint response does not follow the contract."
   }
 }

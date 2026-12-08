@@ -99,9 +99,9 @@ async function openDialog(context: ActionContext): Promise<void> {
         button.id,
       fields: definition.fields,
       labels: {
-        submit: translations['dialog.submit'] ?? 'Vložit',
-        cancel: translations['dialog.cancel'] ?? 'Zrušit',
-        required: translations['dialog.required'] ?? 'Vyplňte povinná pole.',
+        submit: translations['dialog.submit'] ?? 'Insert',
+        cancel: translations['dialog.cancel'] ?? 'Cancel',
+        required: translations['dialog.required'] ?? 'Fill in the required fields.',
       },
       translate: (key) => translations[key] ?? null,
       initial: initialDialogValues(button, selection),

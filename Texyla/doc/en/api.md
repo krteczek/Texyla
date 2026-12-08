@@ -47,8 +47,10 @@ Usage in a template:
 | `$endpoint` | `string` | URL of the AJAX endpoint (must be publicly accessible) |
 | `$theme` | `string` | Theme name (`default`, `classic`, …) |
 | `$assetsBaseUrl` | `string` | Public URL path to the assets (`themes/`, `texyla.js`, `texyla.png`) |
+| `$language` | `?string` | Editor UI language (`cs`, `en`); `null` = the library default. An invalid code throws `InvalidArgumentException` |
+| `$languageSwitch` | `bool` | Show a language switch button in the toolbar |
 
-**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base`.
+**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` and, depending on the parameters, `data-assets-version`, `data-lang`, `data-lang-switch`.
 
 ## `Texyla\Config`
 

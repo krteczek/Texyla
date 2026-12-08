@@ -1,5 +1,6 @@
 import type { ButtonDefinition, MenuDefinition } from './button-registry.js';
 import {
+  DEFAULT_LANGUAGE,
   getAvailableButtons,
   getGroups,
   getMenus,
@@ -48,12 +49,13 @@ export function buildToolbar(
   iconUrl: (icon: string) => string,
   dialogs: DialogManager,
   onError: (code: string, message: string) => void,
+  language: string = DEFAULT_LANGUAGE,
 ): ToolbarElements {
   const toolbar = document.createElement('div');
   toolbar.className = 'texyla-toolbar';
   toolbar.setAttribute('role', 'toolbar');
 
-  const translations = getTranslations(config.config.locale);
+  const translations = getTranslations(language);
   const groups = getGroups();
   const buttons = getAvailableButtons(config.allowedSyntax);
 

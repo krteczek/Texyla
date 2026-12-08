@@ -60,7 +60,7 @@ export async function requestPreview(
     }
     throw new EndpointClientError(
       'ENDPOINT_NETWORK_ERROR',
-      'Nepodařilo se připojit k endpointu.',
+      'Could not connect to the endpoint.',
     );
   }
 
@@ -69,7 +69,7 @@ export async function requestPreview(
   if (!response.ok && response.status !== 422) {
     throw new EndpointClientError(
       'ENDPOINT_HTTP_ERROR',
-      `Endpoint vrátil HTTP ${response.status}.`,
+      `The endpoint returned HTTP ${response.status}.`,
     );
   }
 
@@ -80,14 +80,14 @@ export async function requestPreview(
   } catch {
     throw new EndpointClientError(
       'ENDPOINT_INVALID_JSON',
-      'Neplatný JSON v odpovědi endpointu.',
+      'Invalid JSON in the endpoint response.',
     );
   }
 
   if (!isValidResponse(data)) {
     throw new EndpointClientError(
       'ENDPOINT_INVALID_CONTRACT',
-      'Odpověď endpointu nemá platný kontrakt.',
+      'The endpoint response does not follow the contract.',
     );
   }
 

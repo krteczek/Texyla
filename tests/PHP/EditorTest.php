@@ -79,4 +79,39 @@ final class EditorTest extends TestCase
         self::assertStringContainsString('&quot;', $attributes['data-endpoint']);
         self::assertStringContainsString('&quot;', $attributes['data-theme']);
     }
+
+    public function testLanguageAttributesAreOmittedByDefault(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+        );
+
+        self::assertArrayNotHasKey('data-lang', $attributes);
+        self::assertArrayNotHasKey('data-lang-switch', $attributes);
+    }
+
+    public function testGetAttributesContainsNormalizedLanguage(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            language: ' EN ',
+            languageSwitch: true,
+        );
+
+        self::assertSame('en', $attributes['data-lang']);
+        self::assertSame('1', $attributes['data-lang-switch']);
+    }
+
+    public function testInvalidLanguageThrows(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            language: 'cs"><script>',
+        );
+    }
 }

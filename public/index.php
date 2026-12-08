@@ -86,6 +86,7 @@ foreach ($profileNames as $name) {
             $theme,
             $assetsBase,
             $themeVersion,
+            languageSwitch: true,
         ),
         'syntaxes' => $enabled,
     ];

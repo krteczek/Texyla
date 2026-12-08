@@ -1,0 +1,191 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+import translations from '../../Texyla/config/translations.json';
+
+let dom: JSDOM;
+let window: Window;
+let document: Document;
+
+const VALID_CONFIG = {
+  allowedSyntax: ['phrase/strong', 'phrase/em'],
+  warnings: [],
+  config: {
+    // Typografické locale Texy. S jazykem editoru nesouvisí.
+    locale: 'cs',
+    typography: true,
+    hyphenation: false,
+    hyphenationWordLimit: 0,
+    headingTop: 1,
+    headingIds: true,
+    headingIdPrefix: '',
+    mergeLines: true,
+  },
+  htmlPolicy: {
+    allowedTags: false,
+    allowedClasses: false,
+    allowedStyles: false,
+  },
+};
+
+const t = translations as Record<string, Record<string, string>>;
+const cs = t.cs!;
+const en = t.en!;
+
+beforeEach(() => {
+  dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
+    url: 'http://localhost/',
+  });
+  window = dom.window as unknown as Window;
+  document = window.document;
+  (globalThis as any).window = window;
+  (globalThis as any).document = document;
+  (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
+  (globalThis as any).DOMException = (window as any).DOMException;
+  vi.resetModules();
+});
+
+function makeTextarea(attrs: Record<string, string> = {}): HTMLTextAreaElement {
+  const ta = document.createElement('textarea');
+  ta.setAttribute('data-texyla-config', JSON.stringify(VALID_CONFIG));
+  ta.setAttribute('data-endpoint', 'http://localhost/endpoint');
+  for (const [name, value] of Object.entries(attrs)) {
+    ta.setAttribute(name, value);
+  }
+  document.body.appendChild(ta);
+  return ta;
+}
+
+async function loadLibrary(): Promise<any> {
+  await import('../../Texyla/Js/index.js');
+  return (window as any).Texyla;
+}
+
+function boldTitle(): string | null {
+  return (
+    document
+      .querySelector('[data-button-id="bold"]')
+      ?.getAttribute('title') ?? null
+  );
+}
+
+describe('jazyk editoru', () => {
+  it('bez data-lang se použije výchozí jazyk', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea());
+
+    expect(editor.getLanguage()).toBe('cs');
+    expect(boldTitle()).toBe(cs['button.bold.title']);
+
+    editor.destroy();
+  });
+
+  it('data-lang vybere jazyk nezávisle na config.locale', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'en' }));
+
+    expect(editor.getLanguage()).toBe('en');
+    expect(boldTitle()).toBe(en['button.bold.title']);
+
+    editor.destroy();
+  });
+
+  it('neznámý jazyk spadne na výchozí', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'xx' }));
+
+    expect(editor.getLanguage()).toBe('cs');
+
+    editor.destroy();
+  });
+
+  it('setLanguage přestaví toolbar a nechá obsah textarey', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+    ta.value = 'obsah';
+
+    editor.setLanguage('en');
+
+    expect(editor.getLanguage()).toBe('en');
+    expect(boldTitle()).toBe(en['button.bold.title']);
+    expect(ta.value).toBe('obsah');
+    expect(document.querySelectorAll('.texyla-toolbar').length).toBe(1);
+    expect(ta.parentElement?.querySelector('.texyla-toolbar')).not.toBeNull();
+
+    editor.destroy();
+  });
+
+  it('setLanguage s neznámým jazykem nic nezmění', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea());
+
+    editor.setLanguage('xx');
+
+    expect(editor.getLanguage()).toBe('cs');
+
+    editor.destroy();
+  });
+
+  it('tlačítko jazyka je jen s data-lang-switch', async () => {
+    const Texyla = await loadLibrary();
+    const without = Texyla.init(makeTextarea());
+
+    expect(document.querySelector('[data-action="language"]')).toBeNull();
+
+    without.destroy();
+
+    const editor = Texyla.init(makeTextarea({ 'data-lang-switch': '1' }));
+
+    expect(document.querySelector('[data-action="language"]')).not.toBeNull();
+
+    editor.destroy();
+  });
+
+  it('kliknutí na tlačítko jazyka přepne jazyk', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang-switch': '1' }));
+
+    const button = () =>
+      document.querySelector('[data-action="language"]') as HTMLElement;
+
+    expect(button().textContent).toBe('CS');
+
+    button().click();
+
+    expect(editor.getLanguage()).toBe('en');
+    expect(button().textContent).toBe('EN');
+    expect(button().getAttribute('title')).toBe(en['language.switch']);
+
+    button().click();
+
+    expect(editor.getLanguage()).toBe('cs');
+
+    editor.destroy();
+  });
+
+  it('chyba se v dialogu zobrazí přeložená podle kódu', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'en' }));
+
+    editor.addError('INPUT_TOO_LARGE', 'Vstup je příliš dlouhý.');
+    (document.querySelector('[data-action="errors"]') as HTMLElement).click();
+
+    const text = document.body.textContent ?? '';
+    expect(text).toContain(en['message.INPUT_TOO_LARGE']);
+
+    // Uložená chyba zůstává beze změny.
+    expect(editor.getErrors()[0]?.message).toBe('Vstup je příliš dlouhý.');
+
+    editor.destroy();
+  });
+
+  it('překlady zpráv existují pro všechny jazyky stejně', () => {
+    const keys = (lang: string) =>
+      Object.keys(t[lang] ?? {})
+        .filter((key) => key.startsWith('message.'))
+        .sort();
+
+    expect(keys('cs')).toEqual(keys('en'));
+    expect(keys('cs').length).toBeGreaterThan(0);
+  });
+});

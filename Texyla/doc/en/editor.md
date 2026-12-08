@@ -31,6 +31,8 @@ const editor = Texyla.init(document.querySelector('#novy-editor'));
 | `data-theme` | Theme name (`default`, `classic`, …). |
 | `data-assets-base` | Public URL path to the assets (`themes/`, icons). Default `texyla`. |
 | `data-assets-version` | Optional asset version (`?v=…`) to avoid a stale cache. |
+| `data-lang` | Editor UI language (`cs`, `en`). Without the attribute, or with an unknown value, the default `cs` is used. Unrelated to the Texy typographic `locale`. |
+| `data-lang-switch` | When present, the toolbar shows a button for switching the language. |
 
 The attributes are prepared by `Texyla\Editor::getAttributes()`.
 
@@ -170,6 +172,8 @@ A programmatic content change does not refresh the preview:
 ```javascript
 editor.setValue('New content');
 editor.refreshPreview();   // explicit request for a new preview
+editor.getLanguage();      // current UI language, e.g. 'cs'
+editor.setLanguage('en'); // switches the language (toolbar and dialogs are rebuilt)
 ```
 
 `refreshPreview()` only creates a preview and renders it into the panel; it does not

@@ -90,9 +90,47 @@ export function getMenus(): MenuDefinition[] {
  * Vrátí překlady pro daný jazyk.
  * Pokud jazyk není dostupný, vrátí prázdný objekt.
  */
-export function getTranslations(locale: string): Translations {
+/**
+ * Výchozí jazyk rozhraní editoru. Je to jiná věc než `config.locale`
+ * (to je typografické nastavení Texy, ne jazyk tlačítek a hlášek).
+ */
+export const DEFAULT_LANGUAGE = 'cs';
+
+/** Jazyky, pro které existují překlady. */
+export function getAvailableLanguages(): string[] {
+  return Object.keys(translations);
+}
+
+/**
+ * Vybere jazyk rozhraní. Neznámý nebo chybějící jazyk nahradí výchozím.
+ */
+export function resolveLanguage(requested: string | null | undefined): string {
+  if (typeof requested === 'string') {
+    const normalized = requested.trim().toLowerCase();
+
+    if (getAvailableLanguages().includes(normalized)) {
+      return normalized;
+    }
+  }
+
+  return DEFAULT_LANGUAGE;
+}
+
+export function getTranslations(language: string): Translations {
   const all = translations as Record<string, Translations>;
-  return all[locale] ?? {};
+  return all[language] ?? {};
+}
+
+/**
+ * Přeloží zprávu podle jejího kódu (`message.<KÓD>` v překladech).
+ * Když překlad chybí, vrátí původní text (například anglický ze serveru).
+ */
+export function localizeMessage(
+  language: string,
+  code: string,
+  fallback: string,
+): string {
+  return getTranslations(language)[`message.${code}`] ?? fallback;
 }
 
 /**

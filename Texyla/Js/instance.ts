@@ -14,7 +14,12 @@ import { buildErrorsContent } from './notices.js';
 import { VERSION } from './version.js';
 import { PreviewView } from './preview.js';
 import type { PreviewStrings } from './preview.js';
-import { getTranslations } from './button-registry.js';
+import {
+  getAvailableLanguages,
+  getTranslations,
+  localizeMessage,
+  resolveLanguage,
+} from './button-registry.js';
 import {
   assetUrl,
   ensureThemeStylesheet,
@@ -41,6 +46,10 @@ export class Instance implements TexylaEditor {
   private readonly theme: string;
   private readonly assetsBase: string;
   private readonly assetsVersion: string | null;
+  /** Jazyk rozhraní editoru (nezávislý na typografickém config.locale). */
+  private language: string;
+  /** Zobrazit v toolbaru tlačítko přepnutí jazyka? */
+  private readonly languageSwitch: boolean;
 
   private abortController: AbortController | null = null;
   private requestCounter = 0;
@@ -78,6 +87,8 @@ export class Instance implements TexylaEditor {
       textarea.getAttribute('data-assets-base'),
     );
     this.assetsVersion = textarea.getAttribute('data-assets-version');
+    this.language = resolveLanguage(textarea.getAttribute('data-lang'));
+    this.languageSwitch = textarea.hasAttribute('data-lang-switch');
   }
 
   init(): void {
@@ -98,7 +109,7 @@ export class Instance implements TexylaEditor {
       if (!this.hasEndpoint()) {
         this.addError(
           'MISSING_ENDPOINT',
-          'Chybí atribut data-endpoint. Náhled nebude fungovat.',
+          'The data-endpoint attribute is missing. The preview will not work.',
           'warning',
           'instance',
         );
@@ -185,6 +196,7 @@ export class Instance implements TexylaEditor {
       (code, message) => {
         this.addError(code, message, 'error', 'instance');
       },
+      this.language,
     );
 
     wrapper.insertBefore(built.element, this.textarea);
@@ -283,6 +295,54 @@ export class Instance implements TexylaEditor {
     return this.textarea;
   }
 
+  getLanguage(): string {
+    return this.language;
+  }
+
+  /**
+   * Přepne jazyk rozhraní. Neznámý jazyk se ignoruje. Toolbar, dialogy
+   * a náhled se sestaví znovu, obsah textarey zůstává beze změny.
+   */
+  setLanguage(language: string): void {
+    const requested = language.trim().toLowerCase();
+
+    if (!getAvailableLanguages().includes(requested)) {
+      return;
+    }
+
+    if (requested === this.language) {
+      return;
+    }
+
+    this.language = requested;
+
+    if (!this.lifecycle.is('ready')) {
+      return;
+    }
+
+    this.abortController?.abort();
+    this.abortController = null;
+    this.requestCounter++;
+    this.textarea.hidden = false;
+
+    try {
+      this.destroyDom();
+      this.buildDom();
+    } catch (err) {
+      this.cleanupAfterFailedInit();
+      this.lifecycle.transitionTo('failed');
+      throw err;
+    }
+  }
+
+  /** Další jazyk v pořadí (pro tlačítko přepnutí). */
+  private nextLanguage(): string {
+    const languages = getAvailableLanguages();
+    const index = languages.indexOf(this.language);
+
+    return languages[(index + 1) % languages.length] ?? this.language;
+  }
+
   // ── Náhled ────────────────────────────────────────────────────
 
   private togglePreview(): void {
@@ -336,7 +396,7 @@ export class Instance implements TexylaEditor {
       preview.setError(strings.errorTitle, strings.missingEndpoint);
       this.addError(
         'MISSING_ENDPOINT',
-        'Chybí atribut data-endpoint. Náhled nelze aktualizovat.',
+        'The data-endpoint attribute is missing. The preview cannot be updated.',
         'error',
         'instance',
       );
@@ -391,9 +451,13 @@ export class Instance implements TexylaEditor {
         }
 
         if (!data.success) {
+          const first = data.messages.error[0];
+
           preview.setError(
             strings.errorTitle,
-            data.messages.error[0]?.message ?? strings.unknownError,
+            first === undefined
+              ? strings.unknownError
+              : localizeMessage(this.language, first.code, first.message),
           );
           return;
         }
@@ -419,13 +483,16 @@ export class Instance implements TexylaEditor {
               : 'instance';
 
           this.addError(err.code, err.message, 'error', source);
-          preview.setError(strings.errorTitle, err.message);
+          preview.setError(
+            strings.errorTitle,
+            localizeMessage(this.language, err.code, err.message),
+          );
           return;
         }
 
         this.addError(
           'UNKNOWN_ERROR',
-          'Neznámá chyba při aktualizaci náhledu.',
+          'Unknown error while updating the preview.',
           'error',
           'instance',
         );
@@ -447,20 +514,20 @@ export class Instance implements TexylaEditor {
   }
 
   private previewStrings(): PreviewStrings {
-    const translations = getTranslations(this.config.config.locale);
+    const translations = getTranslations(this.language);
 
     return {
-      show: translations['preview.show'] ?? 'Náhled',
-      hide: translations['preview.hide'] ?? 'Editovat',
-      loading: translations['preview.loading'] ?? 'Načítám…',
-      empty: translations['preview.empty'] ?? 'Žádný obsah',
-      errorTitle: translations['preview.error'] ?? 'Chyba náhledu',
+      show: translations['preview.show'] ?? 'Preview',
+      hide: translations['preview.hide'] ?? 'Edit',
+      loading: translations['preview.loading'] ?? 'Loading…',
+      empty: translations['preview.empty'] ?? 'No content',
+      errorTitle: translations['preview.error'] ?? 'Preview error',
       missingEndpoint:
         translations['preview.missingEndpoint'] ??
-        'Chybí atribut data-endpoint.',
+        'The data-endpoint attribute is missing.',
       unknownError:
-        translations['preview.unknownError'] ?? 'Neznámá chyba.',
-      source: translations['preview.source'] ?? 'Zdrojové HTML',
+        translations['preview.unknownError'] ?? 'Unknown error.',
+      source: translations['preview.source'] ?? 'Source HTML',
     };
   }
 
@@ -470,7 +537,7 @@ export class Instance implements TexylaEditor {
     system: HTMLElement,
     dialogs: DialogManager,
   ): void {
-    const translations = getTranslations(this.config.config.locale);
+    const translations = getTranslations(this.language);
 
     const errors = document.createElement('button');
     errors.type = 'button';
@@ -514,6 +581,27 @@ export class Instance implements TexylaEditor {
       this.showAbout(dialogs);
     });
 
+    if (this.languageSwitch) {
+      const language = document.createElement('button');
+      language.type = 'button';
+      language.className = 'texyla-toolbar__btn texyla-toolbar__btn--language';
+      language.title = translations['language.switch'] ?? 'Change language';
+      language.setAttribute('aria-label', language.title);
+      language.dataset.action = 'language';
+
+      const code = document.createElement('span');
+      code.className = 'texyla-toolbar__glyph';
+      code.textContent = this.language.toUpperCase();
+      language.appendChild(code);
+
+      language.addEventListener('click', (event) => {
+        event.preventDefault();
+        this.setLanguage(this.nextLanguage());
+      });
+
+      system.appendChild(language);
+    }
+
     system.appendChild(errors);
     system.appendChild(about);
 
@@ -531,7 +619,7 @@ export class Instance implements TexylaEditor {
     }
 
     const count = this.errors.length;
-    const translations = getTranslations(this.config.config.locale);
+    const translations = getTranslations(this.language);
     const title = translations['errors.title'] ?? 'Errors and warnings';
 
     button.hidden = count === 0;
@@ -550,11 +638,11 @@ export class Instance implements TexylaEditor {
   }
 
   private showErrors(dialogs: DialogManager): void {
-    const translations = getTranslations(this.config.config.locale);
+    const translations = getTranslations(this.language);
 
     void dialogs.openContent({
       title: translations['errors.title'] ?? 'Errors and warnings',
-      content: buildErrorsContent(this.getErrors(), {
+      content: buildErrorsContent(this.localizedErrors(), {
         empty: translations['errors.empty'] ?? 'No errors.',
         error: translations['errors.error'] ?? 'Error',
         warning: translations['errors.warning'] ?? 'Warning',
@@ -564,7 +652,7 @@ export class Instance implements TexylaEditor {
   }
 
   private showAbout(dialogs: DialogManager): void {
-    const translations = getTranslations(this.config.config.locale);
+    const translations = getTranslations(this.language);
 
     const docFiles: Array<[string, string]> = [
       ['doc.editor', 'doc/cs/editor.md'],
@@ -620,6 +708,14 @@ export class Instance implements TexylaEditor {
     }
     this.errors.push(error);
     this.refreshErrorsButton();
+  }
+
+  /** Chyby s textem přeloženým do jazyka editoru (jen pro zobrazení). */
+  private localizedErrors(): TexylaError[] {
+    return this.errors.map((error) => ({
+      ...error,
+      message: localizeMessage(this.language, error.code, error.message),
+    }));
   }
 
   getErrors(): ReadonlyArray<TexylaError> {

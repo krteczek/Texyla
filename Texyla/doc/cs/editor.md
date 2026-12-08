@@ -31,6 +31,8 @@ const editor = Texyla.init(document.querySelector('#novy-editor'));
 | `data-theme` | Název tématu (`default`, `classic`, …). |
 | `data-assets-base` | Veřejná URL cesta k assetům (`themes/`, ikony). Výchozí `texyla`. |
 | `data-assets-version` | Volitelná verze assetů (`?v=…`) proti zastaralé cache. |
+| `data-lang` | Jazyk rozhraní editoru (`cs`, `en`). Bez atributu nebo při neznámé hodnotě se použije výchozí `cs`. Nesouvisí s typografickým `locale` Texy. |
+| `data-lang-switch` | Pokud je přítomen, toolbar zobrazí tlačítko pro přepnutí jazyka. |
 
 Atributy připraví `Texyla\Editor::getAttributes()`.
 
@@ -153,6 +155,8 @@ Programová změna obsahu náhled neobnoví:
 ```javascript
 editor.setValue('Nový obsah');
 editor.refreshPreview();   // explicitní požadavek na nový náhled
+editor.getLanguage();      // aktuální jazyk rozhraní, např. 'cs'
+editor.setLanguage('en'); // přepne jazyk (toolbar a dialogy se sestaví znovu)
 ```
 
 `refreshPreview()` náhled pouze vytvoří a vykreslí do panelu; nepřepíná režim.

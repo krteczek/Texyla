@@ -43,8 +43,10 @@ Použití v šabloně:
 | `$endpoint` | `string` | URL AJAX endpointu (musí být veřejně dostupný) |
 | `$theme` | `string` | Název tématu (`default`, `classic`, …) |
 | `$assetsBaseUrl` | `string` | Základní cesta k `themes/`, `Js/` |
+| `$language` | `?string` | Jazyk rozhraní editoru (`cs`, `en`); `null` = výchozí jazyk knihovny. Neplatný kód vyhodí `InvalidArgumentException` |
+| `$languageSwitch` | `bool` | Zobrazit v toolbaru tlačítko přepnutí jazyka |
 
-**Vrací:** `array<string, string>` – atributy `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base`.
+**Vrací:** `array<string, string>` – atributy `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` a podle parametrů též `data-assets-version`, `data-lang`, `data-lang-switch`.
 
 ## `Texyla\Config`
 

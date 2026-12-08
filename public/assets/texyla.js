@@ -69,13 +69,13 @@
       }
       throw new EndpointClientError(
         "ENDPOINT_NETWORK_ERROR",
-        "Nepoda\u0159ilo se p\u0159ipojit k endpointu."
+        "Could not connect to the endpoint."
       );
     }
     if (!response.ok && response.status !== 422) {
       throw new EndpointClientError(
         "ENDPOINT_HTTP_ERROR",
-        `Endpoint vr\xE1til HTTP ${response.status}.`
+        `The endpoint returned HTTP ${response.status}.`
       );
     }
     let data;
@@ -84,13 +84,13 @@
     } catch {
       throw new EndpointClientError(
         "ENDPOINT_INVALID_JSON",
-        "Neplatn\xFD JSON v odpov\u011Bdi endpointu."
+        "Invalid JSON in the endpoint response."
       );
     }
     if (!isValidResponse(data)) {
       throw new EndpointClientError(
         "ENDPOINT_INVALID_CONTRACT",
-        "Odpov\u011B\u010F endpointu nem\xE1 platn\xFD kontrakt."
+        "The endpoint response does not follow the contract."
       );
     }
     return data;
@@ -976,7 +976,22 @@
       "doc.api": "Ve\u0159ejn\xE9 API",
       "doc.configuration": "Konfigurace",
       "doc.jsonContract": "JSON kontrakt",
-      "doc.security": "Bezpe\u010Dnost"
+      "doc.security": "Bezpe\u010Dnost",
+      "language.switch": "Zm\u011Bnit jazyk",
+      "message.METHOD_NOT_ALLOWED": "Povolena je jen metoda POST.",
+      "message.UNSUPPORTED_MEDIA_TYPE": "Po\u017Eadavek mus\xED m\xEDt Content-Type JSON.",
+      "message.REQUEST_TOO_LARGE": "T\u011Blo po\u017Eadavku p\u0159ekra\u010Duje povolenou velikost.",
+      "message.INPUT_TOO_LARGE": "Vstupn\xED text p\u0159ekra\u010Duje povolenou d\xE9lku.",
+      "message.INTERNAL_ERROR": "Do\u0161lo k vnit\u0159n\xED chyb\u011B.",
+      "message.TEXY_INVALID_INPUT": "Neplatn\xFD vstupn\xED text.",
+      "message.TEXY_ERROR": "Zpracov\xE1n\xED textu selhalo.",
+      "message.INVALID_JSON": "Neplatn\xFD JSON.",
+      "message.UNSUPPORTED_VERSION": "Nepodporovan\xE1 verze kontraktu.",
+      "message.MISSING_ENDPOINT": "Chyb\xED atribut data-endpoint. N\xE1hled nelze aktualizovat.",
+      "message.UNKNOWN_ERROR": "Nezn\xE1m\xE1 chyba p\u0159i aktualizaci n\xE1hledu.",
+      "message.ENDPOINT_NETWORK_ERROR": "Nepoda\u0159ilo se p\u0159ipojit k endpointu.",
+      "message.ENDPOINT_INVALID_JSON": "Neplatn\xFD JSON v odpov\u011Bdi endpointu.",
+      "message.ENDPOINT_INVALID_CONTRACT": "Odpov\u011B\u010F endpointu nem\xE1 platn\xFD kontrakt."
     },
     en: {
       "button.bold": "Bold",
@@ -1110,7 +1125,22 @@
       "doc.api": "Public API",
       "doc.configuration": "Configuration",
       "doc.jsonContract": "JSON contract",
-      "doc.security": "Security"
+      "doc.security": "Security",
+      "language.switch": "Change language",
+      "message.METHOD_NOT_ALLOWED": "Only POST is allowed.",
+      "message.UNSUPPORTED_MEDIA_TYPE": "The request must have a JSON Content-Type.",
+      "message.REQUEST_TOO_LARGE": "Request body exceeds the allowed size.",
+      "message.INPUT_TOO_LARGE": "Input text exceeds the allowed length.",
+      "message.INTERNAL_ERROR": "An internal error occurred.",
+      "message.TEXY_INVALID_INPUT": "Invalid input text.",
+      "message.TEXY_ERROR": "Text processing failed.",
+      "message.INVALID_JSON": "Invalid JSON.",
+      "message.UNSUPPORTED_VERSION": "Unsupported contract version.",
+      "message.MISSING_ENDPOINT": "The data-endpoint attribute is missing. The preview cannot be updated.",
+      "message.UNKNOWN_ERROR": "Unknown error while updating the preview.",
+      "message.ENDPOINT_NETWORK_ERROR": "Could not connect to the endpoint.",
+      "message.ENDPOINT_INVALID_JSON": "Invalid JSON in the endpoint response.",
+      "message.ENDPOINT_INVALID_CONTRACT": "The endpoint response does not follow the contract."
     }
   };
 
@@ -1133,9 +1163,25 @@
     cachedMenus = validateMenus(button_map_default.menus);
     return cachedMenus;
   }
-  function getTranslations(locale) {
+  var DEFAULT_LANGUAGE = "cs";
+  function getAvailableLanguages() {
+    return Object.keys(translations_default);
+  }
+  function resolveLanguage(requested) {
+    if (typeof requested === "string") {
+      const normalized = requested.trim().toLowerCase();
+      if (getAvailableLanguages().includes(normalized)) {
+        return normalized;
+      }
+    }
+    return DEFAULT_LANGUAGE;
+  }
+  function getTranslations(language) {
     const all = translations_default;
-    return all[locale] ?? {};
+    return all[language] ?? {};
+  }
+  function localizeMessage(language, code, fallback) {
+    return getTranslations(language)[`message.${code}`] ?? fallback;
   }
   function getAvailableButtons(allowedSyntax, enabledOnly = true) {
     return getButtons().filter((btn) => {
@@ -1463,9 +1509,9 @@
         title: translations[`dialog.${button.id}.title`] ?? translations[button.labelKey] ?? button.id,
         fields: definition.fields,
         labels: {
-          submit: translations["dialog.submit"] ?? "Vlo\u017Eit",
-          cancel: translations["dialog.cancel"] ?? "Zru\u0161it",
-          required: translations["dialog.required"] ?? "Vypl\u0148te povinn\xE1 pole."
+          submit: translations["dialog.submit"] ?? "Insert",
+          cancel: translations["dialog.cancel"] ?? "Cancel",
+          required: translations["dialog.required"] ?? "Fill in the required fields."
         },
         translate: (key) => translations[key] ?? null,
         initial: initialDialogValues(button, selection)
@@ -1516,11 +1562,11 @@
   }
 
   // Texyla/Js/toolbar.ts
-  function buildToolbar(container, config, textarea, iconUrl2, dialogs, onError) {
+  function buildToolbar(container, config, textarea, iconUrl2, dialogs, onError, language = DEFAULT_LANGUAGE) {
     const toolbar = document.createElement("div");
     toolbar.className = "texyla-toolbar";
     toolbar.setAttribute("role", "toolbar");
-    const translations = getTranslations(config.config.locale);
+    const translations = getTranslations(language);
     const groups = getGroups();
     const buttons = getAvailableButtons(config.allowedSyntax);
     const menus = /* @__PURE__ */ new Map();
@@ -2371,6 +2417,8 @@
         textarea.getAttribute("data-assets-base")
       );
       this.assetsVersion = textarea.getAttribute("data-assets-version");
+      this.language = resolveLanguage(textarea.getAttribute("data-lang"));
+      this.languageSwitch = textarea.hasAttribute("data-lang-switch");
     }
     init() {
       this.lifecycle.transitionTo("initializing");
@@ -2387,7 +2435,7 @@
         if (!this.hasEndpoint()) {
           this.addError(
             "MISSING_ENDPOINT",
-            "Chyb\xED atribut data-endpoint. N\xE1hled nebude fungovat.",
+            "The data-endpoint attribute is missing. The preview will not work.",
             "warning",
             "instance"
           );
@@ -2448,7 +2496,8 @@
         dialogs,
         (code, message) => {
           this.addError(code, message, "error", "instance");
-        }
+        },
+        this.language
       );
       wrapper.insertBefore(built.element, this.textarea);
       this.toolbar = built.element;
@@ -2524,6 +2573,44 @@
     getElement() {
       return this.textarea;
     }
+    getLanguage() {
+      return this.language;
+    }
+    /**
+     * Přepne jazyk rozhraní. Neznámý jazyk se ignoruje. Toolbar, dialogy
+     * a náhled se sestaví znovu, obsah textarey zůstává beze změny.
+     */
+    setLanguage(language) {
+      const requested = language.trim().toLowerCase();
+      if (!getAvailableLanguages().includes(requested)) {
+        return;
+      }
+      if (requested === this.language) {
+        return;
+      }
+      this.language = requested;
+      if (!this.lifecycle.is("ready")) {
+        return;
+      }
+      this.abortController?.abort();
+      this.abortController = null;
+      this.requestCounter++;
+      this.textarea.hidden = false;
+      try {
+        this.destroyDom();
+        this.buildDom();
+      } catch (err) {
+        this.cleanupAfterFailedInit();
+        this.lifecycle.transitionTo("failed");
+        throw err;
+      }
+    }
+    /** Další jazyk v pořadí (pro tlačítko přepnutí). */
+    nextLanguage() {
+      const languages = getAvailableLanguages();
+      const index = languages.indexOf(this.language);
+      return languages[(index + 1) % languages.length] ?? this.language;
+    }
     // ── Náhled ────────────────────────────────────────────────────
     togglePreview() {
       const preview = this.preview;
@@ -2563,7 +2650,7 @@
         preview.setError(strings.errorTitle, strings.missingEndpoint);
         this.addError(
           "MISSING_ENDPOINT",
-          "Chyb\xED atribut data-endpoint. N\xE1hled nelze aktualizovat.",
+          "The data-endpoint attribute is missing. The preview cannot be updated.",
           "error",
           "instance"
         );
@@ -2608,9 +2695,10 @@
           );
         }
         if (!data.success) {
+          const first = data.messages.error[0];
           preview.setError(
             strings.errorTitle,
-            data.messages.error[0]?.message ?? strings.unknownError
+            first === void 0 ? strings.unknownError : localizeMessage(this.language, first.code, first.message)
           );
           return;
         }
@@ -2625,12 +2713,15 @@
         if (err instanceof EndpointClientError) {
           const source = err.code === "ENDPOINT_HTTP_ERROR" || err.code === "ENDPOINT_INVALID_JSON" || err.code === "ENDPOINT_INVALID_CONTRACT" || err.code === "ENDPOINT_NETWORK_ERROR" ? "endpoint" : "instance";
           this.addError(err.code, err.message, "error", source);
-          preview.setError(strings.errorTitle, err.message);
+          preview.setError(
+            strings.errorTitle,
+            localizeMessage(this.language, err.code, err.message)
+          );
           return;
         }
         this.addError(
           "UNKNOWN_ERROR",
-          "Nezn\xE1m\xE1 chyba p\u0159i aktualizaci n\xE1hledu.",
+          "Unknown error while updating the preview.",
           "error",
           "instance"
         );
@@ -2645,21 +2736,21 @@
       return this.endpoint !== null && this.endpoint !== "";
     }
     previewStrings() {
-      const translations = getTranslations(this.config.config.locale);
+      const translations = getTranslations(this.language);
       return {
-        show: translations["preview.show"] ?? "N\xE1hled",
-        hide: translations["preview.hide"] ?? "Editovat",
-        loading: translations["preview.loading"] ?? "Na\u010D\xEDt\xE1m\u2026",
-        empty: translations["preview.empty"] ?? "\u017D\xE1dn\xFD obsah",
-        errorTitle: translations["preview.error"] ?? "Chyba n\xE1hledu",
-        missingEndpoint: translations["preview.missingEndpoint"] ?? "Chyb\xED atribut data-endpoint.",
-        unknownError: translations["preview.unknownError"] ?? "Nezn\xE1m\xE1 chyba.",
-        source: translations["preview.source"] ?? "Zdrojov\xE9 HTML"
+        show: translations["preview.show"] ?? "Preview",
+        hide: translations["preview.hide"] ?? "Edit",
+        loading: translations["preview.loading"] ?? "Loading\u2026",
+        empty: translations["preview.empty"] ?? "No content",
+        errorTitle: translations["preview.error"] ?? "Preview error",
+        missingEndpoint: translations["preview.missingEndpoint"] ?? "The data-endpoint attribute is missing.",
+        unknownError: translations["preview.unknownError"] ?? "Unknown error.",
+        source: translations["preview.source"] ?? "Source HTML"
       };
     }
     // ── Stavové prvky toolbaru ────────────────────────────────────
     buildSystemButtons(system, dialogs) {
-      const translations = getTranslations(this.config.config.locale);
+      const translations = getTranslations(this.language);
       const errors = document.createElement("button");
       errors.type = "button";
       errors.className = "texyla-toolbar__btn texyla-toolbar__btn--errors";
@@ -2695,6 +2786,23 @@
         event.preventDefault();
         this.showAbout(dialogs);
       });
+      if (this.languageSwitch) {
+        const language = document.createElement("button");
+        language.type = "button";
+        language.className = "texyla-toolbar__btn texyla-toolbar__btn--language";
+        language.title = translations["language.switch"] ?? "Change language";
+        language.setAttribute("aria-label", language.title);
+        language.dataset.action = "language";
+        const code = document.createElement("span");
+        code.className = "texyla-toolbar__glyph";
+        code.textContent = this.language.toUpperCase();
+        language.appendChild(code);
+        language.addEventListener("click", (event) => {
+          event.preventDefault();
+          this.setLanguage(this.nextLanguage());
+        });
+        system.appendChild(language);
+      }
       system.appendChild(errors);
       system.appendChild(about);
       this.errorsButton = errors;
@@ -2707,7 +2815,7 @@
         return;
       }
       const count = this.errors.length;
-      const translations = getTranslations(this.config.config.locale);
+      const translations = getTranslations(this.language);
       const title = translations["errors.title"] ?? "Errors and warnings";
       button.hidden = count === 0;
       button.title = title;
@@ -2722,10 +2830,10 @@
       }
     }
     showErrors(dialogs) {
-      const translations = getTranslations(this.config.config.locale);
+      const translations = getTranslations(this.language);
       void dialogs.openContent({
         title: translations["errors.title"] ?? "Errors and warnings",
-        content: buildErrorsContent(this.getErrors(), {
+        content: buildErrorsContent(this.localizedErrors(), {
           empty: translations["errors.empty"] ?? "No errors.",
           error: translations["errors.error"] ?? "Error",
           warning: translations["errors.warning"] ?? "Warning"
@@ -2734,7 +2842,7 @@
       });
     }
     showAbout(dialogs) {
-      const translations = getTranslations(this.config.config.locale);
+      const translations = getTranslations(this.language);
       const docFiles = [
         ["doc.editor", "doc/cs/editor.md"],
         ["doc.api", "doc/cs/api.md"],
@@ -2777,6 +2885,13 @@
       }
       this.errors.push(error);
       this.refreshErrorsButton();
+    }
+    /** Chyby s textem přeloženým do jazyka editoru (jen pro zobrazení). */
+    localizedErrors() {
+      return this.errors.map((error) => ({
+        ...error,
+        message: localizeMessage(this.language, error.code, error.message)
+      }));
     }
     getErrors() {
       return Object.freeze([...this.errors]);

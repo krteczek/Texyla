@@ -30,6 +30,8 @@ final class Editor
         string $theme = 'default',
         string $assetsBaseUrl = 'texyla',
         ?string $assetsVersion = null,
+        ?string $language = null,
+        bool $languageSwitch = false,
     ): array {
         $config = Config::extract($texy);
 
@@ -46,7 +48,30 @@ final class Editor
             $attributes['data-assets-version'] = $this->escapeAttribute($assetsVersion);
         }
 
+        // Jazyk rozhraní editoru. Nesouvisí s typografickým Texy `locale`.
+        // Bez atributu použije JS výchozí jazyk knihovny.
+        if ($language !== null && trim($language) !== '') {
+            $attributes['data-lang'] = $this->escapeAttribute($this->normalizeLanguage($language));
+        }
+
+        if ($languageSwitch) {
+            $attributes['data-lang-switch'] = '1';
+        }
+
         return $attributes;
+    }
+
+    private function normalizeLanguage(string $language): string
+    {
+        $normalized = strtolower(trim($language));
+
+        if (preg_match('/^[a-z]{2,3}$/', $normalized) !== 1) {
+            throw new \InvalidArgumentException(
+                'Language must be a 2–3 letter code, for example "cs" or "en".',
+            );
+        }
+
+        return $normalized;
     }
 
     private function escapeAttribute(string $value): string

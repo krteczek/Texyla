@@ -115,6 +115,10 @@ export interface TexylaEditor {
   getElement(): HTMLTextAreaElement;
   destroy(): void;
   getErrors(): ReadonlyArray<TexylaError>;
+  /** Jazyk rozhraní editoru (např. `cs`, `en`). */
+  getLanguage(): string;
+  /** Přepne jazyk rozhraní; neznámý jazyk ignoruje. */
+  setLanguage(language: string): void;
   addError(
     code: string,
     message: string,
