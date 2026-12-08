@@ -755,4 +755,41 @@ public function testResponseHeaders(): void
     );
 }
 
+
+public function testServerConfigRestrictsAllowedTags(): void
+{
+    $output = $this->runEndpoint(
+        request: [
+            'version' => 1,
+            'text' => '<script>alert(1)</script>',
+            'texyConfig' => (object) [
+                'allowedSyntax' => ['html/tag'],
+                'htmlPolicy' => (object) [
+                    'allowedTags' => true,
+                ],
+            ],
+        ],
+        serverConfig: [
+            'htmlPolicy' => [
+                'allowedTags' => false,
+            ],
+        ],
+    );
+
+    self::assertSame(200, $output->statusCode);
+
+    $response = $this->assertSuccessfulResponse(
+        $this->decodeResponse($output),
+    );
+
+    self::assertStringNotContainsString('<script>', $response['html']);
+
+    $codes = array_map(
+        static fn (array $message): string => $message['code'],
+        $response['messages']['warning'],
+    );
+
+    self::assertContains('SERVER_RESTRICTED_HTML_POLICY', $codes);
+}
+
 }
