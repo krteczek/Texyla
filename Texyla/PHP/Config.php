@@ -921,6 +921,17 @@ final class Config
     }
 
     /**
+     * Průnik atributů jednoho tagu (klient × server).
+     *
+     * Hodnotu u tagu čte Texy 4 takto (`HtmlPolicy::getAllowedAttrs()`):
+     *  - `true` = libovolné atributy,
+     *  - seznam = jen vyjmenované atributy,
+     *  - cokoli jiného (`false`, `''`, jiný řetězec) = tag je povolený,
+     *    ale bez atributů.
+     *
+     * Výsledek nikdy nepovolí víc, než chtěl klient, ani víc, než dovolí
+     * server.
+     *
      * @param mixed $requested
      * @param mixed $server
      *
@@ -930,7 +941,7 @@ final class Config
         mixed $requested,
         mixed $server,
     ): array|bool|string {
-        if ($server === true || $server === '') {
+        if ($server === true) {
             return self::attributeValue($requested);
         }
 
@@ -938,16 +949,22 @@ final class Config
             return self::attributeValue($server);
         }
 
-        if (is_array($requested) && is_array($server)) {
-            return array_values(
-                array_intersect(
-                    self::stringItems($requested),
-                    self::stringItems($server),
-                ),
-            );
+        if (!is_array($requested)) {
+            // Klient sám nechce žádné atributy; nic se nerozšiřuje.
+            return self::attributeValue($requested);
         }
 
-        return self::attributeValue($server);
+        if (!is_array($server)) {
+            // Server atributy nedovoluje.
+            return self::attributeValue($server);
+        }
+
+        return array_values(
+            array_intersect(
+                self::stringItems($requested),
+                self::stringItems($server),
+            ),
+        );
     }
 
     /** @return array<int, string>|bool|string */

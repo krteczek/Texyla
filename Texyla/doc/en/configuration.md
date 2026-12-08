@@ -102,7 +102,13 @@ Either `false` (no tags), or an object:
 }
 ```
 
-The value for a tag is a list of allowed attributes.
+The value for a tag is a list of allowed attributes. The values mean the same as in Texy 4:
+
+- a list (`["href", "title"]`) – only the listed attributes,
+- `true` – any attributes,
+- `false`, `""` or any other string – the tag is allowed, but without attributes.
+
+The server ceiling reads the values the same way and the result is always the intersection. An empty string in the ceiling therefore does not allow any attributes.
 
 **Note:** An empty array `[]` is serialized in PHP as `[]`, but in TS it is interpreted as an empty object `{}`. This is a special case — an empty `allowedTags` means "no tags".
 

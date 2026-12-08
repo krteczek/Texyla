@@ -372,6 +372,79 @@ final class ConfigTest extends TestCase
         );
     }
 
+    public function testConstrainEmptyStringFromServerMeansNoAttributes(): void
+    {
+        // V Texy 4 znamená '' u tagu „žádné atributy“, ne „všechny“.
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href', 'onclick']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => '']]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => '']]],
+            $result['config'],
+        );
+        self::assertSame(
+            'SERVER_RESTRICTED_HTML_POLICY',
+            $result['messages']['warning'][0]['code'],
+        );
+    }
+
+    public function testConstrainServerFalseForTagMeansNoAttributes(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => false]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => false]]],
+            $result['config'],
+        );
+    }
+
+    public function testConstrainDoesNotWidenClientWithoutAttributes(): void
+    {
+        // Klient nechce u tagu žádné atributy, server by jich dovolil víc.
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => false]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => false]]],
+            $result['config'],
+        );
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainServerTrueKeepsClientAttributes(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => true]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            $result['config'],
+        );
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainClientTrueGetsServerAttributes(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => true]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            $result['config'],
+        );
+    }
+
     public function testConstrainForcesTexyOption(): void
     {
         $result = Config::constrain(

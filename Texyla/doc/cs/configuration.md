@@ -104,7 +104,13 @@ Buď `false` (žádné tagy), nebo objekt:
 }
 ```
 
-Hodnota u tagu je seznam povolených atributů.
+Hodnota u tagu je seznam povolených atributů. Význam hodnot (stejný jako v Texy 4):
+
+- seznam (`["href", "title"]`) – jen vyjmenované atributy,
+- `true` – libovolné atributy,
+- `false`, `""` nebo jiný řetězec – tag je povolený, ale bez atributů.
+
+Serverový strop hodnoty čte stejně a výsledkem je vždy průnik. Prázdný řetězec tedy ve stropu atributy nepovoluje.
 
 **Pozn.:** Prázdné pole `[]` se v PHP serializuje jako `[]`, ale v TS se interpretuje jako prázdný objekt `{}`. To je speciální případ — prázdné `allowedTags` znamená „žádné tagy“.
 
