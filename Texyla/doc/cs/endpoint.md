@@ -4,9 +4,9 @@
 
 HTTP endpoint pro AJAX náhled.
 
-### `__construct(?RequestBodyReader $input, ?ResponseEmitter $output, ?array $serverConfig)`
+### `__construct(RequestBodyReader $input, ResponseEmitter $output, RequestContext $context, ?array $serverConfig)`
 
-Třetí parametr je **serverový strop** ve stejném tvaru, jako má konfigurace instance:
+Všechny parametry jsou nepovinné (výchozí hodnoty čtou vstup PHP a odpověď posílají přímo). Čtvrtý parametr, `serverConfig`, je **serverový strop** ve stejném tvaru, jako má konfigurace instance:
 
 - `null` (výchozí) — použije se strop z `texyla-security.json` (hledá se v adresáři z `TEXYLA_CONFIG_DIR`, jinak v balíčku),
 - `[]` — žádný strop, platí přesně to, co pošle klient,

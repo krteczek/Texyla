@@ -14,11 +14,21 @@ The Endpoint uses the following constants (they must be defined before use):
 
 The client sends the instance configuration because the endpoint does not know the host application's context. However, the server must be able to determine what is permissible on it. This is what the **server ceiling** is for: an array with the same shape as the instance configuration.
 
-The ceiling is looked up in the following order:
+The ceiling is loaded by `Texyla\Config::loadServerConfig(?string $configDir = null)`. It looks in the following order:
 
-1. `$configDir/texyla-security.json` – the directory passed to the Endpoint constructor,
+1. `$configDir/texyla-security.json` – the directory passed as the function argument. `Endpoint` does not pass it, so this step does not apply to `new Endpoint()`,
 2. `TEXYLA_CONFIG_DIR/texyla-security.json` – a constant defined by the host application,
 3. `Texyla/config/texyla-security.json` – the file shipped with the library.
+
+To use a different directory than `TEXYLA_CONFIG_DIR` for a specific endpoint, load the ceiling yourself and pass it through `serverConfig`:
+
+```php
+(new Texyla\Endpoint(
+    serverConfig: Texyla\Config::loadServerConfig(__DIR__ . '/../config'),
+))->handle();
+```
+
+Note: this reads the file when the `Endpoint` is constructed, outside `handle()`. A broken file therefore throws a `RuntimeException` before `handle()` can catch it and return a JSON 500 error. The `TEXYLA_CONFIG_DIR` constant is read only inside `handle()`, which makes it the better choice for normal use.
 
 The file in the application directory is used only if it exists. If it does not exist, the shipped file is used. If it exists and is broken (invalid JSON or invalid structure), the Endpoint returns HTTP 500 – the security policy must never silently change to another one.
 

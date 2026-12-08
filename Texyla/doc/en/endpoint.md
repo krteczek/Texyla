@@ -4,9 +4,9 @@
 
 HTTP endpoint for the AJAX preview.
 
-### `__construct(?RequestBodyReader $input, ?ResponseEmitter $output, ?array $serverConfig)`
+### `__construct(RequestBodyReader $input, ResponseEmitter $output, RequestContext $context, ?array $serverConfig)`
 
-The third parameter is the **server ceiling**, in the same shape as the instance
+All parameters are optional (the defaults read PHP's input and emit the response directly). The fourth parameter, `serverConfig`, is the **server ceiling**, in the same shape as the instance
 configuration:
 
 - `null` (default) — the ceiling from `texyla-security.json` is used (looked up in the directory from `TEXYLA_CONFIG_DIR`, otherwise in the package),

@@ -39,11 +39,21 @@ define('TEXYLA_ENTRY', true);
 
 Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Server ale musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve stejném tvaru, jako má konfigurace instance.
 
-Strop se hledá v tomto pořadí:
+Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`. Hledá v tomto pořadí:
 
-1. `$configDir/texyla-security.json` – adresář předaný konstruktoru Endpointu.
+1. `$configDir/texyla-security.json` – adresář předaný jako argument funkce. `Endpoint` ho nepředává, takže pro `new Endpoint()` tento krok neplatí.
 2. `TEXYLA_CONFIG_DIR/texyla-security.json` – konstanta definovaná hostitelskou aplikací.
 3. `Texyla/config/texyla-security.json` – soubor dodávaný s knihovnou.
+
+Chceš-li pro konkrétní endpoint použít jiný adresář než `TEXYLA_CONFIG_DIR`, načti strop sám a předej ho přes `serverConfig`:
+
+```php
+(new Texyla\Endpoint(
+    serverConfig: Texyla\Config::loadServerConfig(__DIR__ . '/../config'),
+))->handle();
+```
+
+Pozor: takto se soubor čte už při vytvoření `Endpoint`, mimo `handle()`. Rozbitý soubor tedy vyhodí `RuntimeException` dřív, než ho `handle()` stihne zachytit a vrátit jako JSON chybu 500. Konstanta `TEXYLA_CONFIG_DIR` se čte až uvnitř `handle()`, a proto je pro běžné použití vhodnější.
 
 Soubor v adresáři aplikace se použije, jen když existuje. Když neexistuje, sáhne se po dodávaném. Když existuje a je rozbitý (neplatný JSON nebo struktura), Endpoint vrátí HTTP 500 – bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
 

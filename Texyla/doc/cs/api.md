@@ -243,9 +243,9 @@ Endpoint používá tyto konstanty (musí být definované před použitím):
 
 Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Server ale musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve stejném tvaru, jako má konfigurace instance.
 
-Strop se hledá v tomto pořadí:
+Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`. Hledá v tomto pořadí:
 
-1. `$configDir/texyla-security.json` – adresář předaný konstruktoru Endpointu.
+1. `$configDir/texyla-security.json` – adresář předaný jako argument funkce. `Endpoint` ho nepředává, takže pro `new Endpoint()` tento krok neplatí.
 2. `TEXYLA_CONFIG_DIR/texyla-security.json` – konstanta definovaná hostitelskou aplikací.
 3. `Texyla/config/texyla-security.json` – soubor dodávaný s knihovnou.
 
