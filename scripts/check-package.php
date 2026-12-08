@@ -51,6 +51,7 @@ function expectedFiles(string $root): array
         'Texyla/texyla.png',
         'Texyla/config/texyla-security.json',
         'Texyla/config/valid-syntax-keys.json',
+        'Texyla/config/endpoint-content-type.json',
         'Texyla/doc/README.md',
     ];
 
