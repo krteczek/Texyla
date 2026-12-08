@@ -101,7 +101,8 @@ php -S localhost:8000 -t public
 ```
 
 a otevřete `http://localhost:8000/`. Build generuje `public/assets/` z knihovny
-v `Texyla/`; zdroj pravdy zůstává v knihovně.
+v `Texyla/`; zdroj pravdy zůstává v knihovně. Adresář `public/assets/` se do gitu
+necommituje, vzniká jen buildem (`npm run build`).
 
 ## Vývoj
 
