@@ -13,11 +13,8 @@ if (!defined('TEXYLA_ENTRY')) {
 
 final class PhpInputStream implements RequestBodyReader
 {
-    public function read(): string
+    public function read(int $maxBytes): string
     {
-        $securityConfig = SecurityConfiguration::fromConstants();
-        $maxBytes = $securityConfig->getMaxRequestSize();
-
         $stream = fopen('php://input', 'rb');
 
         if ($stream === false) {
@@ -27,10 +24,7 @@ final class PhpInputStream implements RequestBodyReader
         }
 
         try {
-            $input = stream_get_contents(
-                $stream,
-                $maxBytes + 1,
-            );
+            $input = stream_get_contents($stream, $maxBytes + 1);
 
             if ($input === false) {
                 throw new \RuntimeException(

@@ -11,5 +11,5 @@ if (!defined('TEXYLA_ENTRY')) {
 
 interface RequestBodyReader
 {
-    public function read(): string;
+    public function read(int $maxBytes): string;
 }

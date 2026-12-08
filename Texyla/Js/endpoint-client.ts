@@ -2,6 +2,7 @@ import type {
   TexylaConfigPayload,
   TexylaEndpointResponse,
 } from './types.js';
+import { getEndpointRequestContentType } from './endpoint-content-type.js';
 
 /**
  * HTTP klient pro komunikaci s PHP endpointem.
@@ -45,7 +46,7 @@ export async function requestPreview(
   try {
     response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': getEndpointRequestContentType() },
       body: JSON.stringify({
         version: 1,
         text: request.text,
