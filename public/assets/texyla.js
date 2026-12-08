@@ -31,6 +31,17 @@
     }
   };
 
+  // Texyla/config/endpoint-content-type.json
+  var endpoint_content_type_default = {
+    request: "application/json; charset=utf-8",
+    response: "application/json; charset=utf-8"
+  };
+
+  // Texyla/Js/endpoint-content-type.ts
+  function getEndpointRequestContentType() {
+    return endpoint_content_type_default.request;
+  }
+
   // Texyla/Js/endpoint-client.ts
   var EndpointClientError = class extends Error {
     constructor(code, message) {
@@ -44,7 +55,7 @@
     try {
       response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": getEndpointRequestContentType() },
         body: JSON.stringify({
           version: 1,
           text: request.text,
