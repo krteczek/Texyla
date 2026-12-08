@@ -39,11 +39,13 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
 "allowedSyntax": ["phrase/strong", "phrase/em", "heading/surrounded"]
 ```
 
-**Validace:** Každá syntaxe musí být v `Texyla/config/valid-syntax-keys.json`. Pokud není, PHP ji vyřadí a v `extract()` skončí ve `warnings`. V `apply()` skončí v `messages.error` (nebo `messages.warning`).
+**Validace:** Každá syntaxe musí být v `Texyla/config/valid-syntax-keys.json`. Pokud není:
+- V `Config::extract()` se přesune do `warnings` (kód `unknown-syntax`).
+- V `Config::apply()` se přesune do `messages.warning` (kód `UNKNOWN_SYNTAX`).
 
 **Důležité:** Výchozí stav po `Config::apply()` je **vše zakázáno**. Musíte explicitně povolit to, co chcete.
 
-**Pozn.:** Registr `valid-syntax-keys.json` je jediný zdroj pravdy pro PHP i TypeScript. Obsahuje všechny nativní syntaxe Texy 4. Uživatelské syntaxe (mimo registr) se v Texyle nepodporují — jsou ignorovány s varováním.
+**Pozn.:** Registr `valid-syntax-keys.json` je jediný zdroj pravdy pro PHP i TypeScript. Obsahuje všechny nativní syntaxe Texy 4. Uživatelské syntaxe (mimo registr) se v Texyle nepodporují – jsou ignorovány s varováním.
 
 ## `warnings`
 
@@ -146,3 +148,24 @@ Registr platných syntaxí Texy 4. Obsahuje **plochý seznam řetězců** – v�
 - TS: `getValidSyntaxKeys()` (v `syntax-registry.ts`)
 
 **Údržba:** Když Texy 4 přidá novou syntaxi, doplňte ji do registru. Jinak ji Texyla odmítne (v `apply()`) nebo vyřadí s varováním (v `extract()`).
+
+## `endpoint-content-type.json`
+
+Definuje Content-Type hlavičky pro HTTP komunikaci mezi JS a PHP endpointem.
+
+**Cesta:** `Texyla/config/endpoint-content-type.json`
+
+```json
+{
+    "request": "application/json; charset=utf-8",
+    "response": "application/json; charset=utf-8"
+}
+```
+
+**Použití:**
+- PHP: `Config::loadEndpointContentType()`
+- TS: `getEndpointRequestContentType()` / `getEndpointResponseContentType()` (v `endpoint-content-type.ts`)
+
+**Důležité:** Hodnota musí být **přesně** `application/json; charset=utf-8`. Endpoint odmítne jiný Content-Type (HTTP 415).
+```
+

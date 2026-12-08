@@ -28,6 +28,10 @@ Komunikace mezi JavaScriptovou částí Texyly a PHP Endpointem probíhá přes 
 
 **Chyby:** Chybějící `texyConfig`, chybný JSON, neplatný základní formát požadavku nebo nepodporovaná verze kontraktu znamenají HTTP 400. Chybějící `text` samo o sobě chybou není (bere se jako prázdný řetězec). Explicitní `text: null` je chyba (HTTP 400).
 
+**Content-Type:** Požadavek musí mít `Content-Type: application/json; charset=utf-8` (přesně). Jiný Content-Type → HTTP 415.
+
+**Metoda:** Jen `POST`. Jiná metoda → HTTP 405.
+
 ## Odpověď (PHP → JS)
 
 Každá odpověď Endpointu používá společnou strukturu zpráv:
@@ -72,8 +76,8 @@ V kompletní odpovědi je tato struktura v poli `messages`. Každá zpráva obsa
     "messages": {
         "error": [
             {
-                "code": "INVALID_TEXY_CONFIG_VALUE",
-                "message": "config.headingTop must be an integer between 1 and 6."
+                "code": "INVALID_CONFIG_ITEM",
+                "message": "Nepodporovaná položka konfigurace byla vynechána."
             }
         ],
         "warning": []
@@ -122,13 +126,27 @@ Při chybě, která zabrání vytvoření HTML, je `success` nastavena na `false
 |---|---|---|
 | 200 | OK | Požadavek i konfigurace jsou zpracovány. HTML je k dispozici. |
 | 400 | Bad Request | Chybný JSON, chybný základní požadavek, chybějící konfigurace, nepodporovaná verze, `null` v `text`, nebo chyba Texy. Další zpracování neproběhne. |
+| 405 | Method Not Allowed | Jiná metoda než POST. |
 | 413 | Content Too Large | Překročen limit celého HTTP požadavku nebo limit délky textu. Text se nezkracuje; požadavek se odmítne a HTML je `null`. |
+| 415 | Unsupported Media Type | Jiný Content-Type než `application/json; charset=utf-8`. |
 | 422 | Unprocessable Content | Některé položky konfigurace jsou neplatné nebo nepodporované. Neplatné položky se vyřadí, zpracování pokračuje a HTML může být k dispozici. |
 | 500 | Internal Server Error | Neočekávaná interní chyba. HTML je `null`; klient nedostane interní podrobnosti ani výpis výjimky. |
+
+## Hlavičky odpovědi
+
+Endpoint posílá tyto hlavičky:
+
+| Hlavička | Hodnota |
+|---|---|
+| `Content-Type` | `application/json; charset=utf-8` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Cache-Control` | `no-store` |
 
 ## Prázdný text
 
 Prázdný nebo chybějící `text` se považuje za prázdný řetězec. Endpoint v takovém případě **Texy nespouští** a vrací HTTP 200, `success: true` a `html: ""`.
+
+**Pozn.:** Prázdný text (i jen bílé znaky) **přeskočí validaci konfigurace** — `Config::apply()` se nezavolá.
 
 ## Překročení limitů
 
@@ -150,6 +168,13 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 | `INVALID_REQUEST` | Chybí nebo má nesprávný typ povinná část základního požadavku. |
 | `INVALID_JSON` | Tělo požadavku není platný JSON. |
 | `UNSUPPORTED_VERSION` | Nepodporovaná nebo chybějící verze kontraktu. |
+
+### Chyby metody a Content-Type (HTTP 405, 415)
+
+| Kód | Význam |
+|---|---|
+| `METHOD_NOT_ALLOWED` | Jiná metoda než POST. |
+| `UNSUPPORTED_MEDIA_TYPE` | Jiný Content-Type než `application/json; charset=utf-8`. |
 
 ### Chyby Texy (HTTP 400)
 
@@ -186,6 +211,14 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 | `UNKNOWN_HTML_POLICY_OPTION` | Neznámý klíč v `htmlPolicy`. |
 | `UNKNOWN_SYNTAX` | Neznámá syntaxe v `allowedSyntax`. |
 
+### Chyby serverového stropu (HTTP 422)
+
+| Kód | Význam |
+|---|---|
+| `SERVER_RESTRICTED_SYNTAX` | Syntaxe byla odebrána serverovým stropem. |
+| `SERVER_RESTRICTED_HTML_POLICY` | HTML policy byla zúžena serverovým stropem. |
+| `SERVER_FORCED_CONFIG` | Konfigurace byla přebita serverovým stropem. |
+
 ### Interní chyby (HTTP 500)
 
 | Kód | Význam |
@@ -200,3 +233,4 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 - Aktuální verze kontraktu je `1`.
 - Při nekompatibilní změně kontraktu se verze zvýší.
 - Nepodporovaná verze požadavku se odmítne s HTTP 400 a kódem `UNSUPPORTED_VERSION`.
+```

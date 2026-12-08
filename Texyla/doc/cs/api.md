@@ -14,20 +14,16 @@ $editor = Texyla\editor();
 
 Připravuje HTML atributy pro `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla'): array<string, string>`
 
 Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atributový kontext.
-
-`$assetsVersion` je nepovinná verze assetů: připojí se jako `?v=…` k CSS tématu i k ikonám, aby prohlížeč po úpravě tématu nesáhl po staré kopii z cache. V praxi se předává čas změny souboru (`filemtime`).
-
-`$assetsBaseUrl` je **veřejná URL cesta**, na které hostitelská aplikace assety servíruje – nikoli cesta na disku. Musí odpovídat umístění `texyla.js`, `themes/` a `texyla.png` v docrootu (například `assets`).
 
 ```php
 $attributes = Texyla\editor()->getAttributes(
     $texy,                  // instance Texy\Texy
-    'texyla-endpoint.php',  // URL AJAX endpointu
+    'demo-endpoint.php',    // URL AJAX endpointu
     'default',              // téma
-    'assets',               // veřejná URL cesta k assetům
+    'Texyla',               // základní cesta k assetům (JS, CSS)
 );
 ```
 
@@ -46,7 +42,7 @@ Použití v šabloně:
 | `$texy` | `Texy\Texy` | Instance Texy, ze které se extrahuje konfigurace |
 | `$endpoint` | `string` | URL AJAX endpointu (musí být veřejně dostupný) |
 | `$theme` | `string` | Název tématu (`default`, `classic`, …) |
-| `$assetsBaseUrl` | `string` | Veřejná URL cesta k assetům (`themes/`, `texyla.js`, `texyla.png`) |
+| `$assetsBaseUrl` | `string` | Základní cesta k `themes/`, `Js/` |
 
 **Vrací:** `array<string, string>` – atributy `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base`.
 
@@ -106,16 +102,30 @@ $messages = Texyla\Config::apply($texy, $config);
 
 ### `constrain(array $requested, array $server): array`
 
-Protne klientskou konfiguraci se serverovým stropem. Strop má stejný tvar jako konfigurace instance a může ji jen **zúžit**, nikdy rozšířit. Slouží k tomu, aby hostitelská aplikace určila, co je na jejím serveru přípustné, aniž by Texyla rozhodovala za ni.
+Protne klientskou konfiguraci se serverovým stropem.
 
 ```php
-$result = Texyla\Config::constrain($texyConfig, $serverConfig);
-
-$effective = $result['config'];
-$messages = $result['messages']; // varování SERVER_*
+$result = Texyla\Config::constrain($clientConfig, $serverConfig);
+// $result['config'] = zúžená konfigurace
+// $result['messages'] = zprávy o omezení
 ```
 
-Co strop omezí, vrací jako varování: `SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`. Neplatný strop vyhodí `\InvalidArgumentException`.
+**Pravidla:**
+- `allowedSyntax` — průnik (klient může mít jen to, co server povoluje).
+- `config` — server přebije klienta.
+- `htmlPolicy` — průnik.
+
+**Vrací:**
+
+```php
+[
+    'config' => [...],  // zúžená konfigurace
+    'messages' => [
+        'error' => [...],
+        'warning' => [...],  // SERVER_RESTRICTED_SYNTAX, SERVER_FORCED_CONFIG, ...
+    ],
+]
+```
 
 ### `toJson(array $config): string`
 
@@ -131,4 +141,152 @@ Načte registr platných syntaxí z `Texyla/config/valid-syntax-keys.json`. Vrac
 
 ### `loadServerConfig(?string $configDir = null): array`
 
-Načte serverový strop. Soubor `texyla-security.json` hledá nejdřív v `$configDir`, pak v adresáři z konstanty `TEXYLA_CONFIG_DIR`, a když tam není, použije dodávaný `Texyla/config/texyla-security.json`. Vrací pole ve tvaru konfigurace instance, nebo prázdné pole, když žádný strop není. Neplatný soubor vyhodí `\RuntimeException` (chyba nasazení) – tiše se na dodávaný soubor nepřepíná.
+Načte serverový strop z `texyla-security.json`.
+
+**Pořadí hledání:**
+1. `$configDir/texyla-security.json` (pokud je zadán).
+2. `TEXYLA_CONFIG_DIR/texyla-security.json` (pokud je konstanta definovaná).
+3. `Texyla/config/texyla-security.json` (dodávaný s knihovnou).
+
+**Vrací:** `array<string, mixed>` – serverový strop (nebo `[]` pro žádný strop).
+
+### `loadEndpointContentType(): array`
+
+Načte Content-Type hlavičky z `Texyla/config/endpoint-content-type.json`.
+
+**Vrací:**
+
+```php
+[
+    'request' => 'application/json; charset=utf-8',
+    'response' => 'application/json; charset=utf-8',
+]
+```
+
+## `Texyla\Endpoint`
+
+HTTP endpoint pro AJAX náhled a programové renderování.
+
+### `__construct(RequestBodyReader $input, ResponseEmitter $output, RequestContext $context, ?array $serverConfig = null)`
+
+**Parametry:**
+
+| Parametr | Typ | Význam |
+|---|---|---|
+| `$input` | `RequestBodyReader` | Čte vstup (default `PhpInputStream`). |
+| `$output` | `ResponseEmitter` | Posílá odpověď (default `PhpResponseEmitter`). |
+| `$context` | `RequestContext` | HTTP kontext (default `PhpRequestContext`). |
+| `$serverConfig` | `?array` | Serverový strop (default `null` → načte se z `texyla-security.json`). |
+
+**Pozn.:** `$serverConfig` má přednost před souborem. `[]` znamená „žádný strop“.
+
+### `handle(): void`
+
+Zpracuje **HTTP požadavek** a pošle JSON odpověď. Volá se **jen z HTTP skriptu** (např. `demo-endpoint.php`).
+
+```php
+// demo-endpoint.php
+(new Texyla\Endpoint())->handle();
+```
+
+**Chování:**
+1. Zkontroluje metodu (POST) → `405` při jiné.
+2. Zkontroluje Content-Type → `415` při jiném.
+3. Přečte vstup (max `TEXYLA_MAX_REQUEST_SIZE` bajtů).
+4. Zparsuje JSON → `400` při chybě.
+5. Zkontroluje `text` (max `TEXYLA_MAX_INPUT_LENGTH` znaků) → `413` při překročení.
+6. Zrenderuje text přes Texy 4.
+7. Pošle JSON odpověď (viz `json-contract.md`).
+
+**Pozn.:** `handle()` čte `php://input`, kontroluje `$_SERVER` a posílá hlavičky. **Nevolejte ho z PHP aplikace** — k tomu slouží `render()`.
+
+### `render(string $text, array $texyConfig): string`
+
+Veřejná metoda pro **server-side render** se stejnou konfigurací, jakou používá náhled. Volá se z **PHP aplikace** (mimo HTTP kontext).
+
+```php
+// PHP aplikace
+$html = (new Texyla\Endpoint())->render($text, $config);
+```
+
+**Pozn.:**
+- `render()` nepoužívá HTTP — bere text a konfiguraci, vrací HTML.
+- Prázdný text (i jen bílé znaky) vrací prázdné HTML bez spuštění Texy.
+- Používá serverový strop (přes `getServerConfig()`).
+
+## Bezpečnostní konstanta `TEXYLA_ENTRY`
+
+PHP soubory v balíčku `Texyla/PHP/` (kromě `functions.php`) kontrolují, zda je definována konstanta `TEXYLA_ENTRY`. Bez ní skončí s HTTP 403.
+
+**Hostitelská aplikace musí definovat `TEXYLA_ENTRY` ve svém vstupním skriptu** před použitím Texyly:
+
+```php
+define('TEXYLA_ENTRY', true);
+require __DIR__ . '/vendor/autoload.php';
+```
+
+## Bezpečnostní konfigurace
+
+Endpoint používá tyto konstanty (musí být definované před použitím):
+
+| Konstanta | Typ | Význam |
+|---|---|---|
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max. velikost celého HTTP těla v bajtech. |
+| `TEXYLA_MAX_INPUT_LENGTH` | `int` | Max. délka textu v počtu znaků. |
+| `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat chyby přes `error_log()`. |
+
+**Pozn.:** Pokud `TEXYLA_MAX_REQUEST_SIZE` nebo `TEXYLA_MAX_INPUT_LENGTH` nejsou definované, Endpoint vrátí HTTP 500 (a zaloguje chybu, pokud je `TEXYLA_LOG_ERRORS` dostupné).
+
+## Serverový strop (volitelný)
+
+Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Server ale musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve stejném tvaru, jako má konfigurace instance.
+
+Strop se hledá v tomto pořadí:
+
+1. `$configDir/texyla-security.json` – adresář předaný konstruktoru Endpointu.
+2. `TEXYLA_CONFIG_DIR/texyla-security.json` – konstanta definovaná hostitelskou aplikací.
+3. `Texyla/config/texyla-security.json` – soubor dodávaný s knihovnou.
+
+Soubor v adresáři aplikace se použije, jen když existuje. Když neexistuje, sáhne se po dodávaném. Když existuje a je rozbitý (neplatný JSON nebo struktura), Endpoint vrátí HTTP 500 – bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
+
+**Příklad `texyla-security.json`:**
+
+```json
+{
+    "serverConfig": {
+        "allowedSyntax": [
+            "phrase/strong",
+            "phrase/em",
+            "heading/surrounded",
+            "heading/underlined"
+        ]
+    }
+}
+```
+
+Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formátování, odkazy, seznamy, tabulky, obrázky a bloky kódu ano; raw HTML (`html/tag`, `block/html`) a `script` ne.
+
+**Pravidla:**
+- Strop může jen **zúžit**, nikdy rozšířit (průnik, ne sloučení).
+- Co strop nezmíní, zůstává na klientovi.
+- Klíč, který klient vůbec neposlal, se stropem nedoplňuje.
+- U `config` serverová hodnota přebíjí klientskou.
+- Každé omezení se ohlásí varováním (`SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`).
+- Neplatný strop je chyba nasazení: `InvalidArgumentException` → HTTP 500.
+
+**Konstruktor má přednost před souborem:**
+
+```php
+// HTTP endpoint (demo-endpoint.php)
+(new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
+(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
+(new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop
+
+// Programové volání (PHP aplikace)
+$html = (new Texyla\Endpoint())->render($text, $config);                        // strop z texyla-security.json
+$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // bez stropu
+$html = (new Texyla\Endpoint(serverConfig: $jinyStrop))->render($text, $config); // vlastní strop
+```
+
+**Pozn.:** `handle()` je pro HTTP, `render()` pro programové volání. Oba používají `getServerConfig()` (pokud není `serverConfig` zadán v konstruktoru, načte se z `texyla-security.json`).
+```
