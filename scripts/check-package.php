@@ -53,6 +53,8 @@ function expectedFiles(string $root): array
         'Texyla/config/valid-syntax-keys.json',
         'Texyla/config/endpoint-content-type.json',
         'Texyla/doc/README.md',
+        'CHANGELOG.cs.md',
+        'CHANGELOG.en.md',
     ];
 
     foreach (['Texyla/PHP', 'Texyla/themes', 'Texyla/doc/cs', 'Texyla/doc/en'] as $directory) {
