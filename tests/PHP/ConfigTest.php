@@ -279,6 +279,118 @@ final class ConfigTest extends TestCase
         self::assertSame([], $messages['warning']);
     }
 
+    public function testApplyAcceptsKnownLocale(): void
+    {
+        $texy = new Texy();
+
+        $messages = Config::apply($texy, ['config' => ['locale' => 'en']]);
+
+        self::assertSame([], $messages['error']);
+        self::assertSame('en', $texy->config->locale);
+    }
+
+    public function testApplyRejectsUnknownLocale(): void
+    {
+        $texy = new Texy();
+        $before = $texy->config->locale;
+
+        $messages = Config::apply($texy, ['config' => ['locale' => 'xx']]);
+
+        self::assertCount(1, $messages['error']);
+        self::assertSame(
+            'INVALID_TEXY_CONFIG_VALUE',
+            $messages['error'][0]['code'],
+        );
+        self::assertStringContainsString(
+            'config.locale must be one of:',
+            $messages['error'][0]['message'],
+        );
+        self::assertSame($before, $texy->config->locale);
+    }
+
+    public function testApplyLimitsHeadingIdPrefixLength(): void
+    {
+        $texy = new Texy();
+
+        $ok = Config::apply($texy, [
+            'config' => ['headingIdPrefix' => str_repeat('ú', 64)],
+        ]);
+
+        self::assertSame([], $ok['error']);
+
+        $tooLong = Config::apply($texy, [
+            'config' => ['headingIdPrefix' => str_repeat('a', 65)],
+        ]);
+
+        self::assertCount(1, $tooLong['error']);
+        self::assertSame(
+            'INVALID_TEXY_CONFIG_VALUE',
+            $tooLong['error'][0]['code'],
+        );
+        self::assertSame(str_repeat('ú', 64), $texy->config->headingIdPrefix);
+    }
+
+    /**
+     * @return array<string, array{mixed, bool}>
+     */
+    public static function hyphenationWordLimitProvider(): array
+    {
+        return [
+            'nula' => [0, true],
+            'výchozí' => [20, true],
+            'horní mez' => [1000, true],
+            'nad mezí' => [1001, false],
+            'záporné' => [-1, false],
+            'obří číslo' => [PHP_INT_MAX, false],
+            'řetězec' => ['5', false],
+            'bool' => [true, false],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('hyphenationWordLimitProvider')]
+    public function testApplyHyphenationWordLimitBounds(
+        mixed $value,
+        bool $valid,
+    ): void {
+        $texy = new Texy();
+        $before = $texy->config->hyphenationWordLimit;
+
+        $messages = Config::apply($texy, [
+            'config' => ['hyphenationWordLimit' => $value],
+        ]);
+
+        if ($valid) {
+            self::assertSame([], $messages['error']);
+            self::assertSame($value, $texy->config->hyphenationWordLimit);
+
+            return;
+        }
+
+        self::assertCount(1, $messages['error']);
+        self::assertSame(
+            'INVALID_TEXY_CONFIG_VALUE',
+            $messages['error'][0]['code'],
+        );
+        self::assertSame($before, $texy->config->hyphenationWordLimit);
+    }
+
+    public function testConstrainRejectsServerConfigOutOfBounds(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain([], ['config' => ['hyphenationWordLimit' => 5000]]);
+    }
+
+    public function testConstrainRejectsTooLongServerHeadingIdPrefix(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain(
+            [],
+            ['config' => ['headingIdPrefix' => str_repeat('a', 65)]],
+        );
+    }
+
     public function testApplyAssociativeArrayProducesError(): void
     {
         $texy = new Texy();

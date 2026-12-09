@@ -69,13 +69,13 @@ Nastavení chování Texy 4. Podporované vlastnosti:
 
 | Vlastnost | Typ | Význam |
 |---|---|---|
-| `locale` | `string` | Jazyk (`cs`, `en`, …) pro typografii |
+| `locale` | `string` | Typografický jazyk Texy (`cs`, `en`, …). Musí být klíčem z `Config::$locales` Texy, jinak chyba `INVALID_TEXY_CONFIG_VALUE`. Nesouvisí s jazykem rozhraní editoru (`data-lang`). |
 | `typography` | `bool` | Typografické úpravy (uvozovky, pomlčky) |
 | `hyphenation` | `bool` | Dělení dlouhých slov |
-| `hyphenationWordLimit` | `int` | Limit pro dělení slov |
+| `hyphenationWordLimit` | `int` | Limit pro dělení slov, celé číslo 0 až 1000 |
 | `headingTop` | `int` | Nevyšší úroveň nadpisu (1–6) |
 | `headingIds` | `bool` | Generovat `id` pro nadpisy |
-| `headingIdPrefix` | `string` | Prefix pro `id` nadpisů |
+| `headingIdPrefix` | `string` | Prefix pro `id` nadpisů, nejvýše 64 znaků |
 | `mergeLines` | `bool` | Slučovat řádky do odstavců |
 
 **Validace:** `headingTop` musí být 1–6. Ostatní hodnoty musí odpovídat typu.

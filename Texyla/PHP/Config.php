@@ -32,6 +32,13 @@ final class Config
      */
     private const SECURITY_FILE = 'texyla-security.json';
 
+    /** Nejdelší povolená předpona id nadpisů (ve znacích). */
+    private const MAX_HEADING_ID_PREFIX_LENGTH = 64;
+
+    /** Meze `hyphenationWordLimit` (Texy z něj skládá kvantifikátor regulárního výrazu). */
+    private const MIN_HYPHENATION_WORD_LIMIT = 0;
+    private const MAX_HYPHENATION_WORD_LIMIT = 1000;
+
     /**
      * Podporované položky bloku "config".
      *
@@ -1012,6 +1019,36 @@ final class Config
                 );
             }
 
+            if (
+                $key === 'headingIdPrefix'
+                && mb_strlen($value, 'UTF-8') > self::MAX_HEADING_ID_PREFIX_LENGTH
+            ) {
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        'Server config "config.headingIdPrefix" must be at most %d characters.',
+                        self::MAX_HEADING_ID_PREFIX_LENGTH,
+                    ),
+                );
+            }
+
+            return;
+        }
+
+        if ($key === 'hyphenationWordLimit') {
+            if (
+                !is_int($value)
+                || $value < self::MIN_HYPHENATION_WORD_LIMIT
+                || $value > self::MAX_HYPHENATION_WORD_LIMIT
+            ) {
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        'Server config "config.hyphenationWordLimit" must be an integer between %d and %d.',
+                        self::MIN_HYPHENATION_WORD_LIMIT,
+                        self::MAX_HYPHENATION_WORD_LIMIT,
+                    ),
+                );
+            }
+
             return;
         }
 
@@ -1182,6 +1219,35 @@ final class Config
                     continue;
                 }
 
+                if ($key === 'locale' && !array_key_exists($optionValue, $texy->config->locales)) {
+                    self::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        sprintf(
+                            'config.locale must be one of: %s.',
+                            implode(', ', array_map('strval', array_keys($texy->config->locales))),
+                        ),
+                    );
+
+                    continue;
+                }
+
+                if (
+                    $key === 'headingIdPrefix'
+                    && mb_strlen($optionValue, 'UTF-8') > self::MAX_HEADING_ID_PREFIX_LENGTH
+                ) {
+                    self::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        sprintf(
+                            'config.headingIdPrefix must be at most %d characters.',
+                            self::MAX_HEADING_ID_PREFIX_LENGTH,
+                        ),
+                    );
+
+                    continue;
+                }
+
                 $texy->config->$key = $optionValue;
 
                 continue;
@@ -1200,6 +1266,30 @@ final class Config
                 continue;
             }
 
+            if ($key === 'hyphenationWordLimit') {
+                if (
+                    !is_int($optionValue)
+                    || $optionValue < self::MIN_HYPHENATION_WORD_LIMIT
+                    || $optionValue > self::MAX_HYPHENATION_WORD_LIMIT
+                ) {
+                    self::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        sprintf(
+                            'config.hyphenationWordLimit must be an integer between %d and %d.',
+                            self::MIN_HYPHENATION_WORD_LIMIT,
+                            self::MAX_HYPHENATION_WORD_LIMIT,
+                        ),
+                    );
+
+                    continue;
+                }
+
+                $texy->config->hyphenationWordLimit = $optionValue;
+
+                continue;
+            }
+
             if (!is_int($optionValue)) {
                 self::addError(
                     $messages,
@@ -1209,7 +1299,7 @@ final class Config
                 continue;
             }
 
-            $texy->config->$key = $optionValue;        
+            $texy->config->$key = $optionValue;
         }
     }
 

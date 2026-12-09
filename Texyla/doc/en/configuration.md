@@ -67,13 +67,13 @@ Settings for the behavior of Texy 4. Supported properties:
 
 | Property | Type | Meaning |
 |---|---|---|
-| `locale` | `string` | Language (`cs`, `en`, …) for typography |
+| `locale` | `string` | Texy typographic language (`cs`, `en`, …). It must be a key of Texy's `Config::$locales`, otherwise the error `INVALID_TEXY_CONFIG_VALUE` is reported. Unrelated to the editor UI language (`data-lang`). |
 | `typography` | `bool` | Typographic adjustments (quotes, dashes) |
 | `hyphenation` | `bool` | Hyphenation of long words |
-| `hyphenationWordLimit` | `int` | Limit for word hyphenation |
+| `hyphenationWordLimit` | `int` | Limit for word hyphenation, an integer from 0 to 1000 |
 | `headingTop` | `int` | Highest heading level (1–6) |
 | `headingIds` | `bool` | Generate an `id` for headings |
-| `headingIdPrefix` | `string` | Prefix for heading `id`s |
+| `headingIdPrefix` | `string` | Prefix for heading `id`s, at most 64 characters |
 | `mergeLines` | `bool` | Merge lines into paragraphs |
 
 **Validation:** `headingTop` must be 1–6. The other values must match their type.
