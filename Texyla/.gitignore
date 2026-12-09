@@ -1,0 +1,34 @@
+# Composer
+/vendor/
+
+# Node
+/node_modules/
+npm-debug.log*
+yarn-error.log*
+*.log
+.DS_Store
+
+# PHPStan
+/var/
+
+# PHP CS Fixer
+.php-cs-fixer.cache
+
+# IDE
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build (generuje se příkazem npm run build)
+/public/assets/
+
+# Local
+.env
+.env.local
+

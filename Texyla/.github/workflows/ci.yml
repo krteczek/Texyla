@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  php:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: zip
+          coverage: none
+      - run: composer install --prefer-dist --no-progress
+      - if: matrix.os == 'ubuntu-latest'
+        name: Formátování kódu
+        run: composer cs
+      - run: composer stan
+      - run: composer test
+      - if: matrix.os == 'ubuntu-latest'
+        name: Distribuční balíček
+        run: |
+          rm -rf var/package
+          COMPOSER_ROOT_VERSION="$(php -r "echo json_decode(file_get_contents('package.json'))->version;")" \
+            composer archive --format=zip --dir=var/package
+          php scripts/check-package.php
+
+  js:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - if: matrix.os == 'ubuntu-latest'
+        name: Balíček odpovídá zdrojům
+        run: git diff --exit-code -- Texyla/Js
+      - name: Veřejné assety jsou kompletní
+        run: npm run check:assets

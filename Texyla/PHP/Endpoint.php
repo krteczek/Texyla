@@ -99,8 +99,8 @@ final class Endpoint
      * Vyrenderuje text přes Texy 4 s danou konfigurací.
      *
      * @param array<string, mixed> $texyConfig
-     * @param array<string, mixed>|null $serverConfig 
-     * 
+     * @param array<string, mixed>|null $serverConfig
+     *
      */
     public function render(
         string $text,
@@ -115,7 +115,7 @@ final class Endpoint
             $messages,
         );
     }
-    
+
     /**
      * @param array<string, mixed> $texyConfig
      * @param array<string, mixed>|null $serverConfig

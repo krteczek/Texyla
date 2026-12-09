@@ -71,7 +71,7 @@ if ($argument !== null) {
 }
 
 if (count($archives) !== 1) {
-    fwrite(STDERR, "Očekávám právě jeden ZIP ve var/package, nalezeno: " . count($archives) . "\n");
+    fwrite(STDERR, 'Očekávám právě jeden ZIP ve var/package, nalezeno: ' . count($archives) . "\n");
     fwrite(STDERR, "Spusť nejdřív: composer archive --format=zip --dir=var/package\n");
     exit(1);
 }

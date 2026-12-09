@@ -7,8 +7,8 @@ namespace Texyla\Tests;
 use PHPUnit\Framework\TestCase;
 use Texyla\Endpoint;
 use Texyla\Tests\Http\CapturingResponseEmitter;
-use Texyla\Tests\Http\StringRequestBodyReader;
 use Texyla\Tests\Http\FixedRequestContext;
+use Texyla\Tests\Http\StringRequestBodyReader;
 
 final class EndpointTest extends TestCase
 {
@@ -53,7 +53,7 @@ final class EndpointTest extends TestCase
 
         return $output;
     }
-    
+
     /**
      * @return array<string, mixed>
      */
@@ -216,25 +216,25 @@ final class EndpointTest extends TestCase
         $this->assertErrorCode($response, 'INVALID_REQUEST');
     }
 
-public function testEmptyTexyConfigIsAccepted(): void
-{
-    $output = $this->runEndpoint([
-        'version' => 1,
-        'text' => 'Testovací text',
-        'texyConfig' => [],
-    ]);
+    public function testEmptyTexyConfigIsAccepted(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => 'Testovací text',
+            'texyConfig' => [],
+        ]);
 
-    self::assertSame(200, $output->statusCode);
+        self::assertSame(200, $output->statusCode);
 
-    $response = $this->assertSuccessfulResponse(
-        $this->decodeResponse($output),
-    );
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
 
-    self::assertStringContainsString(
-        'Testovací text',
-        $response['html'],
-    );
-}
+        self::assertStringContainsString(
+            'Testovací text',
+            $response['html'],
+        );
+    }
 
     public function testEmptyBody(): void
     {
@@ -687,109 +687,109 @@ public function testEmptyTexyConfigIsAccepted(): void
         self::assertNotContains('SERVER_RESTRICTED_SYNTAX', $codes);
     }
 
-public function testRejectsGetMethod(): void
-{
-    $output = $this->runEndpoint(
-        ['version' => 1, 'text' => '', 'texyConfig' => []],
-        'GET',
-    );
+    public function testRejectsGetMethod(): void
+    {
+        $output = $this->runEndpoint(
+            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            'GET',
+        );
 
-    self::assertSame(405, $output->statusCode);
-    $response = $this->decodeResponse($output);
-    $this->assertErrorCode($response, 'METHOD_NOT_ALLOWED');
-}
+        self::assertSame(405, $output->statusCode);
+        $response = $this->decodeResponse($output);
+        $this->assertErrorCode($response, 'METHOD_NOT_ALLOWED');
+    }
 
-public function testRejectsWrongContentType(): void
-{
-    $output = $this->runEndpoint(
-        ['version' => 1, 'text' => '', 'texyConfig' => []],
-        'POST',
-        'application/json',
-    );
+    public function testRejectsWrongContentType(): void
+    {
+        $output = $this->runEndpoint(
+            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            'POST',
+            'application/json',
+        );
 
-    self::assertSame(415, $output->statusCode);
-    $response = $this->decodeResponse($output);
-    $this->assertErrorCode($response, 'UNSUPPORTED_MEDIA_TYPE');
-}
+        self::assertSame(415, $output->statusCode);
+        $response = $this->decodeResponse($output);
+        $this->assertErrorCode($response, 'UNSUPPORTED_MEDIA_TYPE');
+    }
 
-public function testRejectsTextPlainContentType(): void
-{
-    $output = $this->runEndpoint(
-        ['version' => 1, 'text' => '', 'texyConfig' => []],
-        'POST',
-        'text/plain',
-    );
+    public function testRejectsTextPlainContentType(): void
+    {
+        $output = $this->runEndpoint(
+            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            'POST',
+            'text/plain',
+        );
 
-    self::assertSame(415, $output->statusCode);
-}
+        self::assertSame(415, $output->statusCode);
+    }
 
-public function testAcceptsExactJsonContentType(): void
-{
-    $output = $this->runEndpoint(
-        ['version' => 1, 'text' => '', 'texyConfig' => []],
-        'POST',
-        'application/json; charset=utf-8',
-    );
+    public function testAcceptsExactJsonContentType(): void
+    {
+        $output = $this->runEndpoint(
+            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            'POST',
+            'application/json; charset=utf-8',
+        );
 
-    self::assertSame(200, $output->statusCode);
-}
+        self::assertSame(200, $output->statusCode);
+    }
 
-public function testResponseHeaders(): void
-{
-    $output = $this->runEndpoint(
-        ['version' => 1, 'text' => '', 'texyConfig' => []],
-    );
+    public function testResponseHeaders(): void
+    {
+        $output = $this->runEndpoint(
+            ['version' => 1, 'text' => '', 'texyConfig' => []],
+        );
 
-    self::assertSame(200, $output->statusCode);
-    self::assertSame(
-        'application/json; charset=utf-8',
-        $output->headers['Content-Type'] ?? null,
-    );
-    self::assertSame(
-        'nosniff',
-        $output->headers['X-Content-Type-Options'] ?? null,
-    );
-    self::assertSame(
-        'no-store',
-        $output->headers['Cache-Control'] ?? null,
-    );
-}
+        self::assertSame(200, $output->statusCode);
+        self::assertSame(
+            'application/json; charset=utf-8',
+            $output->headers['Content-Type'] ?? null,
+        );
+        self::assertSame(
+            'nosniff',
+            $output->headers['X-Content-Type-Options'] ?? null,
+        );
+        self::assertSame(
+            'no-store',
+            $output->headers['Cache-Control'] ?? null,
+        );
+    }
 
 
-public function testServerConfigRestrictsAllowedTags(): void
-{
-    $output = $this->runEndpoint(
-        request: [
-            'version' => 1,
-            'text' => '<script>alert(1)</script>',
-            'texyConfig' => (object) [
-                'allowedSyntax' => ['html/tag'],
-                'htmlPolicy' => (object) [
-                    'allowedTags' => true,
+    public function testServerConfigRestrictsAllowedTags(): void
+    {
+        $output = $this->runEndpoint(
+            request: [
+                'version' => 1,
+                'text' => '<script>alert(1)</script>',
+                'texyConfig' => (object) [
+                    'allowedSyntax' => ['html/tag'],
+                    'htmlPolicy' => (object) [
+                        'allowedTags' => true,
+                    ],
                 ],
             ],
-        ],
-        serverConfig: [
-            'htmlPolicy' => [
-                'allowedTags' => false,
+            serverConfig: [
+                'htmlPolicy' => [
+                    'allowedTags' => false,
+                ],
             ],
-        ],
-    );
+        );
 
-    self::assertSame(200, $output->statusCode);
+        self::assertSame(200, $output->statusCode);
 
-    $response = $this->assertSuccessfulResponse(
-        $this->decodeResponse($output),
-    );
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
 
-    self::assertStringNotContainsString('<script>', $response['html']);
+        self::assertStringNotContainsString('<script>', $response['html']);
 
-    $codes = array_map(
-        static fn (array $message): string => $message['code'],
-        $response['messages']['warning'],
-    );
+        $codes = array_map(
+            static fn (array $message): string => $message['code'],
+            $response['messages']['warning'],
+        );
 
-    self::assertContains('SERVER_RESTRICTED_HTML_POLICY', $codes);
-}
+        self::assertContains('SERVER_RESTRICTED_HTML_POLICY', $codes);
+    }
 
 }

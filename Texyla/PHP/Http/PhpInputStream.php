@@ -12,7 +12,7 @@ final class PhpInputStream implements RequestBodyReader
 
         if ($stream === false) {
             throw new \RuntimeException(
-                'Unable to open PHP input stream.'
+                'Unable to open PHP input stream.',
             );
         }
 
@@ -21,7 +21,7 @@ final class PhpInputStream implements RequestBodyReader
 
             if ($input === false) {
                 throw new \RuntimeException(
-                    'Unable to read PHP input stream.'
+                    'Unable to read PHP input stream.',
                 );
             }
 

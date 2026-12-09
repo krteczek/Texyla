@@ -23,7 +23,7 @@ final class SecurityConfiguration
             || $maxRequestSize >= PHP_INT_MAX
         ) {
             throw new \RuntimeException(
-                'Invalid TEXYLA_MAX_REQUEST_SIZE configuration.'
+                'Invalid TEXYLA_MAX_REQUEST_SIZE configuration.',
             );
         }
 
@@ -34,7 +34,7 @@ final class SecurityConfiguration
             || $maxInputLength < 1
         ) {
             throw new \RuntimeException(
-                'Invalid TEXYLA_MAX_INPUT_LENGTH configuration.'
+                'Invalid TEXYLA_MAX_INPUT_LENGTH configuration.',
             );
         }
 
@@ -42,7 +42,7 @@ final class SecurityConfiguration
 
         if (!is_bool($logErrors)) {
             throw new \RuntimeException(
-                'Invalid TEXYLA_LOG_ERRORS configuration.'
+                'Invalid TEXYLA_LOG_ERRORS configuration.',
             );
         }
 
@@ -61,7 +61,7 @@ final class SecurityConfiguration
     {
         if (!defined($name)) {
             throw new \RuntimeException(
-                sprintf('Missing %s configuration.', $name)
+                sprintf('Missing %s configuration.', $name),
             );
         }
 
