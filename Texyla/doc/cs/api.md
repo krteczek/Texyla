@@ -52,6 +52,8 @@ Použití v šabloně:
 
 Extrakce a aplikace serializovatelné konfigurace Texy 4.
 
+`Config` je veřejná fasáda. Implementace je rozdělená do interních tříd (`ConfigLoader`, `ConfigExtractor`, `ConfigApplier`, `ServerCap`, `ConfigMessages`, `TexyConfigRules`), které jsou označené `@internal` a nejsou součástí stabilního API. Používejte vždy metody `Config`.
+
 ### `extract(Texy $texy): array`
 
 Extrahuje konfiguraci z Texy instance do serializovatelného pole.

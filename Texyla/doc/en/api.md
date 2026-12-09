@@ -56,6 +56,8 @@ Usage in a template:
 
 Extraction and application of the serializable Texy 4 configuration.
 
+`Config` is the public facade. The implementation is split into internal classes (`ConfigLoader`, `ConfigExtractor`, `ConfigApplier`, `ServerCap`, `ConfigMessages`, `TexyConfigRules`) marked `@internal`; they are not part of the stable API. Always use the `Config` methods.
+
 ### `extract(Texy $texy): array`
 
 Extracts the configuration from a Texy instance into a serializable array.
