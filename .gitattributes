@@ -57,3 +57,4 @@
 /Texyla/config/translations.json       export-ignore
 /Texyla/doc/specifikace.md             export-ignore
 /Texyla/doc/texyla-button-map.md       export-ignore
+/.php-cs-fixer.cache                   export-ignore
