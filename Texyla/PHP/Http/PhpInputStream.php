@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Texyla\Http;
 
-use Texyla\SecurityConfiguration;
-
 final class PhpInputStream implements RequestBodyReader
 {
     public function read(int $maxBytes): string

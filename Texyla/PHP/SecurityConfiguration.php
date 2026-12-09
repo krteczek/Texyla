@@ -15,16 +15,7 @@ final class SecurityConfiguration
 
     public static function fromConstants(): self
     {
-        $constants = get_defined_constants(true);
-        $userConstants = $constants['user'] ?? [];
-
-        if (!array_key_exists('TEXYLA_MAX_REQUEST_SIZE', $userConstants)) {
-            throw new \RuntimeException(
-                'Missing TEXYLA_MAX_REQUEST_SIZE configuration.'
-            );
-        }
-
-        $maxRequestSize = $userConstants['TEXYLA_MAX_REQUEST_SIZE'];
+        $maxRequestSize = self::constantValue('TEXYLA_MAX_REQUEST_SIZE');
 
         if (
             !is_int($maxRequestSize)
@@ -36,13 +27,7 @@ final class SecurityConfiguration
             );
         }
 
-        if (!array_key_exists('TEXYLA_MAX_INPUT_LENGTH', $userConstants)) {
-            throw new \RuntimeException(
-                'Missing TEXYLA_MAX_INPUT_LENGTH configuration.'
-            );
-        }
-
-        $maxInputLength = $userConstants['TEXYLA_MAX_INPUT_LENGTH'];
+        $maxInputLength = self::constantValue('TEXYLA_MAX_INPUT_LENGTH');
 
         if (
             !is_int($maxInputLength)
@@ -53,13 +38,7 @@ final class SecurityConfiguration
             );
         }
 
-        if (!array_key_exists('TEXYLA_LOG_ERRORS', $userConstants)) {
-            throw new \RuntimeException(
-                'Missing TEXYLA_LOG_ERRORS configuration.'
-            );
-        }
-
-        $logErrors = $userConstants['TEXYLA_LOG_ERRORS'];
+        $logErrors = self::constantValue('TEXYLA_LOG_ERRORS');
 
         if (!is_bool($logErrors)) {
             throw new \RuntimeException(
@@ -72,6 +51,21 @@ final class SecurityConfiguration
             $maxInputLength,
             $logErrors,
         );
+    }
+
+    /**
+     * Přečte jednu konstantu přímo (bez get_defined_constants(), které při
+     * každém volání zkopíruje všechny konstanty PHP a rozšíření).
+     */
+    private static function constantValue(string $name): mixed
+    {
+        if (!defined($name)) {
+            throw new \RuntimeException(
+                sprintf('Missing %s configuration.', $name)
+            );
+        }
+
+        return constant($name);
     }
 
     public function getMaxRequestSize(): int
