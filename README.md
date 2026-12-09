@@ -109,6 +109,7 @@ npm run typecheck
 npm test
 npm run build
 
+composer cs        # kontrola formátování (PSR-12); opraví ho composer cs:fix
 composer stan
 composer test
 

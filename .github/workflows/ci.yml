@@ -21,6 +21,9 @@ jobs:
           extensions: zip
           coverage: none
       - run: composer install --prefer-dist --no-progress
+      - if: matrix.os == 'ubuntu-latest'
+        name: Formátování kódu
+        run: composer cs
       - run: composer stan
       - run: composer test
       - if: matrix.os == 'ubuntu-latest'

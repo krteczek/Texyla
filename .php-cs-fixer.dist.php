@@ -13,8 +13,6 @@ $finder = Finder::create()
         __DIR__ . '/demo',
         __DIR__ . '/scripts',
     ])
-    // Generované a cizí adresáře (vztahují se na všechny složky výše).
-    ->exclude(['vendor', 'var', 'node_modules', 'assets'])
     ->name('*.php');
 
 return (new Config())

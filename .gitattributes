@@ -31,6 +31,8 @@
 # Composer distribuce: do balíčku nepatří vývojové zázemí ani demo.
 /.gitattributes export-ignore
 /.gitignore     export-ignore
+/.editorconfig  export-ignore
+/.php-cs-fixer.dist.php export-ignore
 /.github        export-ignore
 /public         export-ignore
 /demo           export-ignore

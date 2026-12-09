@@ -11,6 +11,9 @@ yarn-error.log*
 # PHPStan
 /var/
 
+# PHP CS Fixer
+.php-cs-fixer.cache
+
 # IDE
 /.idea/
 /.vscode/
@@ -29,7 +32,3 @@ Thumbs.db
 .env
 .env.local
 
-
-# PHP CS Fixer configuration
-/.php-cs-fixer.cache
-/.php-cs-fixer.php
