@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace Texyla;
 
-if (!defined('TEXYLA_ENTRY')) {
-    http_response_code(403);
-    exit;
-}
-
 final class SecurityConfiguration
 {
     private function __construct(

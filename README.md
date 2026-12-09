@@ -53,7 +53,6 @@ dodá hostitelská aplikace.
 
 ```php
 <?php
-define('TEXYLA_ENTRY', true);
 require __DIR__ . '/vendor/autoload.php';
 
 $texy = new Texy\Texy();
@@ -85,7 +84,6 @@ Endpoint (`texyla-endpoint.php`):
 
 ```php
 <?php
-define('TEXYLA_ENTRY', true);
 require __DIR__ . '/vendor/autoload.php';
 (new Texyla\Endpoint())->handle();
 ```

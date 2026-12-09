@@ -9,8 +9,6 @@ define('TEXYLA_MAX_INPUT_LENGTH', 65536);
 define('TEXYLA_MAX_REQUEST_SIZE', 1048576);
 define('TEXYLA_LOG_ERRORS', false);
 
-define('TEXYLA_ENTRY', true);
-
 require __DIR__ . '/../vendor/autoload.php';
 
 // Serverový strop – co je na tomto serveru přípustné – se hledá takto:

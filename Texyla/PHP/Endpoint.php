@@ -12,11 +12,6 @@ use Texyla\Http\RequestBodyReader;
 use Texyla\Http\RequestContext;
 use Texyla\Http\ResponseEmitter;
 
-if (!defined('TEXYLA_ENTRY')) {
-    http_response_code(403);
-    exit;
-}
-
 final class Endpoint
 {
     private const CONTRACT_VERSION = 1;

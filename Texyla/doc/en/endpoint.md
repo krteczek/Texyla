@@ -52,28 +52,12 @@ $html = (new Texyla\Endpoint())->render($text, $texyConfig);
 
 **Note:** Empty text returns empty HTML without running Texy.
 
-## The `TEXYLA_ENTRY` security constant
-
-The PHP files in the `Texyla/PHP/` package (except `functions.php`) check whether the
-`TEXYLA_ENTRY` constant is defined. Without it they terminate with HTTP 403.
-
-**The host application must define `TEXYLA_ENTRY` in its entry script** before using
-Texyla:
-
-```php
-define('TEXYLA_ENTRY', true);
-require __DIR__ . '/vendor/autoload.php';
-```
-
-This prevents direct HTTP access to the package's PHP files.
-
-**It does not replace correct placement, though.** The library (`Texyla/PHP/`)
-does not belong in the document root; only the endpoint and static assets are
-public. The document root should point to `public/` (or another directory that
-contains only public files).
-
 ## Placement
 
 The endpoint is part of the host application. It can live anywhere the
 application exposes it — in this repository it is `public/endpoint.php`. The
 library is loaded from `vendor/autoload.php` outside the document root.
+
+The library (`Texyla/PHP/`) does not belong in the document root; only the endpoint and static assets are public. The document root should point to `public/` (or another directory that contains only public files). The files in `Texyla/PHP/` contain only class definitions, so protection comes from this placement and not from a check inside the code.
+
+Earlier versions required the `TEXYLA_ENTRY` constant in the entry script. It is no longer checked; an existing `define('TEXYLA_ENTRY', true)` is harmless and can be removed.

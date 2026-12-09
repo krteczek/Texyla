@@ -216,16 +216,9 @@ $html = (new Texyla\Endpoint())->render($text, $config);
 - Prázdný text (i jen bílé znaky) vrací prázdné HTML bez spuštění Texy.
 - Používá serverový strop (přes `getServerConfig()`).
 
-## Bezpečnostní konstanta `TEXYLA_ENTRY`
+## Umístění souborů
 
-PHP soubory v balíčku `Texyla/PHP/` (kromě `functions.php`) kontrolují, zda je definována konstanta `TEXYLA_ENTRY`. Bez ní skončí s HTTP 403.
-
-**Hostitelská aplikace musí definovat `TEXYLA_ENTRY` ve svém vstupním skriptu** před použitím Texyly:
-
-```php
-define('TEXYLA_ENTRY', true);
-require __DIR__ . '/vendor/autoload.php';
-```
+PHP soubory v `Texyla/PHP/` obsahují jen definice tříd a žádný kód, který by se při přímém načtení provedl. Ochrana spočívá v umístění: knihovna se načítá přes `vendor/autoload.php` mimo webroot a veřejné jsou jen vstupní skripty (`public/endpoint.php`) a statické assety. Starší verze vyžadovaly konstantu `TEXYLA_ENTRY`; už se nekontroluje a existující `define('TEXYLA_ENTRY', true)` lze odstranit.
 
 ## Bezpečnostní konfigurace
 

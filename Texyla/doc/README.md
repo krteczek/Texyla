@@ -19,4 +19,4 @@ Viz [Demo](../../public/index.php) – document root je `public/`.
 - [Editor a toolbar](cs/editor.md) – JS část, tlačítka, témata
 - [Endpoint](cs/endpoint.md) – HTTP endpoint pro náhled
 - [Životní cyklus](cs/lifecycle.md) – inicializace, ukončení a izolace instancí
-- [Bezpečnost](cs/security.md) – `TEXYLA_ENTRY`, bezpečný režim
+- [Bezpečnost](cs/security.md) – serverový strop, limity vstupu, nasazení

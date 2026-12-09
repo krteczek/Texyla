@@ -6,11 +6,6 @@ namespace Texyla\Http;
 
 use Texyla\SecurityConfiguration;
 
-if (!defined('TEXYLA_ENTRY')) {
-    http_response_code(403);
-    exit;
-}
-
 final class PhpInputStream implements RequestBodyReader
 {
     public function read(int $maxBytes): string

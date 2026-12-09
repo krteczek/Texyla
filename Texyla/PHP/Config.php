@@ -6,11 +6,6 @@ namespace Texyla;
 
 use Texy\Texy;
 
-if (!defined('TEXYLA_ENTRY')) {
-    http_response_code(403);
-    exit;
-}
-
 final class Config
 {
     /**

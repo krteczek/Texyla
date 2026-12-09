@@ -48,25 +48,12 @@ $html = (new Texyla\Endpoint())->render($text, $texyConfig);
 
 **Pozn.:** Prázdný text vrací prázdné HTML bez spuštění Texy.
 
-## Bezpečnostní konstanta `TEXYLA_ENTRY`
-
-PHP soubory v balíčku `Texyla/PHP/` (kromě `functions.php`) kontrolují, zda je definována konstanta `TEXYLA_ENTRY`. Bez ní skončí s HTTP 403.
-
-**Hostitelská aplikace musí definovat `TEXYLA_ENTRY` ve svém vstupním skriptu** před použitím Texyly:
-
-```php
-define('TEXYLA_ENTRY', true);
-require __DIR__ . '/vendor/autoload.php';
-```
-
-To zabraňuje přímému HTTP přístupu k PHP souborům balíčku.
-
-**Nenahrazuje však správné umístění.** Knihovna (`Texyla/PHP/`) do webrootu
-nepatří; veřejný je pouze endpoint a statické assety. Document root by měl
-mířit na `public/` (nebo jiný adresář, který obsahuje jen veřejné soubory).
-
 ## Umístění
 
 Endpoint je součástí hostitelské aplikace. Může ležet kdekoli, kde ho aplikace
 zpřístupní – v tomto repu je to `public/endpoint.php`. Knihovna se načítá
 z `vendor/autoload.php` mimo webroot.
+
+Knihovna (`Texyla/PHP/`) do webrootu nepatří; veřejný je pouze endpoint a statické assety. Document root by měl mířit na `public/` (nebo jiný adresář, který obsahuje jen veřejné soubory). Soubory v `Texyla/PHP/` obsahují jen definice tříd, takže ochranu zajišťuje právě toto umístění, žádná kontrola uvnitř kódu.
+
+Starší verze vyžadovaly ve vstupním skriptu konstantu `TEXYLA_ENTRY`. Už se nekontroluje; existující `define('TEXYLA_ENTRY', true)` je neškodné a lze ho odstranit.
