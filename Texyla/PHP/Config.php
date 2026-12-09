@@ -1266,40 +1266,26 @@ final class Config
                 continue;
             }
 
-            if ($key === 'hyphenationWordLimit') {
-                if (
-                    !is_int($optionValue)
-                    || $optionValue < self::MIN_HYPHENATION_WORD_LIMIT
-                    || $optionValue > self::MAX_HYPHENATION_WORD_LIMIT
-                ) {
-                    self::addError(
-                        $messages,
-                        'INVALID_TEXY_CONFIG_VALUE',
-                        sprintf(
-                            'config.hyphenationWordLimit must be an integer between %d and %d.',
-                            self::MIN_HYPHENATION_WORD_LIMIT,
-                            self::MAX_HYPHENATION_WORD_LIMIT,
-                        ),
-                    );
-
-                    continue;
-                }
-
-                $texy->config->hyphenationWordLimit = $optionValue;
-
-                continue;
-            }
-
-            if (!is_int($optionValue)) {
+            if (
+                !is_int($optionValue)
+                || $optionValue < self::MIN_HYPHENATION_WORD_LIMIT
+                || $optionValue > self::MAX_HYPHENATION_WORD_LIMIT
+            ) {
                 self::addError(
                     $messages,
                     'INVALID_TEXY_CONFIG_VALUE',
-                    sprintf('config.%s must be an integer.', $key),
+                    sprintf(
+                        'config.hyphenationWordLimit must be an integer between %d and %d.',
+                        self::MIN_HYPHENATION_WORD_LIMIT,
+                        self::MAX_HYPHENATION_WORD_LIMIT,
+                    ),
                 );
+
                 continue;
             }
 
-            $texy->config->$key = $optionValue;
+            $texy->config->hyphenationWordLimit = $optionValue;
+
         }
     }
 
