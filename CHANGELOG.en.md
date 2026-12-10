@@ -7,34 +7,47 @@ replaced with the current changelog from the Texyla repository.
 ## Unreleased
 
 ### Added
-- Support for selecting the editor interface language with the `data-lang` attribute.
-- Support for switching the editor language with `data-lang-switch`.
-- Localization of editor messages according to the selected language.
-- Expanded tests for the PHP endpoint and the JavaScript editor.
-- Separate components for handling HTTP requests and responses.
+- [x] Support for selecting the editor interface language with the `data-lang` attribute.
+- [x] Support for switching the editor language with `data-lang-switch`.
+- [x] Localization of editor messages according to the selected language.
+- [x] Parameters for localized error and warning messages through `params`.
+- [x] Expanded tests for the PHP endpoint and the JavaScript editor.
+- [x] Separate components for handling HTTP requests and responses.
 
 ### Changed
-- Tightened validation of requests handled by the PHP endpoint.
-- The endpoint consistently validates the request method, content type, body size, and input text length.
-- Unified the endpoint message structure as `messages.error` and `messages.warning`.
-- Improved loading and use of server configuration.
-- Improved error handling and optional server-side logging of internal errors.
-- Improved the editor instance lifecycle and cancellation of outdated preview requests.
-- Updated the API, configuration, security, and JSON contract documentation.
+- [x] Tightened validation of requests handled by the PHP endpoint.
+- [x] The endpoint consistently validates the request method, content type, body size, and input text length.
+- [x] Unified the endpoint message structure as `messages.error` and `messages.warning`.
+- [x] Improved loading and use of server configuration.
+- [x] Improved error handling and optional server-side logging of internal errors.
+- [x] Improved the editor instance lifecycle and cancellation of outdated preview requests.
+- [x] Updated the API, configuration, security, and JSON contract documentation.
+- [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
-- Fixed empty-string semantics when constraining HTML attributes.
-- Added validation for `locale`, `headingIdPrefix`, and `hyphenationWordLimit`.
-- Fixed the endpoint's `getServerConfig()` method.
-- Aligned the documentation with the endpoint's current constructor API.
-- Removed `TEXYLA_ENTRY` entry guards; protection of internal PHP files relies on keeping them outside the public webroot.
-- Optimized loading of security constants.
+- [x] Fixed empty-string semantics when constraining HTML attributes.
+- [x] Added validation for `locale`, `headingIdPrefix`, and `hyphenationWordLimit`.
+- [x] Fixed the endpoint's `getServerConfig()` method.
+- [x] Aligned the documentation with the endpoint's current constructor API.
+- [x] Removed `TEXYLA_ENTRY` entry guards; protection of internal PHP files relies on keeping them outside the public webroot.
+- [x] Optimized loading of security constants.
 
 ### Security
-- Tightened validation of HTTP request size and input text length.
-- Endpoint error responses no longer expose internal exception details.
-- Server security limits are loaded from the host application's configuration.
+- [x] Tightened validation of HTTP request size and input text length.
+- [x] Endpoint error responses no longer expose internal exception details.
+- [x] Server security limits are loaded from the host application's configuration.
 
 ### Internal
-- Expanded distribution-package checks and automated tests.
-- Generated files in `public/assets` are no longer committed to Git.
+- [x] Expanded distribution-package checks and automated tests.
+- [x] Generated files in `public/assets` are no longer committed to Git.
+
+### Planned
+- [ ] Add `params?: TexylaMessageParams` to the public `TexylaEditor.addError()` signature.
+- [ ] Tighten client-side JSON contract version validation so unsupported versions are rejected.
+- [ ] Add an integration test covering the complete localized-message flow, from PHP configuration and the endpoint through to display in the editor.
+- [ ] Update distribution-package generation to include the public files in this structure:
+  - `/public/texyla/endpoints.php`
+  - `/public/texyla/index.php` (demo)
+  - `/public/texyla/assets/templates/<package>/template.css`
+  - `/public/texyla/assets/texyla.js`
+  - `/public/texyla/CHANGELOG.<language>.md`

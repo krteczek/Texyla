@@ -7,34 +7,47 @@ aktuálním changelogem z repozitáře Texyla.
 ## Unreleased
 
 ### Přidáno
-- Podpora volby jazyka uživatelského rozhraní pomocí atributu `data-lang`.
-- Možnost přepínání jazyka editoru pomocí `data-lang-switch`.
-- Lokalizace zpráv editoru podle zvoleného jazyka.
-- Rozšířené testy PHP endpointu a JavaScriptové části editoru.
-- Oddělení práce s HTTP požadavkem a odpovědí do samostatných komponent.
+- [x] Podpora volby jazyka uživatelského rozhraní pomocí atributu `data-lang`.
+- [x] Možnost přepínání jazyka editoru pomocí `data-lang-switch`.
+- [x] Lokalizace zpráv editoru podle zvoleného jazyka.
+- [x] Parametry lokalizovaných chybových a varovných zpráv prostřednictvím `params`.
+- [x] Rozšířené testy PHP endpointu a JavaScriptové části editoru.
+- [x] Oddělení práce s HTTP požadavkem a odpovědí do samostatných komponent.
 
 ### Změněno
-- Zpřísněna validace požadavků na PHP endpointu.
-- Endpoint důsledně kontroluje metodu požadavku, typ obsahu, velikost těla a délku vstupního textu.
-- Sjednocena struktura zpráv endpointu na `messages.error` a `messages.warning`.
-- Zpřesněno načítání a použití serverové konfigurace.
-- Vylepšeno zpracování chyb a volitelné serverové logování interních chyb.
-- Vylepšen životní cyklus instancí editoru a rušení neaktuálních požadavků náhledu.
-- Aktualizována dokumentace API, konfigurace, bezpečnostního modelu a JSON kontraktu.
+- [x] Zpřísněna validace požadavků na PHP endpointu.
+- [x] Endpoint důsledně kontroluje metodu požadavku, typ obsahu, velikost těla a délku vstupního textu.
+- [x] Sjednocena struktura zpráv endpointu na `messages.error` a `messages.warning`.
+- [x] Zpřesněno načítání a použití serverové konfigurace.
+- [x] Vylepšeno zpracování chyb a volitelné serverové logování interních chyb.
+- [x] Vylepšen životní cyklus instancí editoru a rušení neaktuálních požadavků náhledu.
+- [x] Aktualizována dokumentace API, konfigurace, bezpečnostního modelu a JSON kontraktu.
+- [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
-- Opravena sémantika prázdného řetězce při omezování HTML atributů.
-- Doplněna validace hodnot `locale`, `headingIdPrefix` a `hyphenationWordLimit`.
-- Opravena metoda `getServerConfig()` v endpointu.
-- Sladěna dokumentace s aktuálním konstruktorovým API endpointu.
-- Odstraněny vstupní guardy `TEXYLA_ENTRY`; ochrana interních PHP souborů je založena na jejich umístění mimo veřejný webroot.
-- Optimalizováno načítání bezpečnostních konstant.
+- [x] Opravena sémantika prázdného řetězce při omezování HTML atributů.
+- [x] Doplněna validace hodnot `locale`, `headingIdPrefix` a `hyphenationWordLimit`.
+- [x] Opravena metoda `getServerConfig()` v endpointu.
+- [x] Sladěna dokumentace s aktuálním konstruktorovým API endpointu.
+- [x] Odstraněny vstupní guardy `TEXYLA_ENTRY`; ochrana interních PHP souborů je založena na jejich umístění mimo veřejný webroot.
+- [x] Optimalizováno načítání bezpečnostních konstant.
 
 ### Bezpečnost
-- Zpřísněna kontrola velikosti HTTP požadavků a délky vstupního textu.
-- Chybové odpovědi endpointu neodhalují interní podrobnosti výjimek.
-- Serverové bezpečnostní limity se načítají z hostitelské konfigurace.
+- [x] Zpřísněna kontrola velikosti HTTP požadavků a délky vstupního textu.
+- [x] Chybové odpovědi endpointu neodhalují interní podrobnosti výjimek.
+- [x] Serverové bezpečnostní limity se načítají z hostitelské konfigurace.
 
 ### Interní změny
-- Rozšířeny kontroly distribučního balíčku a automatické testy.
-- Generované soubory v `public/assets` se neukládají do Gitu.
+- [x] Rozšířeny kontroly distribučního balíčku a automatické testy.
+- [x] Generované soubory v `public/assets` se neukládají do Gitu.
+
+### Plánováno
+- [ ] Doplnit `params?: TexylaMessageParams` do veřejné signatury `TexylaEditor.addError()`.
+- [ ] Zpřísnit validaci verze JSON kontraktu na straně klienta tak, aby odmítala nepodporované verze.
+- [ ] Doplnit integrační test celého toku lokalizované zprávy od PHP konfigurace a endpointu až po její zobrazení v editoru.
+- [ ] Upravit generování distribučního balíčku tak, aby obsahoval veřejné soubory v této struktuře:
+  - `/public/texyla/endpoints.php`
+  - `/public/texyla/index.php` (demo)
+  - `/public/texyla/assets/templates/<balíček>/template.css`
+  - `/public/texyla/assets/texyla.js`
+  - `/public/texyla/CHANGELOG.<jazyk>.md`
