@@ -68,6 +68,96 @@ function boldTitle(): string | null {
   );
 }
 
+describe('překlad zpráv s parametry', () => {
+  it('dosadí parametry do překladu podle jazyka', async () => {
+    const { localizeMessage } = await import(
+      '../../Texyla/Js/button-registry.js'
+    );
+
+    expect(
+      localizeMessage('en', 'UNKNOWN_SYNTAX', 'fallback', { syntax: 'x/y' }),
+    ).toBe('Unknown syntax "x/y" was ignored.');
+    expect(
+      localizeMessage('cs', 'UNKNOWN_SYNTAX', 'fallback', { syntax: 'x/y' }),
+    ).toBe('Neznámá syntaxe „x/y“ byla ignorována.');
+  });
+
+  it('podle params.reason vybere variantu téhož kódu', async () => {
+    const { localizeMessage } = await import(
+      '../../Texyla/Js/button-registry.js'
+    );
+
+    expect(
+      localizeMessage('en', 'INVALID_TEXY_CONFIG_VALUE', 'fallback', {
+        reason: 'range',
+        option: 'headingTop',
+        min: 1,
+        max: 6,
+      }),
+    ).toBe('config.headingTop must be an integer between 1 and 6.');
+    expect(
+      localizeMessage('cs', 'INVALID_TEXY_CONFIG_VALUE', 'fallback', {
+        reason: 'boolean',
+        option: 'typography',
+      }),
+    ).toBe('config.typography musí být boolean.');
+  });
+
+  it('chybí-li parametr nebo překlad, vrátí původní text', async () => {
+    const { localizeMessage } = await import(
+      '../../Texyla/Js/button-registry.js'
+    );
+
+    // chybí {syntax}
+    expect(localizeMessage('en', 'UNKNOWN_SYNTAX', 'server text', {})).toBe(
+      'server text',
+    );
+    // neznámá varianta a žádný obecný překlad
+    expect(
+      localizeMessage('en', 'INVALID_TEXY_CONFIG_VALUE', 'server text', {
+        reason: 'neexistuje',
+      }),
+    ).toBe('server text');
+    // neznámý kód
+    expect(localizeMessage('en', 'NEEXISTUJE', 'server text', {})).toBe(
+      'server text',
+    );
+  });
+
+  it('každý jazyk má stejné klíče a zástupné znaky', () => {
+    const placeholders = (text: string) =>
+      [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+    for (const key of Object.keys(cs).filter((k) => k.startsWith('message.'))) {
+      expect(en[key], key).toBeDefined();
+      expect(placeholders(en[key]!), key).toEqual(placeholders(cs[key]!));
+    }
+  });
+
+  it('varování z payloadu se přeloží podle pole syntax', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({ 'data-lang': 'en' });
+    ta.setAttribute(
+      'data-texyla-config',
+      JSON.stringify({
+        ...VALID_CONFIG,
+        warnings: [
+          { code: 'unknown-syntax', message: 'server text', syntax: 'blog/x' },
+        ],
+      }),
+    );
+    const editor = Texyla.init(ta);
+
+    (document.querySelector('[data-action="errors"]') as HTMLElement).click();
+
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Syntax "blog/x" is enabled in your Texy');
+    expect(text).not.toContain('server text');
+
+    editor.destroy();
+  });
+});
+
 describe('jazyk editoru', () => {
   it('bez data-lang se použije výchozí jazyk', async () => {
     const Texyla = await loadLibrary();

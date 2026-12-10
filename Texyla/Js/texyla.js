@@ -105,17 +105,22 @@
     const messages = v.messages;
     if (!Array.isArray(messages.error)) return false;
     if (!Array.isArray(messages.warning)) return false;
-    for (const err of messages.error) {
-      if (typeof err !== "object" || err === null) return false;
-      if (typeof err.code !== "string") return false;
-      if (typeof err.message !== "string") return false;
-    }
-    for (const w of messages.warning) {
-      if (typeof w !== "object" || w === null) return false;
-      if (typeof w.code !== "string") return false;
-      if (typeof w.message !== "string") return false;
+    for (const item of [...messages.error, ...messages.warning]) {
+      if (typeof item !== "object" || item === null) return false;
+      if (typeof item.code !== "string") return false;
+      if (typeof item.message !== "string") return false;
+      if (!isValidParams(item.params)) return false;
     }
     return true;
+  }
+  function isValidParams(params) {
+    if (params === void 0) return true;
+    if (typeof params !== "object" || params === null || Array.isArray(params)) {
+      return false;
+    }
+    return Object.values(params).every(
+      (value) => typeof value === "string" || typeof value === "number"
+    );
   }
 
   // Texyla/config/button-map.json
@@ -991,7 +996,30 @@
       "message.UNKNOWN_ERROR": "Nezn\xE1m\xE1 chyba p\u0159i aktualizaci n\xE1hledu.",
       "message.ENDPOINT_NETWORK_ERROR": "Nepoda\u0159ilo se p\u0159ipojit k endpointu.",
       "message.ENDPOINT_INVALID_JSON": "Neplatn\xFD JSON v odpov\u011Bdi endpointu.",
-      "message.ENDPOINT_INVALID_CONTRACT": "Odpov\u011B\u010F endpointu nem\xE1 platn\xFD kontrakt."
+      "message.ENDPOINT_INVALID_CONTRACT": "Odpov\u011B\u010F endpointu nem\xE1 platn\xFD kontrakt.",
+      "message.UNKNOWN_CONFIG_OPTION": "Nezn\xE1m\xE1 volba \u201E{option}\u201C byla ignorov\xE1na.",
+      "message.INVALID_ALLOWED_SYNTAX": "allowedSyntax mus\xED b\xFDt seznam \u0159et\u011Bzc\u016F.",
+      "message.INVALID_ALLOWED_SYNTAX_ITEM": "allowedSyntax sm\xED obsahovat jen \u0159et\u011Bzce.",
+      "message.UNKNOWN_SYNTAX": "Nezn\xE1m\xE1 syntaxe \u201E{syntax}\u201C byla ignorov\xE1na.",
+      "message.INVALID_TEXY_CONFIG": "config mus\xED b\xFDt objekt.",
+      "message.UNKNOWN_TEXY_CONFIG_OPTION": "Nezn\xE1m\xE1 volba config \u201E{option}\u201C byla ignorov\xE1na.",
+      "message.INVALID_TEXY_CONFIG_VALUE.boolean": "config.{option} mus\xED b\xFDt boolean.",
+      "message.INVALID_TEXY_CONFIG_VALUE.string": "config.{option} mus\xED b\xFDt \u0159et\u011Bzec.",
+      "message.INVALID_TEXY_CONFIG_VALUE.locale": "config.locale mus\xED b\xFDt jedna z hodnot: {locales}.",
+      "message.INVALID_TEXY_CONFIG_VALUE.max_length": "config.{option} sm\xED m\xEDt nejv\xFD\u0161e {max} znak\u016F.",
+      "message.INVALID_TEXY_CONFIG_VALUE.range": "config.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od {min} do {max}.",
+      "message.INVALID_HTML_POLICY": "htmlPolicy mus\xED b\xFDt objekt.",
+      "message.UNKNOWN_HTML_POLICY_OPTION": "Nezn\xE1m\xE1 volba htmlPolicy \u201E{option}\u201C byla ignorov\xE1na.",
+      "message.INVALID_HTML_POLICY_VALUE.allowed_tags": "htmlPolicy.allowedTags mus\xED b\xFDt boolean nebo objekt.",
+      "message.INVALID_HTML_POLICY_VALUE.bool_or_array": "htmlPolicy.{option} mus\xED b\xFDt boolean nebo pole.",
+      "message.INVALID_HTML_POLICY_TAG": "Kl\xED\u010De htmlPolicy.allowedTags mus\xED b\xFDt \u0159et\u011Bzce.",
+      "message.INVALID_HTML_POLICY_TAG_VALUE": 'htmlPolicy.allowedTags["{tag}"] mus\xED b\xFDt boolean, \u0159et\u011Bzec nebo pole.',
+      "message.INVALID_HTML_POLICY_ATTRIBUTE": 'htmlPolicy.allowedTags["{tag}"] sm\xED obsahovat jen \u0159et\u011Bzce.',
+      "message.INVALID_HTML_POLICY_ITEM": "{path} sm\xED obsahovat jen \u0159et\u011Bzce.",
+      "message.SERVER_RESTRICTED_SYNTAX": "Syntaxe \u201E{syntax}\u201C nen\xED povolena konfigurac\xED serveru.",
+      "message.SERVER_FORCED_CONFIG": "config.{option} byla p\u0159eps\xE1na konfigurac\xED serveru.",
+      "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} byla omezena konfigurac\xED serveru.",
+      "message.unknown-syntax": "Syntaxe \u201E{syntax}\u201C je povolena v nastaven\xED Texy, ale Texyla ji nezn\xE1. Z bezpe\u010Dnostn\xEDch d\u016Fvod\u016F byla ignorov\xE1na."
     },
     en: {
       "button.bold": "Bold",
@@ -1140,7 +1168,30 @@
       "message.UNKNOWN_ERROR": "Unknown error while updating the preview.",
       "message.ENDPOINT_NETWORK_ERROR": "Could not connect to the endpoint.",
       "message.ENDPOINT_INVALID_JSON": "Invalid JSON in the endpoint response.",
-      "message.ENDPOINT_INVALID_CONTRACT": "The endpoint response does not follow the contract."
+      "message.ENDPOINT_INVALID_CONTRACT": "The endpoint response does not follow the contract.",
+      "message.UNKNOWN_CONFIG_OPTION": 'Unknown configuration option "{option}" was ignored.',
+      "message.INVALID_ALLOWED_SYNTAX": "allowedSyntax must be a list of strings.",
+      "message.INVALID_ALLOWED_SYNTAX_ITEM": "allowedSyntax must contain only strings.",
+      "message.UNKNOWN_SYNTAX": 'Unknown syntax "{syntax}" was ignored.',
+      "message.INVALID_TEXY_CONFIG": "config must be an object.",
+      "message.UNKNOWN_TEXY_CONFIG_OPTION": 'Unknown config option "{option}" was ignored.',
+      "message.INVALID_TEXY_CONFIG_VALUE.boolean": "config.{option} must be a boolean.",
+      "message.INVALID_TEXY_CONFIG_VALUE.string": "config.{option} must be a string.",
+      "message.INVALID_TEXY_CONFIG_VALUE.locale": "config.locale must be one of: {locales}.",
+      "message.INVALID_TEXY_CONFIG_VALUE.max_length": "config.{option} must be at most {max} characters.",
+      "message.INVALID_TEXY_CONFIG_VALUE.range": "config.{option} must be an integer between {min} and {max}.",
+      "message.INVALID_HTML_POLICY": "htmlPolicy must be an object.",
+      "message.UNKNOWN_HTML_POLICY_OPTION": 'Unknown htmlPolicy option "{option}" was ignored.',
+      "message.INVALID_HTML_POLICY_VALUE.allowed_tags": "htmlPolicy.allowedTags must be a boolean or object.",
+      "message.INVALID_HTML_POLICY_VALUE.bool_or_array": "htmlPolicy.{option} must be a boolean or array.",
+      "message.INVALID_HTML_POLICY_TAG": "htmlPolicy.allowedTags keys must be strings.",
+      "message.INVALID_HTML_POLICY_TAG_VALUE": 'htmlPolicy.allowedTags["{tag}"] must be a boolean, string, or array.',
+      "message.INVALID_HTML_POLICY_ATTRIBUTE": 'htmlPolicy.allowedTags["{tag}"] must contain only strings.',
+      "message.INVALID_HTML_POLICY_ITEM": "{path} must contain only strings.",
+      "message.SERVER_RESTRICTED_SYNTAX": 'Syntax "{syntax}" is not allowed by the server configuration.',
+      "message.SERVER_FORCED_CONFIG": "config.{option} was overridden by the server configuration.",
+      "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} was restricted by the server configuration.",
+      "message.unknown-syntax": 'Syntax "{syntax}" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.'
     }
   };
 
@@ -1180,8 +1231,23 @@
     const all = translations_default;
     return all[language] ?? {};
   }
-  function localizeMessage(language, code, fallback) {
-    return getTranslations(language)[`message.${code}`] ?? fallback;
+  function localizeMessage(language, code, fallback, params = {}) {
+    const dictionary = getTranslations(language);
+    const reason = params.reason;
+    const template = (typeof reason === "string" ? dictionary[`message.${code}.${reason}`] : void 0) ?? dictionary[`message.${code}`];
+    if (template === void 0) {
+      return fallback;
+    }
+    let unresolved = false;
+    const text = template.replace(/\{(\w+)\}/g, (_match, name) => {
+      const value = params[name];
+      if (value === void 0) {
+        unresolved = true;
+        return "";
+      }
+      return String(value);
+    });
+    return unresolved ? fallback : text;
   }
   function getAvailableButtons(allowedSyntax, enabledOnly = true) {
     return getButtons().filter((btn) => {
@@ -2386,6 +2452,9 @@
   }
 
   // Texyla/Js/instance.ts
+  function messageParams(message) {
+    return message.syntax === void 0 ? { ...message.params } : { syntax: message.syntax, ...message.params };
+  }
   var Instance = class {
     constructor(textarea, config, options, onDestroyed) {
       this.errors = [];
@@ -2682,7 +2751,8 @@
             err.message,
             "error",
             "endpoint",
-            err.syntax
+            err.syntax,
+            err.params
           );
         }
         for (const w of data.messages.warning) {
@@ -2691,14 +2761,20 @@
             w.message,
             "warning",
             "texy",
-            w.syntax
+            w.syntax,
+            w.params
           );
         }
         if (!data.success) {
           const first = data.messages.error[0];
           preview.setError(
             strings.errorTitle,
-            first === void 0 ? strings.unknownError : localizeMessage(this.language, first.code, first.message)
+            first === void 0 ? strings.unknownError : localizeMessage(
+              this.language,
+              first.code,
+              first.message,
+              messageParams(first)
+            )
           );
           return;
         }
@@ -2872,7 +2948,7 @@
       });
     }
     // ── Chyby a varování ──────────────────────────────────────────
-    addError(code, message, severity = "error", source = "instance", syntax) {
+    addError(code, message, severity = "error", source = "instance", syntax, params) {
       const error = {
         code,
         message,
@@ -2883,6 +2959,9 @@
       if (syntax !== void 0) {
         error.syntax = syntax;
       }
+      if (params !== void 0) {
+        error.params = params;
+      }
       this.errors.push(error);
       this.refreshErrorsButton();
     }
@@ -2890,7 +2969,12 @@
     localizedErrors() {
       return this.errors.map((error) => ({
         ...error,
-        message: localizeMessage(this.language, error.code, error.message)
+        message: localizeMessage(
+          this.language,
+          error.code,
+          error.message,
+          messageParams(error)
+        )
       }));
     }
     getErrors() {

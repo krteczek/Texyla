@@ -88,8 +88,8 @@ final class Config
      * @param array<string, mixed> $config
      *
      * @return array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * }
      */
     public static function apply(Texy $texy, array $config): array
@@ -112,8 +112,8 @@ final class Config
      * @return array{
      *     config: array<string, mixed>,
      *     messages: array{
-     *         error: list<array{code: string, message: string}>,
-     *         warning: list<array{code: string, message: string}>
+     *         error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *         warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      *     }
      * }
      *

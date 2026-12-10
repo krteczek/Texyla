@@ -122,15 +122,43 @@ export function getTranslations(language: string): Translations {
 }
 
 /**
- * Přeloží zprávu podle jejího kódu (`message.<KÓD>` v překladech).
- * Když překlad chybí, vrátí původní text (například anglický ze serveru).
+ * Přeloží zprávu podle jejího kódu.
+ *
+ * Hledá se `message.<KÓD>.<reason>` (když `params.reason` existuje)
+ * a potom `message.<KÓD>`. V překladu se `{název}` nahradí hodnotou z `params`.
+ * Chybí-li překlad nebo některý parametr, vrátí se původní text (například
+ * anglický ze serveru), takže uživatel nikdy neuvidí nevyplněný zástupný znak.
  */
 export function localizeMessage(
   language: string,
   code: string,
   fallback: string,
+  params: Readonly<Record<string, string | number>> = {},
 ): string {
-  return getTranslations(language)[`message.${code}`] ?? fallback;
+  const dictionary = getTranslations(language);
+  const reason = params.reason;
+  const template =
+    (typeof reason === 'string'
+      ? dictionary[`message.${code}.${reason}`]
+      : undefined) ?? dictionary[`message.${code}`];
+
+  if (template === undefined) {
+    return fallback;
+  }
+
+  let unresolved = false;
+  const text = template.replace(/\{(\w+)\}/g, (_match, name: string) => {
+    const value = params[name];
+
+    if (value === undefined) {
+      unresolved = true;
+      return '';
+    }
+
+    return String(value);
+  });
+
+  return unresolved ? fallback : text;
 }
 
 /**

@@ -126,3 +126,49 @@ describe('endpoint-client', () => {
       .rejects.toBeInstanceOf(EndpointClientError);
   });
 });
+
+describe('endpoint-client: params ve zprávách', () => {
+  async function callWith(messages: unknown) {
+    const { requestPreview } = await import('../../Texyla/Js/endpoint-client.js');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ version: 1, success: true, html: '<p>x</p>', messages }),
+    }) as any;
+
+    return requestPreview('http://localhost/endpoint', makeRequest(), new AbortController().signal);
+  }
+
+  it('přijme zprávu s params (řetězce a čísla)', async () => {
+    const result = await callWith({
+      error: [],
+      warning: [
+        { code: 'UNKNOWN_SYNTAX', message: 'x', params: { syntax: 'a/b', max: 6 } },
+      ],
+    });
+
+    expect(result.messages.warning[0]?.params).toEqual({ syntax: 'a/b', max: 6 });
+  });
+
+  it('zpráva bez params je dál platná', async () => {
+    const result = await callWith({
+      error: [{ code: 'E', message: 'x' }],
+      warning: [],
+    });
+
+    expect(result.messages.error[0]?.params).toBeUndefined();
+  });
+
+  it.each([
+    ['pole místo objektu', ['a']],
+    ['null', null],
+    ['řetězec', 'a'],
+    ['hodnota není řetězec ani číslo', { a: { b: 1 } }],
+    ['boolean v hodnotě', { a: true }],
+  ])('odmítne neplatné params: %s', async (_name, params) => {
+    const { EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
+
+    await expect(
+      callWith({ error: [], warning: [{ code: 'W', message: 'x', params }] }),
+    ).rejects.toBeInstanceOf(EndpointClientError);
+  });
+});

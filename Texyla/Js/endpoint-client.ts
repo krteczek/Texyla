@@ -107,17 +107,24 @@ function isValidResponse(value: unknown): value is TexylaEndpointResponse {
   if (!Array.isArray(messages.error)) return false;
   if (!Array.isArray(messages.warning)) return false;
 
-  for (const err of messages.error) {
-    if (typeof err !== 'object' || err === null) return false;
-    if (typeof (err as any).code !== 'string') return false;
-    if (typeof (err as any).message !== 'string') return false;
-  }
-
-  for (const w of messages.warning) {
-    if (typeof w !== 'object' || w === null) return false;
-    if (typeof (w as any).code !== 'string') return false;
-    if (typeof (w as any).message !== 'string') return false;
+  for (const item of [...messages.error, ...messages.warning]) {
+    if (typeof item !== 'object' || item === null) return false;
+    if (typeof (item as any).code !== 'string') return false;
+    if (typeof (item as any).message !== 'string') return false;
+    if (!isValidParams((item as any).params)) return false;
   }
 
   return true;
+}
+
+/** `params` je volitelné; když je, musí to být objekt s řetězci nebo čísly. */
+function isValidParams(params: unknown): boolean {
+  if (params === undefined) return true;
+  if (typeof params !== 'object' || params === null || Array.isArray(params)) {
+    return false;
+  }
+
+  return Object.values(params).every(
+    (value) => typeof value === 'string' || typeof value === 'number',
+  );
 }

@@ -23,8 +23,8 @@ final class ConfigApplier
      * @param array<string, mixed> $config
      *
      * @return array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * }
      */
     public static function apply(Texy $texy, array $config): array
@@ -52,6 +52,7 @@ final class ConfigApplier
                     $messages,
                     'UNKNOWN_CONFIG_OPTION',
                     sprintf('Unknown configuration option "%s" was ignored.', $key),
+                    ['option' => $key],
                 );
             }
         }
@@ -100,8 +101,8 @@ final class ConfigApplier
     /**
      * @param mixed $value
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private static function applyAllowedSyntax(
@@ -137,6 +138,7 @@ final class ConfigApplier
                     $messages,
                     'UNKNOWN_SYNTAX',
                     sprintf('Unknown syntax "%s" was ignored.', $name),
+                    ['syntax' => $name],
                 );
 
                 continue;
@@ -149,8 +151,8 @@ final class ConfigApplier
     /**
      * @param mixed $value
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private static function applyTexyConfig(
@@ -176,6 +178,7 @@ final class ConfigApplier
                     $messages,
                     'UNKNOWN_TEXY_CONFIG_OPTION',
                     sprintf('Unknown config option "%s" was ignored.', (string) $key),
+                    ['option' => (string) $key],
                 );
 
                 continue;
@@ -192,6 +195,7 @@ final class ConfigApplier
                         $messages,
                         'INVALID_TEXY_CONFIG_VALUE',
                         sprintf('config.%s must be a boolean.', $key),
+                        ['reason' => 'boolean', 'option' => $key],
                     );
 
                     continue;
@@ -208,6 +212,7 @@ final class ConfigApplier
                         $messages,
                         'INVALID_TEXY_CONFIG_VALUE',
                         sprintf('config.%s must be a string.', $key),
+                        ['reason' => 'string', 'option' => $key],
                     );
 
                     continue;
@@ -221,6 +226,7 @@ final class ConfigApplier
                             'config.locale must be one of: %s.',
                             implode(', ', array_map('strval', array_keys($texy->config->locales))),
                         ),
+                        ['reason' => 'locale', 'locales' => implode(', ', array_map('strval', array_keys($texy->config->locales)))],
                     );
 
                     continue;
@@ -237,6 +243,7 @@ final class ConfigApplier
                             'config.headingIdPrefix must be at most %d characters.',
                             TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH,
                         ),
+                        ['reason' => 'max_length', 'option' => 'headingIdPrefix', 'max' => TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH],
                     );
 
                     continue;
@@ -253,6 +260,7 @@ final class ConfigApplier
                         $messages,
                         'INVALID_TEXY_CONFIG_VALUE',
                         'config.headingTop must be an integer between 1 and 6.',
+                        ['reason' => 'range', 'option' => 'headingTop', 'min' => 1, 'max' => 6],
                     );
                     continue;
                 }
@@ -273,6 +281,7 @@ final class ConfigApplier
                         TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT,
                         TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT,
                     ),
+                    ['reason' => 'range', 'option' => 'hyphenationWordLimit', 'min' => TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT, 'max' => TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT],
                 );
 
                 continue;
@@ -286,8 +295,8 @@ final class ConfigApplier
     /**
      * @param mixed $value
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private static function applyHtmlPolicy(
@@ -317,6 +326,7 @@ final class ConfigApplier
                     $messages,
                     'UNKNOWN_HTML_POLICY_OPTION',
                     sprintf('Unknown htmlPolicy option "%s" was ignored.', (string) $key),
+                    ['option' => (string) $key],
                 );
 
                 continue;
@@ -335,6 +345,7 @@ final class ConfigApplier
                         $messages,
                         'INVALID_HTML_POLICY_VALUE',
                         'htmlPolicy.allowedTags must be a boolean or object.',
+                        ['reason' => 'allowed_tags'],
                     );
                 }
 
@@ -359,6 +370,7 @@ final class ConfigApplier
                         'htmlPolicy.%s must be a boolean or array.',
                         $key,
                     ),
+                    ['reason' => 'bool_or_array', 'option' => $key],
                 );
 
                 continue;
@@ -381,8 +393,8 @@ final class ConfigApplier
     /**
      * @param array<mixed, mixed> $value
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      *
      * @return array<array<int, string>|bool|string>
@@ -418,6 +430,7 @@ final class ConfigApplier
                         'htmlPolicy.allowedTags["%s"] must be a boolean, string, or array.',
                         $tag,
                     ),
+                    ['tag' => $tag],
                 );
 
                 continue;
@@ -434,6 +447,7 @@ final class ConfigApplier
                             'htmlPolicy.allowedTags["%s"] must contain only strings.',
                             $tag,
                         ),
+                        ['tag' => $tag],
                     );
 
                     continue;
@@ -451,8 +465,8 @@ final class ConfigApplier
     /**
      * @param array<mixed, mixed> $value
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      *
      * @return list<string>
@@ -470,6 +484,7 @@ final class ConfigApplier
                     $messages,
                     'INVALID_HTML_POLICY_ITEM',
                     sprintf('%s must contain only strings.', $path),
+                    ['path' => $path],
                 );
 
                 continue;

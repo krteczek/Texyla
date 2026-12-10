@@ -48,9 +48,14 @@ V kompletní odpovědi je tato struktura v poli `messages`. Každá zpráva obsa
 ```json
 {
     "code": "UNKNOWN_SYNTAX",
-    "message": "Konfigurace obsahuje nepodporovanou syntaxi."
+    "message": "Unknown syntax \"blog/mention\" was ignored.",
+    "params": { "syntax": "blog/mention" }
 }
 ```
+
+- `code` je stabilní identifikátor zprávy. Klient podle něj zprávu překládá.
+- `message` je anglický záložní text, který se zobrazí, když klient překlad nezná.
+- `params` je **volitelné** pole s proměnnými částmi zprávy (řetězce nebo čísla). Chybí, když zpráva žádnou proměnnou část nemá. Klient hodnoty dosazuje do překladu místo `{název}`. Položka `reason` rozlišuje varianty téhož kódu, například `INVALID_TEXY_CONFIG_VALUE` má `reason` rovno `boolean`, `string`, `locale`, `max_length` nebo `range`.
 
 ### Úspěšné zpracování – HTTP 200
 
@@ -115,8 +120,8 @@ Při chybě, která zabrání vytvoření HTML, je `success` nastavena na `false
 | `version` | `int` | Verze kontraktu (vždy `1`). |
 | `success` | `bool` | `true`, pokud bylo zpracování textu dokončeno a HTML je k dispozici; `false`, pokud dokončeno nebylo. |
 | `html` | `string \| null` | Výsledné HTML (nebo `null` při chybě). |
-| `messages.error` | `array` | Seznam chybových zpráv ve tvaru `{code, message}`. |
-| `messages.warning` | `array` | Seznam varování ve tvaru `{code, message}`. |
+| `messages.error` | `array` | Seznam chybových zpráv ve tvaru `{code, message}` nebo `{code, message, params}`. |
+| `messages.warning` | `array` | Seznam varování ve tvaru `{code, message}` nebo `{code, message, params}`. |
 
 **Pozn.:** Pole `success` popisuje výsledek zpracování textu, nikoli samotný HTTP status. Proto může mít odpověď HTTP 422 hodnotu `success: true`, pokud se podařilo vytvořit HTML.
 

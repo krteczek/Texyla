@@ -89,7 +89,7 @@ final class ConfigExtractor
                 $warnings[] = [
                     'code' => 'unknown-syntax',
                     'message' => sprintf(
-                        'Syntaxe "%s" je povolena ve vašem nastavení Texy, ale Texyla ji nezná. Z důvodu bezpečnosti byla ignorována.',
+                        'Syntax "%s" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.',
                         $name,
                     ),
                     'syntax' => $name,

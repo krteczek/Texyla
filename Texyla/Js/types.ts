@@ -46,6 +46,8 @@ export interface TexylaError {
   source: TexylaErrorSource;
   timestamp: number;
   syntax?: string;
+  /** Proměnné části zprávy pro překlad (viz `TexylaEndpointMessage`). */
+  params?: TexylaMessageParams;
   /**
    * Textarea, které se chyba týká. Vyplněné jen u globálních chyb
    * z `initAll()`; instance svou textareu vrací přes `getElement()`.
@@ -85,7 +87,15 @@ export interface TexylaEndpointMessage {
   code: string;
   message: string;
   syntax?: string;
+  /**
+   * Proměnné části zprávy (např. název syntaxe), podle nich klient dosazuje
+   * do překladu. Položka `reason` rozlišuje varianty téhož kódu.
+   */
+  params?: TexylaMessageParams;
 }
+
+/** Proměnné části zprávy: název → řetězec nebo číslo. */
+export type TexylaMessageParams = Record<string, string | number>;
 
 /** Zprávy v odpovědi endpointu. */
 export interface TexylaEndpointMessages {

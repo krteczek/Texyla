@@ -179,7 +179,7 @@ final class ConfigTest extends TestCase
         self::assertSame('blog/mention', $config['warnings'][0]['syntax']);
 
         self::assertStringContainsString(
-            'Z důvodu bezpečnosti',
+            'ignored for security reasons',
             $config['warnings'][0]['message'],
         );
     }
@@ -589,5 +589,143 @@ final class ConfigTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         Config::constrain([], ['neznama' => true]);
+    }
+
+    public function testApplyUnknownSyntaxWarningHasParams(): void
+    {
+        $messages = Config::apply(new Texy(), ['allowedSyntax' => ['nope']]);
+
+        self::assertSame('UNKNOWN_SYNTAX', $messages['warning'][0]['code']);
+        self::assertSame(
+            ['syntax' => 'nope'],
+            $messages['warning'][0]['params'] ?? null,
+        );
+    }
+
+    public function testApplyUnknownOptionWarningHasParams(): void
+    {
+        $messages = Config::apply(new Texy(), ['bogus' => 1]);
+
+        self::assertSame(
+            ['option' => 'bogus'],
+            $messages['warning'][0]['params'] ?? null,
+        );
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, int|string>}>
+     */
+    public static function configValueParamsProvider(): array
+    {
+        return [
+            'boolean' => [
+                ['typography' => 'ano'],
+                ['reason' => 'boolean', 'option' => 'typography'],
+            ],
+            'string' => [
+                ['headingIdPrefix' => 5],
+                ['reason' => 'string', 'option' => 'headingIdPrefix'],
+            ],
+            'locale' => [
+                ['locale' => 'xx'],
+                ['reason' => 'locale', 'locales' => implode(', ', array_keys((new Texy())->config->locales))],
+            ],
+            'max_length' => [
+                ['headingIdPrefix' => str_repeat('a', 65)],
+                ['reason' => 'max_length', 'option' => 'headingIdPrefix', 'max' => 64],
+            ],
+            'range headingTop' => [
+                ['headingTop' => 9],
+                ['reason' => 'range', 'option' => 'headingTop', 'min' => 1, 'max' => 6],
+            ],
+            'range hyphenationWordLimit' => [
+                ['hyphenationWordLimit' => 5000],
+                ['reason' => 'range', 'option' => 'hyphenationWordLimit', 'min' => 0, 'max' => 1000],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @param array<string, int|string> $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('configValueParamsProvider')]
+    public function testApplyInvalidConfigValueHasReasonParams(
+        array $config,
+        array $expected,
+    ): void {
+        $messages = Config::apply(new Texy(), ['config' => $config]);
+
+        self::assertCount(1, $messages['error']);
+        self::assertSame(
+            'INVALID_TEXY_CONFIG_VALUE',
+            $messages['error'][0]['code'],
+        );
+        self::assertSame($expected, $messages['error'][0]['params'] ?? null);
+    }
+
+    public function testApplyHtmlPolicyErrorsHaveParams(): void
+    {
+        $value = Config::apply(new Texy(), [
+            'htmlPolicy' => ['allowedClasses' => 5],
+        ]);
+        self::assertSame(
+            ['reason' => 'bool_or_array', 'option' => 'allowedClasses'],
+            $value['error'][0]['params'] ?? null,
+        );
+
+        $tag = Config::apply(new Texy(), [
+            'htmlPolicy' => ['allowedTags' => ['a' => 5]],
+        ]);
+        self::assertSame(['tag' => 'a'], $tag['error'][0]['params'] ?? null);
+
+        $attribute = Config::apply(new Texy(), [
+            'htmlPolicy' => ['allowedTags' => ['a' => [1]]],
+        ]);
+        self::assertSame(
+            ['tag' => 'a'],
+            $attribute['error'][0]['params'] ?? null,
+        );
+    }
+
+    public function testApplyMessageWithoutVariablePartHasNoParams(): void
+    {
+        $messages = Config::apply(new Texy(), ['allowedSyntax' => 'x']);
+
+        self::assertSame(
+            'INVALID_ALLOWED_SYNTAX',
+            $messages['error'][0]['code'],
+        );
+        self::assertArrayNotHasKey('params', $messages['error'][0]);
+    }
+
+    public function testConstrainWarningsHaveParams(): void
+    {
+        $syntax = Config::constrain(
+            ['allowedSyntax' => ['phrase/strong', 'phrase/em']],
+            ['allowedSyntax' => ['phrase/strong']],
+        );
+        self::assertSame(
+            ['syntax' => 'phrase/em'],
+            $syntax['messages']['warning'][0]['params'] ?? null,
+        );
+
+        $forced = Config::constrain(
+            ['config' => ['locale' => 'en']],
+            ['config' => ['locale' => 'cs']],
+        );
+        self::assertSame(
+            ['option' => 'locale'],
+            $forced['messages']['warning'][0]['params'] ?? null,
+        );
+
+        $policy = Config::constrain(
+            ['htmlPolicy' => ['allowedClasses' => true]],
+            ['htmlPolicy' => ['allowedClasses' => ['a']]],
+        );
+        self::assertSame(
+            ['option' => 'allowedClasses'],
+            $policy['messages']['warning'][0]['params'] ?? null,
+        );
     }
 }

@@ -3,6 +3,7 @@ import type {
   TexylaEditor,
   TexylaError,
   TexylaErrorSource,
+  TexylaMessageParams,
   TexylaOptions,
 } from './types.js';
 import { Lifecycle } from './lifecycle.js';
@@ -28,6 +29,20 @@ import {
   normalizeThemeName,
   wrapperClassName,
 } from './theme.js';
+
+
+/**
+ * Parametry pro překlad zprávy. Starší pole `syntax` se bere jako parametr
+ * `syntax`, takže `{syntax}` v překladu funguje i pro varování bez `params`.
+ */
+function messageParams(message: {
+  params?: TexylaMessageParams;
+  syntax?: string;
+}): TexylaMessageParams {
+  return message.syntax === undefined
+    ? { ...message.params }
+    : { syntax: message.syntax, ...message.params };
+}
 
 /**
  * Jedna instance editoru. Navenek implementuje TexylaEditor,
@@ -436,6 +451,7 @@ export class Instance implements TexylaEditor {
             'error',
             'endpoint',
             err.syntax,
+            err.params,
           );
         }
 
@@ -447,6 +463,7 @@ export class Instance implements TexylaEditor {
             'warning',
             'texy',
             w.syntax,
+            w.params,
           );
         }
 
@@ -457,7 +474,12 @@ export class Instance implements TexylaEditor {
             strings.errorTitle,
             first === undefined
               ? strings.unknownError
-              : localizeMessage(this.language, first.code, first.message),
+              : localizeMessage(
+                  this.language,
+                  first.code,
+                  first.message,
+                  messageParams(first),
+                ),
           );
           return;
         }
@@ -695,6 +717,7 @@ export class Instance implements TexylaEditor {
     severity: 'error' | 'warning' = 'error',
     source: TexylaErrorSource = 'instance',
     syntax?: string,
+    params?: TexylaMessageParams,
   ): void {
     const error: TexylaError = {
       code,
@@ -706,6 +729,9 @@ export class Instance implements TexylaEditor {
     if (syntax !== undefined) {
       error.syntax = syntax;
     }
+    if (params !== undefined) {
+      error.params = params;
+    }
     this.errors.push(error);
     this.refreshErrorsButton();
   }
@@ -714,7 +740,12 @@ export class Instance implements TexylaEditor {
   private localizedErrors(): TexylaError[] {
     return this.errors.map((error) => ({
       ...error,
-      message: localizeMessage(this.language, error.code, error.message),
+      message: localizeMessage(
+        this.language,
+        error.code,
+        error.message,
+        messageParams(error),
+      ),
     }));
   }
 

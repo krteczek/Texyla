@@ -44,9 +44,14 @@ In a complete response, this structure is in the `messages` field. Each message 
 ```json
 {
     "code": "UNKNOWN_SYNTAX",
-    "message": "The configuration contains unsupported syntax."
+    "message": "Unknown syntax \"blog/mention\" was ignored.",
+    "params": { "syntax": "blog/mention" }
 }
 ```
+
+- `code` is a stable message identifier. Clients translate the message by it.
+- `message` is an English fallback text shown when the client has no translation.
+- `params` is **optional** and holds the variable parts of the message (strings or numbers). It is absent when the message has no variable part. Clients substitute the values for `{name}` in the translation. The `reason` item distinguishes variants of the same code; for example `INVALID_TEXY_CONFIG_VALUE` has `reason` set to `boolean`, `string`, `locale`, `max_length` or `range`.
 
 ### Successful processing – HTTP 200
 
@@ -111,8 +116,8 @@ When an error prevents HTML from being created, `success` is set to `false` and 
 | `version` | `int` | Contract version (always `1`). |
 | `success` | `bool` | `true` if text processing was completed and HTML is available; `false` if it was not completed. |
 | `html` | `string \| null` | Resulting HTML (or `null` on error). |
-| `messages.error` | `array` | List of error messages in the form `{code, message}`. |
-| `messages.warning` | `array` | List of warnings in the form `{code, message}`. |
+| `messages.error` | `array` | List of error messages in the form `{code, message}` or `{code, message, params}`. |
+| `messages.warning` | `array` | List of warnings in the form `{code, message}` or `{code, message, params}`. |
 
 **Note:** The `success` field describes the result of text processing, not the HTTP status itself. A response with HTTP 422 can therefore have `success: true` if HTML was successfully created.
 

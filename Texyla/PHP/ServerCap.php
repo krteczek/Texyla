@@ -30,8 +30,8 @@ final class ServerCap
      * @return array{
      *     config: array<string, mixed>,
      *     messages: array{
-     *         error: list<array{code: string, message: string}>,
-     *         warning: list<array{code: string, message: string}>
+     *         error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *         warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      *     }
      * }
      *
@@ -89,8 +89,8 @@ final class ServerCap
     /**
      * @param array<string, mixed> $requested
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      *
      * @return array<string, mixed>
@@ -151,6 +151,7 @@ final class ServerCap
                     'Syntax "%s" is not allowed by the server configuration.',
                     $name,
                 ),
+                ['syntax' => $name],
             );
         }
 
@@ -162,8 +163,8 @@ final class ServerCap
     /**
      * @param array<string, mixed> $requested
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      *
      * @return array<string, mixed>
@@ -212,6 +213,7 @@ final class ServerCap
                         'config.%s was overridden by the server configuration.',
                         $key,
                     ),
+                    ['option' => $key],
                 );
             }
         }
@@ -224,8 +226,8 @@ final class ServerCap
     /**
      * @param array<string, mixed> $requested
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      *
      * @return array<string, mixed>
@@ -295,6 +297,7 @@ final class ServerCap
                         'htmlPolicy.%s was restricted by the server configuration.',
                         $key,
                     ),
+                    ['option' => $key],
                 );
             }
 

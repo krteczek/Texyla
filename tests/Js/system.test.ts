@@ -95,7 +95,7 @@ describe('tlačítko chyb', () => {
     editor.destroy();
   });
 
-  it('klik otevře seznam chyb', async () => {
+  it('klik otevře seznam chyb s přeloženým varováním', async () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea([
       { code: 'unknown-syntax', message: 'Neznámá syntaxe.', syntax: 'x' },
@@ -108,7 +108,24 @@ describe('tlačítko chyb', () => {
 
     expect(items.length).toBe(1);
     expect(items[0]!.textContent).toContain('unknown-syntax');
-    expect(items[0]!.textContent).toContain('Neznámá syntaxe.');
+    // Varování se přeloží podle kódu a doplní se název syntaxe.
+    expect(items[0]!.textContent).toContain('Syntaxe „x“ je povolena');
+
+    editor.destroy();
+  });
+
+  it('kód bez překladu zobrazí původní text zprávy', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea([]));
+
+    editor.addError('custom-code', 'Vlastní zpráva.');
+    errorsButton().click();
+
+    const items = document.querySelectorAll('.texyla-errors__item');
+
+    expect(items.length).toBe(1);
+    expect(items[0]!.textContent).toContain('custom-code');
+    expect(items[0]!.textContent).toContain('Vlastní zpráva.');
 
     editor.destroy();
   });

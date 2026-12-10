@@ -32,8 +32,8 @@ final class Endpoint
         $securityConfig = null;
 
         /** @var array{
-         *     error: list<array{code: string, message: string}>,
-         *     warning: list<array{code: string, message: string}>
+         *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+         *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
          * } $messages
          */
         $messages = [
@@ -120,8 +120,8 @@ final class Endpoint
      * @param array<string, mixed> $texyConfig
      * @param array<string, mixed>|null $serverConfig
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private function renderWithMessages(
@@ -228,8 +228,8 @@ final class Endpoint
 
     /**
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private function emitSuccess(string $html, array $messages): void
@@ -245,8 +245,8 @@ final class Endpoint
 
     /**
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private function emitError(int $status, string $code, string $message, array $messages): void
