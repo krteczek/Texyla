@@ -152,7 +152,7 @@ Codes are machine-readable message identifiers. The specific list may be extende
 
 | Code | Meaning |
 |---|---|
-| `INVALID_REQUEST` | A required part of the basic request is missing or has an incorrect type. |
+| `INVALID_REQUEST` | A required part of the basic request is missing or has an incorrect type. The variant is given by `params.reason`: `empty_body`, `not_object`, `text_not_string`, `texy_config_not_object`. |
 | `INVALID_JSON` | The request body is not valid JSON. |
 | `UNSUPPORTED_VERSION` | Unsupported or missing contract version. |
 

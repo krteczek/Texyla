@@ -728,4 +728,89 @@ final class ConfigTest extends TestCase
             $policy['messages']['warning'][0]['params'] ?? null,
         );
     }
+
+    public function testConstrainTagNamesAreCaseInsensitive(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['A' => ['href']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+        );
+
+        // Texy ani HTML nerozlišují velikost písmen u tagů; zápis klienta
+        // zůstane a nevznikne zbytečné varování.
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['A' => ['href']]]],
+            $result['config'],
+        );
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainServerTagInOtherCaseStillApplies(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['HREF']]]],
+            ['htmlPolicy' => ['allowedTags' => ['A' => ['href', 'title']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['HREF']]]],
+            $result['config'],
+        );
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainAttributeNamesAreCaseInsensitive(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href', 'onclick']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['HREF']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            $result['config'],
+        );
+        self::assertCount(1, $result['messages']['warning']);
+    }
+
+    public function testConstrainRemovesTagMissingFromServerInAnyCase(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['SCRIPT' => [], 'a' => ['href']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            $result['config'],
+        );
+        self::assertCount(1, $result['messages']['warning']);
+    }
+
+    public function testConstrainDuplicateTagKeysFollowTexyRule(): void
+    {
+        // Texy bere klíč zapsaný přesně malými písmeny přednostně: 'a'.
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => ['A' => ['onclick'], 'a' => ['href']]]],
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
+            $result['config'],
+        );
+    }
+
+    public function testConstrainClassNamesStayCaseSensitive(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedClasses' => ['Foo']]],
+            ['htmlPolicy' => ['allowedClasses' => ['foo']]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedClasses' => []]],
+            $result['config'],
+        );
+    }
 }

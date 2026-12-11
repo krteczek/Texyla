@@ -103,6 +103,32 @@ describe('překlad zpráv s parametry', () => {
     ).toBe('config.typography musí být boolean.');
   });
 
+  it('přeloží varianty INVALID_REQUEST podle reason', async () => {
+    const { localizeMessage } = await import(
+      '../../Texyla/Js/button-registry.js'
+    );
+
+    for (const reason of [
+      'empty_body',
+      'not_object',
+      'text_not_string',
+      'texy_config_not_object',
+    ]) {
+      expect(
+        localizeMessage('cs', 'INVALID_REQUEST', 'server text', { reason }),
+        reason,
+      ).not.toBe('server text');
+      expect(
+        localizeMessage('en', 'INVALID_REQUEST', 'server text', { reason }),
+        reason,
+      ).not.toBe('server text');
+    }
+
+    expect(
+      localizeMessage('en', 'INVALID_REQUEST', 'x', { reason: 'text_not_string' }),
+    ).toBe('The "text" field must be a string.');
+  });
+
   it('chybí-li parametr nebo překlad, vrátí původní text', async () => {
     const { localizeMessage } = await import(
       '../../Texyla/Js/button-registry.js'

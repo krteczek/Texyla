@@ -170,7 +170,7 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 
 | Kód | Význam |
 |---|---|
-| `INVALID_REQUEST` | Chybí nebo má nesprávný typ povinná část základního požadavku. |
+| `INVALID_REQUEST` | Chybí nebo má nesprávný typ povinná část základního požadavku. Variantu určuje `params.reason`: `empty_body`, `not_object`, `text_not_string`, `texy_config_not_object`. |
 | `INVALID_JSON` | Tělo požadavku není platný JSON. |
 | `UNSUPPORTED_VERSION` | Nepodporovaná nebo chybějící verze kontraktu. |
 

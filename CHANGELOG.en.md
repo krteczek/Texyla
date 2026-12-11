@@ -11,6 +11,8 @@ replaced with the current changelog from the Texyla repository.
 - [x] Support for switching the editor language with `data-lang-switch`.
 - [x] Localization of editor messages according to the selected language.
 - [x] Parameters for localized error and warning messages through `params`.
+- [x] `TexylaEditor.addError()` accepts optional `params`, and `INVALID_REQUEST` errors from the endpoint are translated by `params.reason`.
+- [x] HTML tag and attribute names are compared regardless of case when restricted by the server ceiling.
 - [x] Expanded tests for the PHP endpoint and the JavaScript editor.
 - [x] Separate components for handling HTTP requests and responses.
 
@@ -42,7 +44,6 @@ replaced with the current changelog from the Texyla repository.
 - [x] Generated files in `public/assets` are no longer committed to Git.
 
 ### Planned
-- [ ] Add `params?: TexylaMessageParams` to the public `TexylaEditor.addError()` signature.
 - [ ] Tighten client-side JSON contract version validation so unsupported versions are rejected.
 - [ ] Add an integration test covering the complete localized-message flow, from PHP configuration and the endpoint through to display in the editor.
 - [ ] Update distribution-package generation to include the public files in this structure:

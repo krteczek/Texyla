@@ -110,6 +110,8 @@ The value for a tag is a list of allowed attributes. The values mean the same as
 
 The server ceiling reads the values the same way and the result is always the intersection. An empty string in the ceiling therefore does not allow any attributes.
 
+Tag and attribute names are compared regardless of case, as in Texy and HTML (`A` and `a` are the same tag). The result keeps the spelling the client sent. Class and style names in `allowedClasses` and `allowedStyles`, on the other hand, are compared exactly.
+
 **Note:** An empty array `[]` is serialized in PHP as `[]`, but in TS it is interpreted as an empty object `{}`. This is a special case — an empty `allowedTags` means "no tags".
 
 ## What JSON does not support

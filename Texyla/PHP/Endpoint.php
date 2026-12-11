@@ -87,7 +87,7 @@ final class Endpoint
                 $this->logInternalMessage($e, $securityConfig);
             }
 
-            $this->emitError(400, $e->errorCode, $e->getMessage(), $messages);
+            $this->emitError(400, $e->errorCode, $e->getMessage(), $messages, $e->params);
         } catch (\Throwable $e) {
             $this->logError($e, $securityConfig);
 
@@ -191,7 +191,7 @@ final class Endpoint
     private function parseRequest(string $raw): EndpointRequest
     {
         if ($raw === '') {
-            throw new EndpointException('INVALID_REQUEST', 'Empty request body.');
+            throw new EndpointException('INVALID_REQUEST', 'Empty request body.', params: ['reason' => 'empty_body']);
         }
 
         try {
@@ -201,7 +201,7 @@ final class Endpoint
         }
 
         if (!is_array($data) || array_is_list($data)) {
-            throw new EndpointException('INVALID_REQUEST', 'Request must be a JSON object.');
+            throw new EndpointException('INVALID_REQUEST', 'Request must be a JSON object.', params: ['reason' => 'not_object']);
         }
 
         $version = $data['version'] ?? null;
@@ -214,12 +214,12 @@ final class Endpoint
         } elseif (is_string($data['text'])) {
             $text = $data['text'];
         } else {
-            throw new EndpointException('INVALID_REQUEST', 'Field "text" must be a string.');
+            throw new EndpointException('INVALID_REQUEST', 'Field "text" must be a string.', params: ['reason' => 'text_not_string']);
         }
 
         $texyConfigRaw = $data['texyConfig'] ?? null;
         if (!is_array($texyConfigRaw)) {
-            throw new EndpointException('INVALID_REQUEST', 'Field "texyConfig" must be an object.');
+            throw new EndpointException('INVALID_REQUEST', 'Field "texyConfig" must be an object.', params: ['reason' => 'texy_config_not_object']);
         }
 
         /** @var array<string, mixed> $texyConfigRaw */
@@ -248,10 +248,17 @@ final class Endpoint
      *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
      *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
+     * @param array<string, int|string> $params
      */
-    private function emitError(int $status, string $code, string $message, array $messages): void
+    private function emitError(int $status, string $code, string $message, array $messages, array $params = []): void
     {
-        $messages['error'][] = ['code' => $code, 'message' => $message];
+        $entry = ['code' => $code, 'message' => $message];
+
+        if ($params !== []) {
+            $entry['params'] = $params;
+        }
+
+        $messages['error'][] = $entry;
         $this->emit($status, [
             'version' => self::CONTRACT_VERSION,
             'success' => false,

@@ -792,4 +792,58 @@ final class EndpointTest extends TestCase
         self::assertContains('SERVER_RESTRICTED_HTML_POLICY', $codes);
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function invalidRequestReasonProvider(): array
+    {
+        return [
+            'prázdné tělo' => ['', 'empty_body'],
+            'pole místo objektu' => ['[]', 'not_object'],
+            'text není řetězec' => [
+                '{"version":1,"text":5,"texyConfig":{}}',
+                'text_not_string',
+            ],
+            'chybí texyConfig' => [
+                '{"version":1,"text":""}',
+                'texy_config_not_object',
+            ],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidRequestReasonProvider')]
+    public function testInvalidRequestHasReasonParam(
+        string $body,
+        string $expectedReason,
+    ): void {
+        $output = $this->runEndpointWithRawBody($body);
+
+        self::assertSame(400, $output->statusCode);
+
+        $response = $this->decodeResponse($output);
+
+        $this->assertErrorCode($response, 'INVALID_REQUEST');
+
+        self::assertIsArray($response['messages']);
+        self::assertIsArray($response['messages']['error']);
+        self::assertIsArray($response['messages']['error'][0]);
+        self::assertSame(
+            ['reason' => $expectedReason],
+            $response['messages']['error'][0]['params'] ?? null,
+        );
+    }
+
+    public function testErrorWithoutVariablePartHasNoParams(): void
+    {
+        $output = $this->runEndpointWithRawBody('{bad json');
+
+        $response = $this->decodeResponse($output);
+
+        $this->assertErrorCode($response, 'INVALID_JSON');
+
+        self::assertIsArray($response['messages']);
+        self::assertIsArray($response['messages']['error']);
+        self::assertIsArray($response['messages']['error'][0]);
+        self::assertArrayNotHasKey('params', $response['messages']['error'][0]);
+    }
 }

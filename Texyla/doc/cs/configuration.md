@@ -112,6 +112,8 @@ Hodnota u tagu je seznam povolených atributů. Význam hodnot (stejný jako v T
 
 Serverový strop hodnoty čte stejně a výsledkem je vždy průnik. Prázdný řetězec tedy ve stropu atributy nepovoluje.
 
+Názvy tagů a atributů se porovnávají bez ohledu na velikost písmen, stejně jako v Texy a v HTML (`A` a `a` je tentýž tag). Ve výsledku zůstává zápis, který poslal klient. Názvy tříd a stylů v `allowedClasses` a `allowedStyles` se naopak porovnávají přesně.
+
 **Pozn.:** Prázdné pole `[]` se v PHP serializuje jako `[]`, ale v TS se interpretuje jako prázdný objekt `{}`. To je speciální případ — prázdné `allowedTags` znamená „žádné tagy“.
 
 ## Co JSON nepodporuje

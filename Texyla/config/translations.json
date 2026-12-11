@@ -169,7 +169,11 @@
     "message.SERVER_RESTRICTED_SYNTAX": "Syntaxe „{syntax}“ není povolena konfigurací serveru.",
     "message.SERVER_FORCED_CONFIG": "config.{option} byla přepsána konfigurací serveru.",
     "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} byla omezena konfigurací serveru.",
-    "message.unknown-syntax": "Syntaxe „{syntax}“ je povolena v nastavení Texy, ale Texyla ji nezná. Z bezpečnostních důvodů byla ignorována."
+    "message.unknown-syntax": "Syntaxe „{syntax}“ je povolena v nastavení Texy, ale Texyla ji nezná. Z bezpečnostních důvodů byla ignorována.",
+    "message.INVALID_REQUEST.empty_body": "Tělo požadavku je prázdné.",
+    "message.INVALID_REQUEST.not_object": "Požadavek musí být objekt JSON.",
+    "message.INVALID_REQUEST.text_not_string": "Pole „text“ musí být řetězec.",
+    "message.INVALID_REQUEST.texy_config_not_object": "Pole „texyConfig“ musí být objekt."
   },
   "en": {
     "button.bold": "Bold",
@@ -341,6 +345,10 @@
     "message.SERVER_RESTRICTED_SYNTAX": "Syntax \"{syntax}\" is not allowed by the server configuration.",
     "message.SERVER_FORCED_CONFIG": "config.{option} was overridden by the server configuration.",
     "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} was restricted by the server configuration.",
-    "message.unknown-syntax": "Syntax \"{syntax}\" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons."
+    "message.unknown-syntax": "Syntax \"{syntax}\" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.",
+    "message.INVALID_REQUEST.empty_body": "The request body is empty.",
+    "message.INVALID_REQUEST.not_object": "The request must be a JSON object.",
+    "message.INVALID_REQUEST.text_not_string": "The \"text\" field must be a string.",
+    "message.INVALID_REQUEST.texy_config_not_object": "The \"texyConfig\" field must be an object."
   }
 }

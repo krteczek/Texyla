@@ -135,6 +135,7 @@ export interface TexylaEditor {
     severity?: 'error' | 'warning',
     source?: TexylaErrorSource,
     syntax?: string,
+    params?: TexylaMessageParams,
   ): void;
   clearErrors(): void;
 }

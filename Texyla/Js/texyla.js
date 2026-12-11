@@ -1019,7 +1019,11 @@
       "message.SERVER_RESTRICTED_SYNTAX": "Syntaxe \u201E{syntax}\u201C nen\xED povolena konfigurac\xED serveru.",
       "message.SERVER_FORCED_CONFIG": "config.{option} byla p\u0159eps\xE1na konfigurac\xED serveru.",
       "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} byla omezena konfigurac\xED serveru.",
-      "message.unknown-syntax": "Syntaxe \u201E{syntax}\u201C je povolena v nastaven\xED Texy, ale Texyla ji nezn\xE1. Z bezpe\u010Dnostn\xEDch d\u016Fvod\u016F byla ignorov\xE1na."
+      "message.unknown-syntax": "Syntaxe \u201E{syntax}\u201C je povolena v nastaven\xED Texy, ale Texyla ji nezn\xE1. Z bezpe\u010Dnostn\xEDch d\u016Fvod\u016F byla ignorov\xE1na.",
+      "message.INVALID_REQUEST.empty_body": "T\u011Blo po\u017Eadavku je pr\xE1zdn\xE9.",
+      "message.INVALID_REQUEST.not_object": "Po\u017Eadavek mus\xED b\xFDt objekt JSON.",
+      "message.INVALID_REQUEST.text_not_string": "Pole \u201Etext\u201C mus\xED b\xFDt \u0159et\u011Bzec.",
+      "message.INVALID_REQUEST.texy_config_not_object": "Pole \u201EtexyConfig\u201C mus\xED b\xFDt objekt."
     },
     en: {
       "button.bold": "Bold",
@@ -1191,7 +1195,11 @@
       "message.SERVER_RESTRICTED_SYNTAX": 'Syntax "{syntax}" is not allowed by the server configuration.',
       "message.SERVER_FORCED_CONFIG": "config.{option} was overridden by the server configuration.",
       "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} was restricted by the server configuration.",
-      "message.unknown-syntax": 'Syntax "{syntax}" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.'
+      "message.unknown-syntax": 'Syntax "{syntax}" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.',
+      "message.INVALID_REQUEST.empty_body": "The request body is empty.",
+      "message.INVALID_REQUEST.not_object": "The request must be a JSON object.",
+      "message.INVALID_REQUEST.text_not_string": 'The "text" field must be a string.',
+      "message.INVALID_REQUEST.texy_config_not_object": 'The "texyConfig" field must be an object.'
     }
   };
 

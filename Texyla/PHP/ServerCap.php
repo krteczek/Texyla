@@ -410,17 +410,50 @@ final class ServerCap
             return $server;
         }
 
+        // Názvy tagů se porovnávají bez ohledu na velikost písmen (jako v Texy
+        // i v HTML). Ve výsledku zůstává zápis, který poslal klient.
+        $requestedTags = self::tagsByLowercaseName($requested);
         $result = [];
 
-        foreach ($server as $tag => $serverAttributes) {
-            if (!array_key_exists($tag, $requested)) {
+        foreach (self::tagsByLowercaseName($server) as $name => [, $serverAttributes]) {
+            if (!isset($requestedTags[$name])) {
                 continue;
             }
 
-            $result[$tag] = self::constrainAttributes(
-                $requested[$tag],
+            [$requestedKey, $requestedAttributes] = $requestedTags[$name];
+
+            $result[$requestedKey] = self::constrainAttributes(
+                $requestedAttributes,
                 $serverAttributes,
             );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Seskupí tagy podle názvu malými písmeny. Postupuje jako Texy:
+     * klíč zapsaný přesně malými písmeny má přednost, jinak vyhrává první.
+     * Neřetězcové klíče se přeskočí (později je odmítne `ConfigApplier`).
+     *
+     * @param array<mixed, mixed> $tags
+     *
+     * @return array<string, array{string, mixed}> název malými písmeny => [původní klíč, hodnota]
+     */
+    private static function tagsByLowercaseName(array $tags): array
+    {
+        $result = [];
+
+        foreach ($tags as $key => $value) {
+            if (!is_string($key)) {
+                continue;
+            }
+
+            $name = strtolower($key);
+
+            if (!isset($result[$name]) || $key === $name) {
+                $result[$name] = [$key, $value];
+            }
         }
 
         return $result;
@@ -495,10 +528,18 @@ final class ServerCap
             return self::attributeValue($server);
         }
 
+        // Názvy atributů se porovnávají bez ohledu na velikost písmen (jako
+        // v Texy); u zachovaných položek zůstává zápis od klienta.
+        $serverNames = array_map('strtolower', self::stringItems($server));
+
         return array_values(
-            array_intersect(
+            array_filter(
                 self::stringItems($requested),
-                self::stringItems($server),
+                static fn (string $attribute): bool => in_array(
+                    strtolower($attribute),
+                    $serverNames,
+                    true,
+                ),
             ),
         );
     }

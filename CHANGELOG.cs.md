@@ -11,6 +11,8 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Možnost přepínání jazyka editoru pomocí `data-lang-switch`.
 - [x] Lokalizace zpráv editoru podle zvoleného jazyka.
 - [x] Parametry lokalizovaných chybových a varovných zpráv prostřednictvím `params`.
+- [x] `TexylaEditor.addError()` přijímá volitelné `params` a chyby `INVALID_REQUEST` z endpointu se překládají podle `params.reason`.
+- [x] Názvy HTML tagů a atributů se při omezení serverovým stropem porovnávají bez ohledu na velikost písmen.
 - [x] Rozšířené testy PHP endpointu a JavaScriptové části editoru.
 - [x] Oddělení práce s HTTP požadavkem a odpovědí do samostatných komponent.
 
@@ -42,7 +44,6 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Generované soubory v `public/assets` se neukládají do Gitu.
 
 ### Plánováno
-- [ ] Doplnit `params?: TexylaMessageParams` do veřejné signatury `TexylaEditor.addError()`.
 - [ ] Zpřísnit validaci verze JSON kontraktu na straně klienta tak, aby odmítala nepodporované verze.
 - [ ] Doplnit integrační test celého toku lokalizované zprávy od PHP konfigurace a endpointu až po její zobrazení v editoru.
 - [ ] Upravit generování distribučního balíčku tak, aby obsahoval veřejné soubory v této struktuře:
