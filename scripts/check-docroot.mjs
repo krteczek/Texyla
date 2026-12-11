@@ -1,0 +1,64 @@
+import { readdir } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+
+/**
+ * Kontrola veřejného docrootu `public/`.
+ *
+ * Veřejné soubory Texyly vznikají příkazem `php bin/texyla publish` jen
+ * v adresáři `public/texyla/`. Tato kontrola hlídá, aby v docrootu nezůstalo
+ * nic ze starého uspořádání (`public/index.php`, `public/endpoint.php`,
+ * `public/assets/`) a aby tam nebylo žádné jiné PHP než demo a endpoint.
+ */
+
+const ALLOWED_PHP = new Set(['texyla/index.php', 'texyla/texyla-endpoint.php']);
+const LEGACY = ['index.php', 'endpoint.php', 'assets'];
+
+const failures = [];
+
+async function files(root, base = root) {
+  const out = [];
+
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    const full = join(root, entry.name);
+
+    if (entry.isDirectory()) {
+      out.push(...(await files(full, base)));
+    } else {
+      out.push(relative(base, full).replaceAll('\\', '/'));
+    }
+  }
+
+  return out.sort();
+}
+
+try {
+  const top = (await readdir('public')).sort();
+
+  for (const name of top) {
+    if (LEGACY.includes(name)) {
+      failures.push(`v docrootu zůstalo staré uspořádání: public/${name}`);
+    } else if (name !== 'texyla') {
+      failures.push(`v docrootu je neočekávaná položka: public/${name}`);
+    }
+  }
+
+  for (const file of await files('public')) {
+    if (file.endsWith('.php') && !ALLOWED_PHP.has(file)) {
+      failures.push(`v docrootu je neočekávané PHP: public/${file}`);
+    }
+  }
+} catch (err) {
+  failures.push(`public/ nejde přečíst: ${err.message}`);
+}
+
+if (failures.length > 0) {
+  console.error('Kontrola docrootu selhala:');
+
+  for (const failure of failures) {
+    console.error('  ' + failure);
+  }
+
+  process.exit(1);
+}
+
+console.log('Docroot obsahuje jen public/texyla/ a povolené PHP.');

@@ -21,7 +21,7 @@ Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atribut
 ```php
 $attributes = Texyla\editor()->getAttributes(
     $texy,                  // instance Texy\Texy
-    'demo-endpoint.php',    // URL AJAX endpointu
+    'texyla-endpoint.php',    // URL AJAX endpointu
     'default',              // téma
     'Texyla',               // základní cesta k assetům (JS, CSS)
 );
@@ -186,10 +186,10 @@ HTTP endpoint pro AJAX náhled a programové renderování.
 
 ### `handle(): void`
 
-Zpracuje **HTTP požadavek** a pošle JSON odpověď. Volá se **jen z HTTP skriptu** (např. `demo-endpoint.php`).
+Zpracuje **HTTP požadavek** a pošle JSON odpověď. Volá se **jen z HTTP skriptu** (např. `texyla-endpoint.php`).
 
 ```php
-// demo-endpoint.php
+// texyla-endpoint.php
 (new Texyla\Endpoint())->handle();
 ```
 
@@ -220,7 +220,7 @@ $html = (new Texyla\Endpoint())->render($text, $config);
 
 ## Umístění souborů
 
-PHP soubory v `Texyla/PHP/` obsahují jen definice tříd a žádný kód, který by se při přímém načtení provedl. Ochrana spočívá v umístění: knihovna se načítá přes `vendor/autoload.php` mimo webroot a veřejné jsou jen vstupní skripty (`public/endpoint.php`) a statické assety. Starší verze vyžadovaly konstantu `TEXYLA_ENTRY`; už se nekontroluje a existující `define('TEXYLA_ENTRY', true)` lze odstranit.
+PHP soubory v `Texyla/PHP/` obsahují jen definice tříd a žádný kód, který by se při přímém načtení provedl. Ochrana spočívá v umístění: knihovna se načítá přes `vendor/autoload.php` mimo webroot a veřejné jsou jen vstupní skripty (`public/texyla/texyla-endpoint.php`) a statické assety. Starší verze vyžadovaly konstantu `TEXYLA_ENTRY`; už se nekontroluje a existující `define('TEXYLA_ENTRY', true)` lze odstranit.
 
 ## Bezpečnostní konfigurace
 
@@ -274,7 +274,7 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formáto
 **Konstruktor má přednost před souborem:**
 
 ```php
-// HTTP endpoint (demo-endpoint.php)
+// HTTP endpoint (texyla-endpoint.php)
 (new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
 (new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop

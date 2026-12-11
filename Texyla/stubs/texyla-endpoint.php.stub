@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
-// Texyla endpoint security configuration.
-// Adjust these values for the requirements of your installation.
+// Texyla AJAX endpoint (vytvořeno příkazem `vendor/bin/texyla publish`).
+//
+// Tento soubor můžete upravit. Další `publish` ho nepřepíše, pokud jste ho
+// změnili; novou verzi uloží vedle jako texyla-endpoint.php.new.
 
+// Bezpečnostní limity endpointu. Upravte podle potřeb instalace.
 define('TEXYLA_MAX_INPUT_LENGTH', 65536);
 define('TEXYLA_MAX_REQUEST_SIZE', 1048576);
 define('TEXYLA_LOG_ERRORS', false);
 
-require __DIR__ . '/../vendor/autoload.php';
+require {{AUTOLOAD}};
 
 // Serverový strop – co je na tomto serveru přípustné – se hledá takto:
 //
@@ -20,7 +23,7 @@ require __DIR__ . '/../vendor/autoload.php';
 // Když existuje a je rozbitý, endpoint vrátí HTTP 500 – politika se
 // nikdy nesmí tiše změnit na jinou.
 //
-// define('TEXYLA_CONFIG_DIR', __DIR__ . '/../config');
+// define('TEXYLA_CONFIG_DIR', __DIR__ . '/../../config');
 //
 // Pro tento konkrétní endpoint lze strop přebít nebo vypnout:
 //

@@ -1,0 +1,266 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Texyla\Tests\Publish;
+
+use Texyla\Publish\Publisher;
+
+final class PublisherTest extends PublishTestCase
+{
+    private function publisher(): Publisher
+    {
+        return new Publisher($this->libraryRoot(), $this->vendorDir(), 'test');
+    }
+
+    public function testFirstPublishCreatesFiles(): void
+    {
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertFileExists($this->target() . '/texyla.js');
+        self::assertFileExists($this->target() . '/texyla.png');
+        self::assertFileExists($this->target() . '/themes/default/theme.css');
+        self::assertFileExists($this->target() . '/texyla-endpoint.php');
+        self::assertFileExists($this->target() . '/' . Publisher::MANIFEST);
+        self::assertContains('texyla.js', $report->created);
+        self::assertSame([], $report->updated);
+        self::assertSame([], $report->conflicts);
+    }
+
+    public function testPublishedBundleHasNoSourceMapReference(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        self::assertStringNotContainsString('sourceMappingURL', $this->read('texyla.js'));
+    }
+
+    public function testEndpointPointsToAutoloaderAndIsValidPhp(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        $endpoint = $this->read('texyla-endpoint.php');
+
+        self::assertStringContainsString("require __DIR__ . '/../../vendor/autoload.php';", $endpoint);
+        self::assertStringNotContainsString('{{AUTOLOAD}}', $endpoint);
+
+        // Nesmí vyhodit ParseError.
+        self::assertNotEmpty(token_get_all($endpoint, TOKEN_PARSE));
+    }
+
+    public function testSecondPublishChangesNothing(): void
+    {
+        $first = $this->publisher()->publish($this->target());
+        $manifest = $this->read(Publisher::MANIFEST);
+
+        $second = $this->publisher()->publish($this->target());
+
+        self::assertFalse($second->hasChanges());
+        self::assertFalse($second->hasConflicts());
+        self::assertSame(count($first->created), count($second->unchanged));
+        self::assertSame($manifest, $this->read(Publisher::MANIFEST));
+    }
+
+    public function testModifiedFileIsKeptAndNewVersionSavedNextToIt(): void
+    {
+        $this->publisher()->publish($this->target());
+        $generated = $this->read('texyla-endpoint.php');
+        file_put_contents($this->target() . '/texyla-endpoint.php', $generated . "// moje úprava\n");
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['texyla-endpoint.php'], $report->conflicts);
+        self::assertStringContainsString('moje úprava', $this->read('texyla-endpoint.php'));
+        self::assertSame($generated, $this->read('texyla-endpoint.php.new'));
+    }
+
+    public function testConflictPersistsUntilResolved(): void
+    {
+        $this->publisher()->publish($this->target());
+        $generated = $this->read('texyla-endpoint.php');
+        file_put_contents($this->target() . '/texyla-endpoint.php', "<?php // vlastní\n");
+
+        $this->publisher()->publish($this->target());
+        $again = $this->publisher()->publish($this->target());
+
+        self::assertSame(['texyla-endpoint.php'], $again->conflicts);
+
+        // Uživatel konflikt vyřeší převzetím nové verze; `.new` zmizí.
+        file_put_contents($this->target() . '/texyla-endpoint.php', $generated);
+
+        $resolved = $this->publisher()->publish($this->target());
+
+        self::assertSame([], $resolved->conflicts);
+        self::assertFileDoesNotExist($this->target() . '/texyla-endpoint.php.new');
+    }
+
+    public function testUnmodifiedOutdatedFileIsUpdated(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        // Jako by minulá verze knihovny zapsala jiný obsah a uživatel ho nezměnil.
+        $old = "starý obsah\n";
+        file_put_contents($this->target() . '/texyla.js', $old);
+        $this->setManifestHash('texyla.js', hash('sha256', $old));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['texyla.js'], $report->updated);
+        self::assertSame([], $report->conflicts);
+        self::assertStringNotContainsString('starý obsah', $this->read('texyla.js'));
+    }
+
+    public function testForeignFileIsNotOverwritten(): void
+    {
+        mkdir($this->target(), 0775, true);
+        file_put_contents($this->target() . '/texyla.js', "cizí soubor\n");
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['texyla.js'], $report->conflicts);
+        self::assertSame("cizí soubor\n", $this->read('texyla.js'));
+        self::assertFileExists($this->target() . '/texyla.js.new');
+    }
+
+    public function testForceOverwritesModifiedFiles(): void
+    {
+        $this->publisher()->publish($this->target());
+        $generated = $this->read('texyla-endpoint.php');
+        file_put_contents($this->target() . '/texyla-endpoint.php', "<?php // vlastní\n");
+        $this->publisher()->publish($this->target());
+
+        $report = $this->publisher()->publish($this->target(), force: true);
+
+        self::assertSame(['texyla-endpoint.php'], $report->updated);
+        self::assertSame($generated, $this->read('texyla-endpoint.php'));
+        self::assertFileDoesNotExist($this->target() . '/texyla-endpoint.php.new');
+    }
+
+    public function testUnmodifiedFileThatLibraryNoLongerShipsIsRemoved(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        mkdir($this->target() . '/themes/zaniklé', 0775, true);
+        file_put_contents($this->target() . '/themes/zaniklé/theme.css', 'a');
+        $this->setManifestHash('themes/zaniklé/theme.css', hash('sha256', 'a'));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['themes/zaniklé/theme.css'], $report->removed);
+        self::assertFileDoesNotExist($this->target() . '/themes/zaniklé/theme.css');
+        self::assertDirectoryDoesNotExist($this->target() . '/themes/zaniklé');
+        self::assertDirectoryExists($this->target() . '/themes');
+    }
+
+    public function testModifiedFileThatLibraryNoLongerShipsIsKept(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        mkdir($this->target() . '/themes/zaniklé', 0775, true);
+        file_put_contents($this->target() . '/themes/zaniklé/theme.css', 'upraveno');
+        $this->setManifestHash('themes/zaniklé/theme.css', hash('sha256', 'původní'));
+
+        $report = $this->publisher()->publish($this->target(), force: true);
+
+        self::assertSame(['themes/zaniklé/theme.css'], $report->kept);
+        self::assertFileExists($this->target() . '/themes/zaniklé/theme.css');
+    }
+
+    public function testCheckOnlyChangesNothing(): void
+    {
+        $report = $this->publisher()->publish($this->target(), checkOnly: true);
+
+        self::assertTrue($report->hasChanges());
+        self::assertDirectoryDoesNotExist($this->target());
+    }
+
+    public function testThemeFilterPublishesOnlyChosenThemeAndPrunesOthers(): void
+    {
+        $this->publisher()->publish($this->target());
+        self::assertFileExists($this->target() . '/themes/classic/theme.css');
+
+        $report = $this->publisher()->publish($this->target(), ['default']);
+
+        self::assertFileExists($this->target() . '/themes/default/theme.css');
+        self::assertFileDoesNotExist($this->target() . '/themes/classic/theme.css');
+        self::assertContains('themes/classic/theme.css', $report->removed);
+    }
+
+    public function testUnknownThemeIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown theme "neexistuje"');
+
+        $this->publisher()->publish($this->target(), ['neexistuje']);
+    }
+
+    public function testTargetMustNotContainOrBeInsideVendor(): void
+    {
+        foreach ([$this->project, $this->vendorDir(), $this->vendorDir() . '/x'] as $target) {
+            try {
+                $this->publisher()->publish($target);
+                self::fail('Cíl ' . $target . ' měl být odmítnut.');
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('must not contain or be inside', $e->getMessage());
+            }
+        }
+    }
+
+    public function testFilesOutsideTargetAreUntouched(): void
+    {
+        file_put_contents($this->project . '/public/index.php', "<?php // aplikace\n");
+        file_put_contents($this->project . '/public/other.txt', "jiný\n");
+
+        $this->publisher()->publish($this->target());
+        $this->publisher()->publish($this->target(), force: true);
+
+        self::assertSame("<?php // aplikace\n", file_get_contents($this->project . '/public/index.php'));
+        self::assertSame("jiný\n", file_get_contents($this->project . '/public/other.txt'));
+    }
+
+    public function testCorruptedManifestIsReportedAndTreatedAsEmpty(): void
+    {
+        $this->publisher()->publish($this->target());
+        file_put_contents($this->target() . '/' . Publisher::MANIFEST, '{rozbité');
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertNotSame([], $report->warnings);
+        // Soubory shodné s nabízenými se nepovažují za konflikt.
+        self::assertSame([], $report->conflicts);
+        self::assertSame([], $report->created);
+    }
+
+    public function testNormalizeResolvesDotSegmentsAndBackslashes(): void
+    {
+        self::assertSame('/a/c/d', Publisher::normalize('/a/b/../c/./d/'));
+        self::assertSame('C:/x/z', Publisher::normalize('C:\\x\\y\\..\\z'));
+    }
+
+    public function testRelativePath(): void
+    {
+        self::assertSame(
+            '../../vendor/autoload.php',
+            Publisher::relativePath('/p/public/texyla', '/p/vendor/autoload.php'),
+        );
+        self::assertSame(
+            '../vendor/autoload.php',
+            Publisher::relativePath('/p/public', '/p/vendor/autoload.php'),
+        );
+        // Různé disky na Windows: relativní cesta neexistuje.
+        self::assertSame(
+            'D:/v/autoload.php',
+            Publisher::relativePath('C:/a/b', 'D:/v/autoload.php'),
+        );
+    }
+
+    private function setManifestHash(string $relative, string $hash): void
+    {
+        $path = $this->target() . '/' . Publisher::MANIFEST;
+        $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['files']);
+        $manifest['files'][$relative] = $hash;
+
+        file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
+    }
+}

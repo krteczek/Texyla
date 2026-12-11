@@ -1,0 +1,456 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Texyla\Publish;
+
+/**
+ * Zkopíruje veřejné soubory knihovny (JS, CSS, ikony) a endpoint do veřejného
+ * adresáře aplikace.
+ *
+ * Pravidla, která chrání soubory klienta:
+ *  - zapisuje se jen dovnitř cílového adresáře (např. `public/texyla/`),
+ *  - soubor se přepíše jen tehdy, když chybí, je shodný, nebo se od minulé
+ *    publikace nezměnil (podle otisku v manifestu),
+ *  - jinak zůstane beze změny a nová verze se uloží vedle jako `*.new`
+ *    (s `$force` se přepíše),
+ *  - soubory, které knihovna už nedodává, se smažou jen když je uživatel
+ *    neupravil.
+ */
+final class Publisher
+{
+    public const MANIFEST = '.texyla-manifest.json';
+
+    public const ENDPOINT_FILE = 'texyla-endpoint.php';
+
+    private const SOURCE_MAP_COMMENT = '/\n\/\/# sourceMappingURL=[^\n]*\n?$/';
+
+    /**
+     * @param string $libraryRoot adresář `Texyla/` uvnitř balíčku
+     * @param string $vendorDir adresář `vendor/` aplikace (kvůli cestě k autoloaderu)
+     * @param string $libraryVersion jen informativní údaj do manifestu
+     */
+    public function __construct(
+        private readonly string $libraryRoot,
+        private readonly string $vendorDir,
+        private readonly string $libraryVersion = 'unknown',
+    ) {
+    }
+
+    /**
+     * @param list<string> $themes názvy motivů; prázdný seznam = všechny
+     *
+     * @throws \InvalidArgumentException neznámý motiv
+     * @throws \RuntimeException soubor nelze přečíst nebo zapsat
+     */
+    public function publish(
+        string $targetDir,
+        array $themes = [],
+        bool $force = false,
+        bool $checkOnly = false,
+    ): PublishReport {
+        $target = self::normalize($targetDir);
+        $this->assertSafeTarget($target);
+        $desired = $this->desiredFiles($themes, $target);
+        $previous = $this->readManifest($target);
+        $report = new PublishReport();
+
+        if ($previous === null && is_file($target . '/' . self::MANIFEST)) {
+            $report->warnings[] = self::MANIFEST . ' is unreadable; every differing file is treated as modified.';
+        }
+
+        $known = $previous ?? [];
+        $manifest = $known;
+        $writes = [];
+
+        ksort($desired);
+
+        foreach ($desired as $relative => $content) {
+            $path = $target . '/' . $relative;
+            $hash = hash('sha256', $content);
+
+            if (!is_file($path)) {
+                $writes[$relative] = $content;
+                $report->created[] = $relative;
+                $manifest[$relative] = $hash;
+
+                continue;
+            }
+
+            $current = $this->read($path);
+            $currentHash = hash('sha256', $current);
+
+            if ($currentHash === $hash) {
+                $report->unchanged[] = $relative;
+                $manifest[$relative] = $hash;
+
+                continue;
+            }
+
+            $untouched = isset($known[$relative]) && $known[$relative] === $currentHash;
+
+            if ($untouched || $force) {
+                $writes[$relative] = $content;
+                $report->updated[] = $relative;
+                $manifest[$relative] = $hash;
+
+                continue;
+            }
+
+            $report->conflicts[] = $relative;
+            $writes[$relative . '.new'] = $content;
+        }
+
+        $removals = [];
+
+        foreach ($known as $relative => $recorded) {
+            if (isset($desired[$relative])) {
+                continue;
+            }
+
+            $path = $target . '/' . $relative;
+
+            if (!is_file($path)) {
+                unset($manifest[$relative]);
+
+                continue;
+            }
+
+            if (hash('sha256', $this->read($path)) === $recorded) {
+                $removals[] = $relative;
+                $report->removed[] = $relative;
+                unset($manifest[$relative]);
+
+                continue;
+            }
+
+            $report->kept[] = $relative;
+        }
+
+        if (!$checkOnly) {
+            $this->apply($target, $writes, $removals, $manifest, $previous, $report);
+        }
+
+        return $report;
+    }
+
+    /**
+     * @param array<string, string> $writes
+     * @param list<string> $removals
+     * @param array<string, string> $manifest
+     * @param array<string, string>|null $previous
+     */
+    private function apply(
+        string $target,
+        array $writes,
+        array $removals,
+        array $manifest,
+        ?array $previous,
+        PublishReport $report,
+    ): void {
+        foreach ($writes as $relative => $content) {
+            $this->write($target . '/' . $relative, $content);
+        }
+
+        // `*.new` z minula, které už nemá smysl (soubor je zase v pořádku).
+        foreach ([...$report->created, ...$report->updated, ...$report->unchanged] as $relative) {
+            $stale = $target . '/' . $relative . '.new';
+
+            if (is_file($stale)) {
+                unlink($stale);
+            }
+        }
+
+        foreach ($removals as $relative) {
+            $path = $target . '/' . $relative;
+
+            if (is_file($path)) {
+                unlink($path);
+            }
+
+            $this->pruneEmptyDirectories(dirname($path), $target);
+        }
+
+        $before = $previous ?? [];
+        ksort($before);
+        ksort($manifest);
+
+        if ($manifest !== $before || !is_file($target . '/' . self::MANIFEST)) {
+            $this->write(
+                $target . '/' . self::MANIFEST,
+                json_encode(
+                    ['format' => 1, 'library' => $this->libraryVersion, 'files' => $manifest],
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+                ) . "\n",
+            );
+        }
+    }
+
+    /**
+     * Soubory, které mají v cíli být: cesta uvnitř cíle => obsah.
+     *
+     * @param list<string> $themes
+     *
+     * @return array<string, string>
+     */
+    private function desiredFiles(array $themes, string $target): array
+    {
+        $files = [];
+
+        $bundle = $this->read($this->libraryRoot . '/Js/texyla.js');
+        // Produkční kopie nemá odkaz na source mapu, kterou nepublikujeme.
+        $files['texyla.js'] = preg_replace(self::SOURCE_MAP_COMMENT, "\n", $bundle) ?? $bundle;
+        $files['texyla.png'] = $this->read($this->libraryRoot . '/texyla.png');
+
+        $themesRoot = $this->libraryRoot . '/themes';
+        $available = [];
+
+        foreach ($this->listDirectory($themesRoot) as $name) {
+            if ($name !== '.' && $name !== '..' && is_dir($themesRoot . '/' . $name)) {
+                $available[] = $name;
+            }
+        }
+
+        foreach ($themes as $theme) {
+            if (!in_array($theme, $available, true)) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Unknown theme "%s". Available themes: %s.',
+                    $theme,
+                    implode(', ', $available),
+                ));
+            }
+        }
+
+        foreach ($available as $theme) {
+            if ($themes !== [] && !in_array($theme, $themes, true)) {
+                continue;
+            }
+
+            foreach ($this->scan($themesRoot . '/' . $theme, 'themes/' . $theme) as $relative => $path) {
+                $files[$relative] = $this->read($path);
+            }
+        }
+
+        $files[self::ENDPOINT_FILE] = $this->endpoint($target);
+
+        return $files;
+    }
+
+    /**
+     * Cíl nesmí obsahovat `vendor/` ani knihovnu a nesmí být uvnitř nich:
+     * publikace patří do veřejného adresáře, ne do kódu aplikace.
+     */
+    private function assertSafeTarget(string $target): void
+    {
+        $vendor = self::normalize($this->vendorDir);
+        $library = self::normalize($this->libraryRoot);
+
+        foreach ([$vendor, $library] as $protected) {
+            if (
+                str_starts_with($target . '/', $protected . '/')
+                || str_starts_with($protected . '/', $target . '/')
+            ) {
+                throw new \InvalidArgumentException(sprintf(
+                    'The target directory "%s" must not contain or be inside "%s".',
+                    $target,
+                    $protected,
+                ));
+            }
+        }
+    }
+
+    private function endpoint(string $target): string
+    {
+        $stub = $this->read($this->libraryRoot . '/stubs/texyla-endpoint.php.stub');
+        $autoload = self::normalize($this->vendorDir) . '/autoload.php';
+        $relative = self::relativePath($target, $autoload);
+
+        $expression = $relative === $autoload
+            ? var_export($autoload, true)
+            : '__DIR__ . ' . var_export('/' . $relative, true);
+
+        return str_replace('{{AUTOLOAD}}', $expression, $stub);
+    }
+
+    /**
+     * @return array<string, string> relativní cesta => absolutní cesta
+     */
+    private function scan(string $directory, string $prefix): array
+    {
+        $result = [];
+        foreach ($this->listDirectory($directory) as $item) {
+            $path = $directory . '/' . $item;
+
+            if (is_dir($path)) {
+                $result += $this->scan($path, $prefix . '/' . $item);
+            } else {
+                $result[$prefix . '/' . $item] = $path;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<string, string>|null otisky z minulé publikace, null = manifest chybí nebo je rozbitý
+     */
+    private function readManifest(string $target): ?array
+    {
+        $path = $target . '/' . self::MANIFEST;
+
+        if (!is_file($path)) {
+            return null;
+        }
+
+        try {
+            $data = json_decode($this->read($path), true, 8, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+
+        if (!is_array($data) || !isset($data['files']) || !is_array($data['files'])) {
+            return null;
+        }
+
+        $files = [];
+
+        foreach ($data['files'] as $relative => $hash) {
+            if (is_string($relative) && is_string($hash) && self::isSafeRelativePath($relative)) {
+                $files[$relative] = $hash;
+            }
+        }
+
+        return $files;
+    }
+
+    private static function isSafeRelativePath(string $path): bool
+    {
+        return $path !== ''
+            && !str_starts_with($path, '/')
+            && !str_contains($path, '\\')
+            && !str_contains($path, ':')
+            && !in_array('..', explode('/', $path), true);
+    }
+
+    /**
+     * Názvy položek adresáře seřazené podle abecedy, bez `.` a `..`.
+     *
+     * @return list<string>
+     */
+    private function listDirectory(string $directory): array
+    {
+        $items = scandir($directory);
+
+        if ($items === false) {
+            throw new \RuntimeException(sprintf('Cannot read directory "%s".', $directory));
+        }
+
+        return array_values(array_diff($items, ['.', '..']));
+    }
+
+    private function read(string $path): string
+    {
+        $content = @file_get_contents($path);
+
+        if ($content === false) {
+            throw new \RuntimeException(sprintf('Cannot read file "%s".', $path));
+        }
+
+        return $content;
+    }
+
+    private function write(string $path, string $content): void
+    {
+        $directory = dirname($path);
+
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+            throw new \RuntimeException(sprintf('Cannot create directory "%s".', $directory));
+        }
+
+        if (@file_put_contents($path, $content, LOCK_EX) === false) {
+            throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+        }
+    }
+
+    private function pruneEmptyDirectories(string $directory, string $stopAt): void
+    {
+        while ($directory !== $stopAt && str_starts_with($directory, $stopAt . '/') && is_dir($directory)) {
+            if ($this->listDirectory($directory) !== [] || !@rmdir($directory)) {
+                return;
+            }
+
+            $directory = dirname($directory);
+        }
+    }
+
+    /**
+     * Absolutní cesta s lomítky a bez `.`/`..`, bez koncového lomítka.
+     */
+    public static function normalize(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+
+        if (!str_starts_with($path, '/') && preg_match('#^[A-Za-z]:/#', $path) !== 1) {
+            $cwd = getcwd();
+            $path = ($cwd === false ? '' : str_replace('\\', '/', $cwd)) . '/' . $path;
+        }
+
+        $prefix = '';
+
+        if (preg_match('#^([A-Za-z]:)(/.*)?$#', $path, $match) === 1) {
+            $prefix = $match[1];
+            $path = $match[2] ?? '/';
+        }
+
+        $parts = [];
+
+        foreach (explode('/', $path) as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+
+            if ($part === '..') {
+                array_pop($parts);
+
+                continue;
+            }
+
+            $parts[] = $part;
+        }
+
+        return $prefix . '/' . implode('/', $parts);
+    }
+
+    /**
+     * Cesta k souboru `$toFile` vzhledem k adresáři `$fromDir`. Pro různé disky
+     * (Windows) vrací absolutní cestu `$toFile`.
+     */
+    public static function relativePath(string $fromDir, string $toFile): string
+    {
+        $from = array_values(array_filter(explode('/', $fromDir), static fn (string $s): bool => $s !== ''));
+        $to = array_values(array_filter(explode('/', $toFile), static fn (string $s): bool => $s !== ''));
+
+        $same = static fn (string $a, string $b): bool => DIRECTORY_SEPARATOR === '\\'
+            ? strcasecmp($a, $b) === 0
+            : $a === $b;
+
+        $common = 0;
+
+        while (
+            $common < count($from)
+            && $common < count($to) - 1
+            && $same($from[$common], $to[$common])
+        ) {
+            ++$common;
+        }
+
+        if ($common === 0 && isset($from[0]) && preg_match('#^[A-Za-z]:$#', $from[0]) === 1) {
+            return $toFile;
+        }
+
+        return implode('/', [
+            ...array_fill(0, count($from) - $common, '..'),
+            ...array_slice($to, $common),
+        ]);
+    }
+}

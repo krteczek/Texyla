@@ -7,6 +7,8 @@ replaced with the current changelog from the Texyla repository.
 ## Unreleased
 
 ### Added
+- [x] The demo lives entirely in the public directory `public/texyla/`. The former `public/index.php`, `public/endpoint.php`, and `public/assets/` are gone, so the repository writes nothing outside its own directory; `php bin/texyla publish` provides the JS, themes, and endpoint for the demo.
+- [x] The `vendor/bin/texyla publish` command: copies the JS, CSS, icons, and a generated `texyla-endpoint.php` endpoint into `public/texyla/` without overwriting files you have modified.
 - [x] Support for selecting the editor interface language with the `data-lang` attribute.
 - [x] Support for switching the editor language with `data-lang-switch`.
 - [x] Localization of editor messages according to the selected language.

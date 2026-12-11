@@ -9,7 +9,7 @@ Texyla je PHP/JavaScript knihovna pro práci s formátovacím jazykem Texy! 4.
 
 ## Rychlý start
 
-Viz [Demo](../../public/index.php) – document root je `public/`.
+Viz [Demo](../../public/texyla/index.php) – document root je `public/`, demo běží na `/texyla/`.
 
 ## Struktura dokumentace
 
@@ -18,5 +18,6 @@ Viz [Demo](../../public/index.php) – document root je `public/`.
 - [Konfigurace](cs/configuration.md) – jak nastavit Texy přes JSON
 - [Editor a toolbar](cs/editor.md) – JS část, tlačítka, témata
 - [Endpoint](cs/endpoint.md) – HTTP endpoint pro náhled
+- [Publikace](cs/publish.md) – `vendor/bin/texyla publish`: JS, CSS a endpoint do `public/texyla/`
 - [Životní cyklus](cs/lifecycle.md) – inicializace, ukončení a izolace instancí
 - [Bezpečnost](cs/security.md) – serverový strop, limity vstupu, nasazení

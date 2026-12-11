@@ -10,7 +10,7 @@ The JavaScript part of Texyla. Layers: `index` (public API) → `library` (insta
 ```
 
 `assets` is the public URL path where the application publishes `texyla.js`
-and `themes/`; in this repository the build generates it into `public/assets/`.
+and `themes/`; the `vendor/bin/texyla publish` command writes them into `public/texyla/`, so `assets` is `/texyla` (see [Publishing](publish.md)).
 
 After loading, the script initializes all `<textarea data-texyla-config="…">` elements
 on the page by itself. Dynamically added editors must be initialized manually:

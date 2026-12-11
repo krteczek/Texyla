@@ -22,6 +22,11 @@ jobs:
           coverage: none
       - run: composer install --prefer-dist --no-progress
       - if: matrix.os == 'ubuntu-latest'
+        name: Příkaz texyla publish (zápis a kontrola)
+        run: |
+          php bin/texyla publish --target=var/publish-check
+          php bin/texyla publish --target=var/publish-check --check
+      - if: matrix.os == 'ubuntu-latest'
         name: Formátování kódu
         run: composer cs
       - run: composer stan
@@ -52,5 +57,5 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         name: Balíček odpovídá zdrojům
         run: git diff --exit-code -- Texyla/Js
-      - name: Veřejné assety jsou kompletní
-        run: npm run check:assets
+      - name: Docroot neobsahuje nic mimo public/texyla
+        run: npm run check:docroot

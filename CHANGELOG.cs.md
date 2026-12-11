@@ -7,6 +7,8 @@ aktuálním changelogem z repozitáře Texyla.
 ## Unreleased
 
 ### Přidáno
+- [x] Demo je celé ve veřejném adresáři `public/texyla/`. Původní `public/index.php`, `public/endpoint.php` a `public/assets/` zanikly, takže repozitář nic mimo vlastní adresář nezapisuje; JS, motivy a endpoint do dema dodává `php bin/texyla publish`.
+- [x] Příkaz `vendor/bin/texyla publish`: zkopíruje JS, CSS, ikony a vygenerovaný endpoint `texyla-endpoint.php` do `public/texyla/`, aniž by přepsal soubory upravené uživatelem.
 - [x] Podpora volby jazyka uživatelského rozhraní pomocí atributu `data-lang`.
 - [x] Možnost přepínání jazyka editoru pomocí `data-lang-switch`.
 - [x] Lokalizace zpráv editoru podle zvoleného jazyka.

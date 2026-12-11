@@ -55,7 +55,7 @@ $html = (new Texyla\Endpoint())->render($text, $texyConfig);
 ## Placement
 
 The endpoint is part of the host application. It can live anywhere the
-application exposes it — in this repository it is `public/endpoint.php`. The
+application exposes it. The `vendor/bin/texyla publish` command generates it as `public/texyla/texyla-endpoint.php` (see [Publishing](publish.md)). The
 library is loaded from `vendor/autoload.php` outside the document root.
 
 The library (`Texyla/PHP/`) does not belong in the document root; only the endpoint and static assets are public. The document root should point to `public/` (or another directory that contains only public files). The files in `Texyla/PHP/` contain only class definitions, so protection comes from this placement and not from a check inside the code.

@@ -44,6 +44,7 @@ function scanFiles(string $directory, string $prefix): array
 function expectedFiles(string $root): array
 {
     $expected = [
+        'bin/texyla',
         'composer.json',
         'LICENSE',
         'README.md',
@@ -57,7 +58,7 @@ function expectedFiles(string $root): array
         'CHANGELOG.en.md',
     ];
 
-    foreach (['Texyla/PHP', 'Texyla/themes', 'Texyla/doc/cs', 'Texyla/doc/en'] as $directory) {
+    foreach (['Texyla/PHP', 'Texyla/stubs', 'Texyla/themes', 'Texyla/doc/cs', 'Texyla/doc/en'] as $directory) {
         $expected = array_merge($expected, scanFiles($root . '/' . $directory, $directory));
     }
 

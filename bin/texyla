@@ -1,0 +1,40 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Příkazová řádka Texyly: `vendor/bin/texyla publish`.
+
+$candidates = [
+    $GLOBALS['_composer_autoload_path'] ?? null,  // spuštěno přes vendor/bin
+    __DIR__ . '/../../../autoload.php',           // balíček je nainstalovaný ve vendor/
+    __DIR__ . '/../vendor/autoload.php',          // samostatný checkout
+];
+
+$autoload = null;
+
+foreach ($candidates as $candidate) {
+    if (is_string($candidate) && is_file($candidate)) {
+        $autoload = $candidate;
+
+        break;
+    }
+}
+
+if ($autoload === null) {
+    fwrite(STDERR, "Cannot find vendor/autoload.php. Run `composer install` first.\n");
+
+    exit(2);
+}
+
+require $autoload;
+
+$version = class_exists(\Composer\InstalledVersions::class) && \Composer\InstalledVersions::isInstalled('texyla/texyla')
+    ? (\Composer\InstalledVersions::getPrettyVersion('texyla/texyla') ?? 'unknown')
+    : 'unknown';
+
+exit((new Texyla\Publish\PublishCommand(
+    dirname(__DIR__) . '/Texyla',
+    dirname($autoload),
+    $version,
+))->run($argv));

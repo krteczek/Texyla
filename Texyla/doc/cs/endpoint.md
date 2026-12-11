@@ -51,7 +51,7 @@ $html = (new Texyla\Endpoint())->render($text, $texyConfig);
 ## Umístění
 
 Endpoint je součástí hostitelské aplikace. Může ležet kdekoli, kde ho aplikace
-zpřístupní – v tomto repu je to `public/endpoint.php`. Knihovna se načítá
+zpřístupní. Příkaz `vendor/bin/texyla publish` ho vygeneruje jako `public/texyla/texyla-endpoint.php` (viz [Publikace](publish.md)). Knihovna se načítá
 z `vendor/autoload.php` mimo webroot.
 
 Knihovna (`Texyla/PHP/`) do webrootu nepatří; veřejný je pouze endpoint a statické assety. Document root by měl mířit na `public/` (nebo jiný adresář, který obsahuje jen veřejné soubory). Soubory v `Texyla/PHP/` obsahují jen definice tříd, takže ochranu zajišťuje právě toto umístění, žádná kontrola uvnitř kódu.

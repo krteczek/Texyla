@@ -1,35 +1,28 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import * as esbuild from 'esbuild';
 
 const watch = process.argv.includes('--watch');
 
-/** Veřejná kopie assetů, kterou servíruje demo z docrootu `public/`. */
-const PUBLIC_ASSETS = 'public/assets';
-
 /**
- * Zkopíruje assety knihovny do `public/assets`.
- *
- * Zdroj pravdy zůstává v `Texyla/`; kopie se nikdy needituje ručně.
- * Ve vývojovém režimu (`--watch`) se kopíruje i source mapa, produkční
- * kopie ji neobsahuje a nemá ani odkaz `sourceMappingURL`.
+ * Veřejné soubory (JS, motivy, endpoint) do `public/texyla/` nekopíruje build,
+ * ale příkaz `php bin/texyla publish` – stejný, který používají klienti.
+ * Ve vývojovém režimu (`--watch`) se spustí po každém sestavení.
  */
-async function copyPublicAssets({ dev }) {
-  await rm(PUBLIC_ASSETS, { recursive: true, force: true });
-  await mkdir(PUBLIC_ASSETS, { recursive: true });
+function publishDemo() {
+  return new Promise((resolve) => {
+    execFile('php', ['bin/texyla', 'publish'], (error, stdout, stderr) => {
+      if (error) {
+        console.warn(
+          `⚠️  Publikace dema se nepovedla (je PHP v PATH?): ${stderr || error.message}`
+        );
+      } else {
+        console.log(stdout.trim().split('\n').at(-1));
+      }
 
-  const bundle = await readFile('Texyla/Js/texyla.js', 'utf8');
-  const publicBundle = dev
-    ? bundle
-    : bundle.replace(/\n\/\/# sourceMappingURL=[^\n]*\n?$/, '\n');
-
-  await writeFile(`${PUBLIC_ASSETS}/texyla.js`, publicBundle);
-
-  if (dev) {
-    await cp('Texyla/Js/texyla.js.map', `${PUBLIC_ASSETS}/texyla.js.map`);
-  }
-
-  await cp('Texyla/themes', `${PUBLIC_ASSETS}/themes`, { recursive: true });
-  await cp('Texyla/texyla.png', `${PUBLIC_ASSETS}/texyla.png`);
+      resolve();
+    });
+  });
 }
 
 /**
@@ -68,12 +61,12 @@ const options = {
 };
 
 if (watch) {
-  const copyOnEnd = {
-    name: 'copy-public-assets',
+  const publishOnEnd = {
+    name: 'publish-demo',
     setup(build) {
       build.onEnd(async (result) => {
         if (result.errors.length === 0) {
-          await copyPublicAssets({ dev: true });
+          await publishDemo();
         }
       });
     }
@@ -81,12 +74,11 @@ if (watch) {
 
   const ctx = await esbuild.context({
     ...options,
-    plugins: [...options.plugins, copyOnEnd]
+    plugins: [...options.plugins, publishOnEnd]
   });
   await ctx.watch();
   console.log('👀 Sleduji změny… (Ctrl+C pro ukončení)');
 } else {
   await esbuild.build(options);
-  await copyPublicAssets({ dev: false });
-  console.log('✅ Build hotov: Texyla/Js/texyla.js + public/assets/');
+  console.log('✅ Build hotov: Texyla/Js/texyla.js (demo: php bin/texyla publish)');
 }

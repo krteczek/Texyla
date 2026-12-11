@@ -10,7 +10,7 @@ JavaScriptová část Texyly. Vrstvy: `index` (veřejné API) → `library` (evi
 ```
 
 `assets` je veřejná URL cesta, na kterou aplikace publikuje `texyla.js`
-a `themes/`; v tomto repu ji generuje build do `public/assets/`.
+a `themes/`; příkaz `vendor/bin/texyla publish` je zapíše do `public/texyla/`, tedy `assets` je `/texyla` (viz [Publikace](publish.md)).
 
 Po načtení skript sám inicializuje všechny `<textarea data-texyla-config="…">`
 ve stránce. Dynamicky přidané editory se inicializují ručně:

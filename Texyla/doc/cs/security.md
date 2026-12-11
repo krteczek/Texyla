@@ -26,7 +26,7 @@ Endpoint používá tyto konstanty (musí být definované před použitím):
 
 **Pozn.:** Pokud konstanty nejsou definované, Endpoint vrátí HTTP 500. To je záměr — bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
 
-**Příklad definice** (v `demo-endpoint.php` nebo vstupním skriptu):
+**Příklad definice** (v `texyla-endpoint.php` nebo vstupním skriptu):
 
 ```php
 define('TEXYLA_MAX_INPUT_LENGTH', 65536);
@@ -84,7 +84,7 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formáto
 **Konstruktor má přednost před souborem:**
 
 ```php
-// HTTP endpoint (demo-endpoint.php)
+// HTTP endpoint (texyla-endpoint.php)
 (new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
 (new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop
@@ -160,7 +160,7 @@ Endpoint používá dva nezávislé limity:
 
 ## Doporučení pro nasazení
 
-1. **Definujte bezpečnostní konstanty** v `demo-endpoint.php` (nebo vstupním skriptu).
+1. **Definujte bezpečnostní konstanty** v `texyla-endpoint.php` (nebo vstupním skriptu).
 2. **Definujte serverový strop** v `texyla-security.json` (nebo přes `TEXYLA_CONFIG_DIR`).
 3. **Zajistěte autentizaci a CSRF** na úrovni aplikace.
 4. **Omezte rate limiting** na úrovni webserveru nebo aplikace.

@@ -23,15 +23,21 @@ composer require texyla/texyla
 
 (V budoucnu – balíček zatím není na Packagistu.)
 
+Veřejné soubory (JS, CSS, ikony) a endpoint zkopíruje do `public/texyla/` příkaz:
+
+```bash
+vendor/bin/texyla publish
+```
+
+Podrobnosti: [Publikace do veřejného adresáře](Texyla/doc/cs/publish.md).
+
 ## Struktura projektu
 
 ```
 texyla/
 ├── Texyla/       knihovna: PHP, JavaScript, konfigurace, témata
 ├── public/       jediný veřejný webroot
-│   ├── index.php     demo
-│   ├── endpoint.php  AJAX endpoint
-│   └── assets/       generované veřejné assety
+│   └── texyla/       demo (index.php) a soubory z `php bin/texyla publish`
 ├── demo/         podpůrné soubory dema (mimo webroot)
 ├── tests/
 └── vendor/
@@ -48,8 +54,9 @@ Demo, testy ani vývojové nástroje do něj nepatří. Ověří to
 ## Rychlý start
 
 Knihovna se neinstaluje do webrootu. Do veřejného docrootu patří jen její
-statické assety (`texyla.js`, `themes/`, `texyla.png`) a HTTP endpoint, který
-dodá hostitelská aplikace.
+statické assety (`texyla.js`, `themes/`, `texyla.png`) a HTTP endpoint
+(`texyla-endpoint.php`). Oba zapíše příkaz `vendor/bin/texyla publish` do
+vlastního adresáře `public/texyla/`, takže nepřepíše nic z vaší aplikace.
 
 ```php
 <?php
@@ -93,14 +100,16 @@ require __DIR__ . '/vendor/autoload.php';
 `public/` je document root. Demo spustíte například takto:
 
 ```bash
+composer install
 npm install
-npm run build
+npm run demo          # sestaví JS a spustí `php bin/texyla publish`
 php -S localhost:8000 -t public
 ```
 
-a otevřete `http://localhost:8000/`. Build generuje `public/assets/` z knihovny
-v `Texyla/`; zdroj pravdy zůstává v knihovně. Adresář `public/assets/` se do gitu
-necommituje, vzniká jen buildem (`npm run build`).
+a otevřete `http://localhost:8000/texyla/`. Demo (`public/texyla/index.php`) je
+jediný soubor v `public/`, který patří do gitu. Zbytek `public/texyla/` zapisuje
+`php bin/texyla publish` stejně jako klientům a do gitu se necommituje. Při
+vývoji JavaScriptu (`npm run dev`) se publikace spustí po každém sestavení.
 
 ## Vývoj
 
