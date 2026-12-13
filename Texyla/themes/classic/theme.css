@@ -552,6 +552,14 @@
     display: block;
 }
 
+/* Vlajka v tlačítku jazyka – jemný rámeček, aby bílá část nezanikla. */
+.texyla-theme-classic .texyla-toolbar__flag {
+    width: 16px;
+    height: 11px;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    border-radius: 1px;
+}
+
 .texyla-theme-classic .texyla-toolbar__menu-item[data-no-icon] .texyla-toolbar__menu-glyph {
     display: inline-block;
 }

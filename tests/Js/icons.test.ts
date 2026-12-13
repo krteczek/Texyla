@@ -83,6 +83,12 @@ describe('ikony tlačítek', () => {
     expect(icons).toContain('h6.png');
   });
 
+  it('systémové ikony a vlajky existují', () => {
+    expect(existsSync(join(SVG_DIR, 'Error.svg'))).toBe(true);
+    expect(existsSync(join(THEME_DIR, 'flags', 'cs.svg'))).toBe(true);
+    expect(existsSync(join(THEME_DIR, 'flags', 'en.svg'))).toBe(true);
+  });
+
   it('hlavičky h1–h6 mají SVG ikonu', () => {
     for (let level = 1; level <= 6; level++) {
       expect(

@@ -257,6 +257,26 @@ describe('jazyk editoru', () => {
     editor.destroy();
   });
 
+  it('classic zobrazuje u jazyka vlajku a po přepnutí ji vymění', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(
+      makeTextarea({ 'data-theme': 'classic', 'data-lang-switch': '1' }),
+    );
+
+    const flag = () =>
+      document.querySelector(
+        '[data-action="language"] img.texyla-toolbar__icon',
+      ) as HTMLImageElement | null;
+
+    expect(flag()?.getAttribute('src')).toContain('flags/cs.svg');
+
+    (document.querySelector('[data-action="language"]') as HTMLElement).click();
+
+    expect(flag()?.getAttribute('src')).toContain('flags/en.svg');
+
+    editor.destroy();
+  });
+
   it('kliknutí na tlačítko jazyka přepne jazyk', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea({ 'data-lang-switch': '1' }));

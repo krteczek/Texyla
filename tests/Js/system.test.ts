@@ -41,13 +41,17 @@ beforeEach(() => {
   vi.resetModules();
 });
 
-function makeTextarea(warnings: typeof BASE_CONFIG.warnings): HTMLTextAreaElement {
+function makeTextarea(
+  warnings: typeof BASE_CONFIG.warnings,
+  theme: string = 'default',
+): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
   ta.setAttribute(
     'data-texyla-config',
     JSON.stringify({ ...BASE_CONFIG, warnings }),
   );
   ta.setAttribute('data-endpoint', 'http://localhost/endpoint');
+  ta.setAttribute('data-theme', theme);
   document.body.appendChild(ta);
   return ta;
 }
@@ -135,6 +139,18 @@ describe('tlačítko chyb', () => {
     expect(link?.getAttribute('href')).toContain('doc/cs/security.md');
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener');
+
+    editor.destroy();
+  });
+
+  it('classic používá místo znaku ⚠ SVG trojúhelník', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea([], 'classic'));
+
+    const icon = errorsButton().querySelector('img.texyla-toolbar__icon');
+
+    expect(icon).not.toBeNull();
+    expect(icon?.getAttribute('src')).toContain('icons-svg/Error.svg');
 
     editor.destroy();
   });

@@ -3485,11 +3485,26 @@
       errors.setAttribute("aria-label", errors.title);
       errors.dataset.action = "errors";
       errors.hidden = true;
-      const icon = document.createElement("span");
-      icon.className = "texyla-toolbar__glyph";
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = "\u26A0";
-      errors.appendChild(icon);
+      if (this.theme === "classic") {
+        const warningIcon = document.createElement("img");
+        warningIcon.src = iconUrl(
+          this.assetsBase,
+          this.theme,
+          "icons-svg/Error.svg",
+          this.assetsVersion
+        );
+        warningIcon.alt = "";
+        warningIcon.className = "texyla-toolbar__icon";
+        warningIcon.addEventListener("error", () => {
+          errors.dataset.noIcon = "1";
+        });
+        errors.appendChild(warningIcon);
+      }
+      const glyph = document.createElement("span");
+      glyph.className = "texyla-toolbar__glyph";
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = "\u26A0";
+      errors.appendChild(glyph);
       const badge = document.createElement("span");
       badge.className = "texyla-toolbar__badge";
       badge.hidden = true;
@@ -3520,6 +3535,21 @@
         language.title = translations["language.switch"] ?? "Change language";
         language.setAttribute("aria-label", language.title);
         language.dataset.action = "language";
+        if (this.theme === "classic") {
+          const flag = document.createElement("img");
+          flag.src = iconUrl(
+            this.assetsBase,
+            this.theme,
+            `flags/${this.language}.svg`,
+            this.assetsVersion
+          );
+          flag.alt = "";
+          flag.className = "texyla-toolbar__icon texyla-toolbar__flag";
+          flag.addEventListener("error", () => {
+            language.dataset.noIcon = "1";
+          });
+          language.appendChild(flag);
+        }
         const code = document.createElement("span");
         code.className = "texyla-toolbar__glyph";
         code.textContent = this.language.toUpperCase();

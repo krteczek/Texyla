@@ -174,8 +174,11 @@ one submenu is open at a time, and `destroy()` closes all of them. The panel has
 
 On the right side of the toolbar there are two status buttons:
 
-- **errors** (⚠ with a count) — shown only when the instance has any errors or warnings; clicking opens a list with severity, code, and text,
+- **errors** (warning triangle with an exclamation mark, `icons-svg/Error.svg`; the glyph ⚠ is used in themes without icons) — shown only when the instance has any errors or warnings; clicking opens a list with severity, code, and text,
 - **about** (the Texyla logo) — version, links to the documentation and to `texyla.krteczek.cz`.
+
+The language button (`data-lang-switch`) shows a flag in the classic theme
+(`flags/cs.svg`, `flags/en.svg`) and the code `CS`/`EN` in the other themes.
 
 Both use the same dialog mechanism as the actions, so they close the same way
 (Escape, a click outside, the button).

@@ -166,8 +166,11 @@ použije se `glyph`.
 
 Vpravo v toolbaru jsou dvě stavová tlačítka:
 
-- **chyby** (⚠ s počtem) — zobrazí se, jen když instance nějaké chyby nebo varování má; klik otevře seznam se závažností, kódem a textem,
+- **chyby** (výstražný trojúhelník s vykřičníkem, `icons-svg/Error.svg`; v tématech bez ikon glyph ⚠) — zobrazí se, jen když instance nějaké chyby nebo varování má; klik otevře seznam se závažností, kódem a textem,
 - **o aplikaci** (logo Texyly) — verze, odkazy na dokumentaci a na `texyla.krteczek.cz`.
+
+Tlačítko jazyka (`data-lang-switch`) zobrazuje v classic tématu vlajku
+(`flags/cs.svg`, `flags/en.svg`), v ostatních tématech zkratku `CS`/`EN`.
 
 Obě používají stejný dialogový mechanismus jako akce, takže se zavírají stejně (Escape, klik mimo, tlačítko).
 
