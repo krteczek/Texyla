@@ -23,7 +23,7 @@ return [
             'phrase/sup',
             'phrase/sub',
             'phrase/link',
-            'phrase/span',
+            //'phrase/span',
             'phrase/acronym',
             'phrase/quicklink',
             'phrase/wikilink',
@@ -40,6 +40,8 @@ return [
             'list' ,
             'list/definition' ,
             'list/decimal' ,
+            "list/roman",
+            "list/alpha",
             'table' ,
             'horizline' ,
             'block/code' ,
@@ -87,6 +89,8 @@ return [
             'blockquote' ,
             'list' ,
             'fenced-code' ,
+            'heading/surrounded' ,
+            'heading/underlined' ,
         ],
         'config' => [
             // Ukázka: forum začíná na H2, tlačítka nabídnou H2–H5.

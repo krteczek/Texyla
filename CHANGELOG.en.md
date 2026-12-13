@@ -7,6 +7,7 @@ replaced with the current changelog from the Texyla repository.
 ## Unreleased
 
 ### Added
+- [x] `php bin/texyla publish` publishes only the icons in use (from `toolbar.json`, `required-icons.json`, and `--icon=NAME`); a client gets around 50 files (about 0.7 MB) instead of more than a thousand (9.4 MB). The `--all-icons` option publishes everything.
 - [x] The demo lives entirely in the public directory `public/texyla/`. The former `public/index.php`, `public/endpoint.php`, and `public/assets/` are gone, so the repository writes nothing outside its own directory; `php bin/texyla publish` provides the JS, themes, and endpoint for the demo.
 - [x] The `vendor/bin/texyla publish` command: copies the JS, CSS, icons, and a generated `texyla-endpoint.php` endpoint into `public/texyla/` without overwriting files you have modified.
 - [x] Support for selecting the editor interface language with the `data-lang` attribute.

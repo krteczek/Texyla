@@ -38,6 +38,12 @@ final class PublishReport
     /** @var list<string> */
     public array $warnings = [];
 
+    /** Ikony ze složek motivů, které se publikují. */
+    public int $iconsPublished = 0;
+
+    /** Ikony, které nikdo nepoužívá a nepublikují se (viz `--all-icons`). */
+    public int $iconsSkipped = 0;
+
     /** Došlo (nebo v režimu kontroly dojde) ke změně souborů? */
     public function hasChanges(): bool
     {

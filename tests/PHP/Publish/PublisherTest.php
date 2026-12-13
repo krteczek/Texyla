@@ -264,4 +264,121 @@ final class PublisherTest extends PublishTestCase
 
         file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
     }
+
+    private function firstToolbarIcon(): string
+    {
+        $data = json_decode(
+            (string) file_get_contents($this->libraryRoot() . '/config/toolbar.json'),
+            true,
+            16,
+            JSON_THROW_ON_ERROR,
+        );
+        self::assertIsArray($data);
+        self::assertIsArray($data['buttons']);
+
+        foreach ($data['buttons'] as $button) {
+            if (is_array($button) && is_string($button['icon'] ?? null) && $button['icon'] !== '') {
+                return $button['icon'];
+            }
+        }
+
+        self::fail('toolbar.json neobsahuje žádnou ikonu.');
+    }
+
+    private function unusedIcon(): string
+    {
+        // Ikona, na kterou neodkazuje toolbar ani kód; musí v knihovně existovat.
+        self::assertFileExists($this->libraryRoot() . '/themes/classic/icons-svg/Cup.svg');
+
+        return 'icons-svg/Cup.svg';
+    }
+
+    public function testOnlyIconsInUseArePublished(): void
+    {
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertFileExists($this->target() . '/themes/classic/' . $this->firstToolbarIcon());
+        self::assertFileDoesNotExist($this->target() . '/themes/classic/' . $this->unusedIcon());
+        self::assertFileDoesNotExist($this->target() . '/themes/classic/icons/bold.png');
+        self::assertTrue($report->iconsSkipped > 0);
+        self::assertTrue($report->iconsPublished > 0);
+    }
+
+    public function testIconsReferencedByCodeAndFlagsAreAlwaysPublished(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        self::assertFileExists($this->target() . '/themes/classic/icons-svg/Error.svg');
+
+        for ($level = 1; $level <= 6; ++$level) {
+            self::assertFileExists($this->target() . '/themes/classic/icons-svg/Text heading ' . $level . '.svg');
+        }
+
+        self::assertFileExists($this->target() . '/themes/classic/flags/cs.svg');
+        self::assertFileExists($this->target() . '/themes/classic/flags/en.svg');
+    }
+
+    public function testAllIconsOptionPublishesEveryIcon(): void
+    {
+        $report = $this->publisher()->publish($this->target(), allIcons: true);
+
+        self::assertFileExists($this->target() . '/themes/classic/' . $this->unusedIcon());
+        self::assertFileExists($this->target() . '/themes/classic/icons/bold.png');
+        self::assertSame(0, $report->iconsSkipped);
+    }
+
+    public function testExtraIconCanBeRequested(): void
+    {
+        $this->publisher()->publish($this->target(), extraIcons: ['Cup']);
+
+        self::assertFileExists($this->target() . '/themes/classic/' . $this->unusedIcon());
+    }
+
+    public function testUnknownExtraIconIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unknown icon "Neexistuje"');
+
+        $this->publisher()->publish($this->target(), extraIcons: ['Neexistuje']);
+    }
+
+    public function testIconsFromClientsOwnToolbarArePublished(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        $path = $this->target() . '/toolbar.json';
+        $toolbar = json_decode($this->read('toolbar.json'), true, 16, JSON_THROW_ON_ERROR);
+        self::assertIsArray($toolbar);
+        self::assertIsArray($toolbar['buttons']);
+        self::assertIsArray($toolbar['buttons'][0]);
+        $toolbar['buttons'][0]['icon'] = $this->unusedIcon();
+        file_put_contents($path, json_encode($toolbar, JSON_THROW_ON_ERROR));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertFileExists($this->target() . '/themes/classic/' . $this->unusedIcon());
+        self::assertContains('toolbar.json', $report->conflicts);
+    }
+
+    public function testIconNoLongerInUseIsRemovedOnNextPublish(): void
+    {
+        $this->publisher()->publish($this->target(), allIcons: true);
+        self::assertFileExists($this->target() . '/themes/classic/' . $this->unusedIcon());
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertContains('themes/classic/' . $this->unusedIcon(), $report->removed);
+        self::assertFileDoesNotExist($this->target() . '/themes/classic/' . $this->unusedIcon());
+    }
+
+    public function testBrokenClientToolbarFallsBackToLibraryIcons(): void
+    {
+        $this->publisher()->publish($this->target());
+        file_put_contents($this->target() . '/toolbar.json', '{rozbité');
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertFileExists($this->target() . '/themes/classic/' . $this->firstToolbarIcon());
+        self::assertSame(['toolbar.json'], $report->conflicts);
+    }
 }

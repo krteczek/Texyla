@@ -11,7 +11,8 @@ final class PublishCommand
 {
     private const USAGE = <<<'TXT'
         Usage:
-          texyla publish [--target=DIR] [--theme=NAME]... [--force] [--check]
+          texyla publish [--target=DIR] [--theme=NAME]... [--all-icons] [--icon=NAME]...
+                         [--force] [--check]
 
         Copies the public files of Texyla (JavaScript, themes, icons) and the AJAX
         endpoint (texyla-endpoint.php) into the target directory.
@@ -19,6 +20,8 @@ final class PublishCommand
         Options:
           --target=DIR   target directory (default: public/texyla next to vendor/)
           --theme=NAME   publish only this theme; repeat for more (default: all)
+          --all-icons    publish every icon (default: only the icons in use)
+          --icon=NAME    also publish this icon, e.g. --icon=Cup; repeat for more
           --force        overwrite files you have modified
           --check        change nothing; exit code 1 if the files are out of date
           --help         show this help
@@ -98,6 +101,8 @@ final class PublishCommand
                 $options['themes'],
                 $options['force'],
                 $options['check'],
+                $options['allIcons'],
+                $options['icons'],
             );
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             $this->line('Error: ' . $e->getMessage());
@@ -117,11 +122,18 @@ final class PublishCommand
     /**
      * @param list<string> $args
      *
-     * @return array{target: ?string, themes: list<string>, force: bool, check: bool}|string text chyby
+     * @return array{target: ?string, themes: list<string>, icons: list<string>, force: bool, check: bool, allIcons: bool}|string text chyby
      */
     private function parseOptions(array $args): array|string
     {
-        $options = ['target' => null, 'themes' => [], 'force' => false, 'check' => false];
+        $options = [
+            'target' => null,
+            'themes' => [],
+            'icons' => [],
+            'force' => false,
+            'check' => false,
+            'allIcons' => false,
+        ];
         $count = count($args);
 
         for ($i = 0; $i < $count; ++$i) {
@@ -139,7 +151,13 @@ final class PublishCommand
                 continue;
             }
 
-            if (preg_match('/^--(target|theme)(?:=(.*))?$/s', $arg, $match) !== 1) {
+            if ($arg === '--all-icons') {
+                $options['allIcons'] = true;
+
+                continue;
+            }
+
+            if (preg_match('/^--(target|theme|icon)(?:=(.*))?$/s', $arg, $match) !== 1) {
                 return sprintf('Unknown option "%s".', $arg);
             }
 
@@ -155,6 +173,8 @@ final class PublishCommand
 
             if ($match[1] === 'target') {
                 $options['target'] = $value;
+            } elseif ($match[1] === 'icon') {
+                $options['icons'][] = $value;
             } else {
                 $options['themes'][] = $value;
             }
@@ -200,6 +220,14 @@ final class PublishCommand
             count($report->unchanged),
             count($report->conflicts) + count($report->kept),
         ));
+
+        if ($report->iconsSkipped > 0) {
+            $this->line(sprintf(
+                'Icons: %d published, %d unused ones skipped (--all-icons publishes every icon, --icon=NAME adds one).',
+                $report->iconsPublished,
+                $report->iconsSkipped,
+            ));
+        }
 
         if ($report->hasConflicts()) {
             $this->line('Review the files marked with "!" or run with --force to overwrite them.');

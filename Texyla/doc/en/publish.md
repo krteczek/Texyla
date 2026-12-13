@@ -14,7 +14,8 @@ Everything is written into **its own directory, `public/texyla/`**. The command 
 public/texyla/
 ├── texyla.js                 the editor JavaScript
 ├── texyla.png
-├── themes/<theme>/…          theme CSS, icons, and images
+├── toolbar.json              toolbar settings (you may edit it)
+├── themes/<theme>/…          theme CSS, the icons in use, flags, and images
 ├── texyla-endpoint.php       the AJAX preview endpoint
 └── .texyla-manifest.json     file fingerprints (for safe updates)
 ```
@@ -37,8 +38,20 @@ $attributes = (new Texyla\Editor())->getAttributes(
 | --- | --- |
 | `--target=DIR` | target directory (default `public/texyla` next to `vendor/`) |
 | `--theme=NAME` | publish only this theme; repeatable (default all) |
+| `--icon=NAME` | also publish this icon (e.g. `--icon=Cup`); repeatable |
+| `--all-icons` | publish every icon, not only those in use |
 | `--force` | also overwrite files you modified |
 | `--check` | write nothing; exit code 1 when the files are out of date |
+
+## Icons
+
+The `classic` theme contains hundreds of icons, but the toolbar uses only a few dozen. The command therefore publishes **only the icons that are actually used**:
+
+- the icons in `toolbar.json` (both the one in the target, if you edited it, and the one shipped with the library),
+- the icons the editor code refers to directly (`Texyla/config/required-icons.json`, for example `Error` or the headings),
+- the icons from `--icon=NAME`.
+
+Language flags and theme images are always published. A typical installation therefore has around 50 files instead of more than a thousand. To get a different icon, the most reliable way is to change `icon` in `toolbar.json` (it is kept permanently). `--icon` is **not remembered**: the next publish without it removes the icon, so add it to `post-update-cmd` as well. With `--all-icons` everything is published.
 
 ## How your changes are protected
 

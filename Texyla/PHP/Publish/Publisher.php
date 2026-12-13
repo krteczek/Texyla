@@ -39,6 +39,8 @@ final class Publisher
 
     /**
      * @param list<string> $themes názvy motivů; prázdný seznam = všechny
+     * @param bool $allIcons publikovat všechny ikony, ne jen používané
+     * @param list<string> $extraIcons názvy dalších ikon (např. `Cup` = `icons-svg/Cup.svg`)
      *
      * @throws \InvalidArgumentException neznámý motiv
      * @throws \RuntimeException soubor nelze přečíst nebo zapsat
@@ -48,12 +50,14 @@ final class Publisher
         array $themes = [],
         bool $force = false,
         bool $checkOnly = false,
+        bool $allIcons = false,
+        array $extraIcons = [],
     ): PublishReport {
         $target = self::normalize($targetDir);
         $this->assertSafeTarget($target);
-        $desired = $this->desiredFiles($themes, $target);
-        $previous = $this->readManifest($target);
         $report = new PublishReport();
+        $desired = $this->desiredFiles($themes, $target, $allIcons, $extraIcons, $report);
+        $previous = $this->readManifest($target);
 
         if ($previous === null && is_file($target . '/' . self::MANIFEST)) {
             $report->warnings[] = self::MANIFEST . ' is unreadable; every differing file is treated as modified.';
@@ -190,11 +194,17 @@ final class Publisher
      * Soubory, které mají v cíli být: cesta uvnitř cíle => obsah.
      *
      * @param list<string> $themes
+     * @param list<string> $extraIcons
      *
      * @return array<string, string>
      */
-    private function desiredFiles(array $themes, string $target): array
-    {
+    private function desiredFiles(
+        array $themes,
+        string $target,
+        bool $allIcons,
+        array $extraIcons,
+        PublishReport $report,
+    ): array {
         $files = [];
 
         $bundle = $this->read($this->libraryRoot . '/Js/texyla.js');
@@ -225,19 +235,120 @@ final class Publisher
             }
         }
 
+        $needed = $allIcons ? null : $this->neededIcons($target, $extraIcons);
+        $existingIcons = [];
+
         foreach ($available as $theme) {
             if ($themes !== [] && !in_array($theme, $themes, true)) {
                 continue;
             }
 
-            foreach ($this->scan($themesRoot . '/' . $theme, 'themes/' . $theme) as $relative => $path) {
+            $prefix = 'themes/' . $theme . '/';
+
+            foreach ($this->scan($themesRoot . '/' . $theme, rtrim($prefix, '/')) as $relative => $path) {
+                $inside = substr($relative, strlen($prefix));
+
+                if (str_starts_with($inside, 'icons-svg/') || str_starts_with($inside, 'icons/')) {
+                    $existingIcons[$inside] = true;
+
+                    if ($needed !== null && !isset($needed[$inside])) {
+                        ++$report->iconsSkipped;
+
+                        continue;
+                    }
+
+                    ++$report->iconsPublished;
+                }
+
                 $files[$relative] = $this->read($path);
+            }
+        }
+
+        foreach ($extraIcons as $name) {
+            if (!isset($existingIcons['icons-svg/' . $name . '.svg'])) {
+                throw new \InvalidArgumentException(sprintf('Unknown icon "%s".', $name));
             }
         }
 
         $files[self::ENDPOINT_FILE] = $this->endpoint($target);
 
         return $files;
+    }
+
+    /**
+     * Ikony, které se mají publikovat: povinné ikony kódu, ikony z toolbaru
+     * knihovny, ikony z toolbaru, který už leží v cíli (klient ho mohl upravit),
+     * a ikony vyžádané přes `--icon`. Cesty jsou vůči složce motivu.
+     *
+     * @param list<string> $extraIcons
+     *
+     * @return array<string, true>
+     */
+    private function neededIcons(string $target, array $extraIcons): array
+    {
+        $needed = [];
+        $required = $this->read($this->libraryRoot . '/config/required-icons.json');
+
+        try {
+            $decoded = json_decode($required, true, 8, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new \RuntimeException('The file config/required-icons.json is not valid JSON.');
+        }
+
+        if (is_array($decoded) && isset($decoded['icons']) && is_array($decoded['icons'])) {
+            foreach ($decoded['icons'] as $icon) {
+                if (is_string($icon) && $icon !== '') {
+                    $needed[$icon] = true;
+                }
+            }
+        }
+
+        foreach ($this->iconsFromToolbar($this->read($this->libraryRoot . '/config/toolbar.json')) as $icon) {
+            $needed[$icon] = true;
+        }
+
+        $custom = $target . '/toolbar.json';
+
+        if (is_file($custom)) {
+            foreach ($this->iconsFromToolbar($this->read($custom)) as $icon) {
+                $needed[$icon] = true;
+            }
+        }
+
+        foreach ($extraIcons as $name) {
+            $needed['icons-svg/' . $name . '.svg'] = true;
+        }
+
+        return $needed;
+    }
+
+    /**
+     * Hodnoty `icon` všech tlačítek v toolbar.json. Nečitelný nebo rozbitý
+     * soubor se přeskočí (ikony pak určuje jen knihovna).
+     *
+     * @return list<string>
+     */
+    private function iconsFromToolbar(string $json): array
+    {
+        try {
+            $data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return [];
+        }
+
+        if (!is_array($data) || !isset($data['buttons']) || !is_array($data['buttons'])) {
+            return [];
+        }
+
+        $icons = [];
+
+        foreach ($data['buttons'] as $button) {
+            if (is_array($button) && isset($button['icon']) && is_string($button['icon']) && $button['icon'] !== '') {
+                $icons[] = $button['icon'];
+            }
+        }
+
+        return $icons;
     }
 
     /**

@@ -128,4 +128,20 @@ final class PublishCommandTest extends PublishTestCase
 
         self::assertStringContainsString('… and ', $this->text());
     }
+
+    public function testIconOptionsAreAccepted(): void
+    {
+        self::assertSame(0, $this->runCommand(['publish', '--icon=Cup']));
+        self::assertFileExists($this->project . '/public/texyla/themes/classic/icons-svg/Cup.svg');
+        self::assertStringContainsString('Icons:', $this->text());
+
+        self::assertSame(0, $this->runCommand(['publish', '--all-icons']));
+        self::assertStringNotContainsString('Icons:', $this->text());
+    }
+
+    public function testUnknownIconFails(): void
+    {
+        self::assertSame(2, $this->runCommand(['publish', '--icon=Neexistuje']));
+        self::assertStringContainsString('Unknown icon', $this->text());
+    }
 }

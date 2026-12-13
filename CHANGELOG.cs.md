@@ -7,6 +7,7 @@ aktuálním changelogem z repozitáře Texyla.
 ## Unreleased
 
 ### Přidáno
+- [x] `php bin/texyla publish` publikuje jen používané ikony (z `toolbar.json`, `required-icons.json` a `--icon=NAME`); klient místo více než tisíce souborů (9,4 MB) dostane kolem 50 (zhruba 0,7 MB). Přepínač `--all-icons` publikuje všechno.
 - [x] Demo je celé ve veřejném adresáři `public/texyla/`. Původní `public/index.php`, `public/endpoint.php` a `public/assets/` zanikly, takže repozitář nic mimo vlastní adresář nezapisuje; JS, motivy a endpoint do dema dodává `php bin/texyla publish`.
 - [x] Příkaz `vendor/bin/texyla publish`: zkopíruje JS, CSS, ikony a vygenerovaný endpoint `texyla-endpoint.php` do `public/texyla/`, aniž by přepsal soubory upravené uživatelem.
 - [x] Podpora volby jazyka uživatelského rozhraní pomocí atributu `data-lang`.

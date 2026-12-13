@@ -14,7 +14,8 @@ Všechno se zapíše do **vlastního adresáře `public/texyla/`**. Příkaz nik
 public/texyla/
 ├── texyla.js                 JavaScript editoru
 ├── texyla.png
-├── themes/<motiv>/…          CSS, ikony a obrázky motivů
+├── toolbar.json              nastavení toolbaru (můžete ho upravit)
+├── themes/<motiv>/…          CSS, používané ikony, vlajky a obrázky motivů
 ├── texyla-endpoint.php       endpoint pro AJAX náhled
 └── .texyla-manifest.json     otisky souborů (pro bezpečné aktualizace)
 ```
@@ -37,8 +38,20 @@ $attributes = (new Texyla\Editor())->getAttributes(
 | --- | --- |
 | `--target=DIR` | cílový adresář (výchozí `public/texyla` vedle `vendor/`) |
 | `--theme=NAME` | publikovat jen tento motiv; lze opakovat (výchozí všechny) |
+| `--icon=NAME` | publikovat navíc tuto ikonu (např. `--icon=Cup`); lze opakovat |
+| `--all-icons` | publikovat všechny ikony, ne jen používané |
 | `--force` | přepsat i soubory, které jste upravili |
 | `--check` | nic nezapisovat; návratový kód 1, když jsou soubory neaktuální |
+
+## Ikony
+
+Motiv `classic` obsahuje stovky ikon, ale panel jich používá jen několik desítek. Příkaz proto publikuje **jen ikony, které se opravdu používají**:
+
+- ikony z `toolbar.json` (z toho v cíli, pokud jste ho upravili, i z toho, který dodává knihovna),
+- ikony, na které odkazuje přímo kód editoru (`Texyla/config/required-icons.json`, např. `Error` nebo nadpisy),
+- ikony z `--icon=NAME`.
+
+Vlajky jazyků a obrázky motivu se publikují vždy. Díky tomu má běžná instalace kolem 50 souborů místo více než tisíce. Chcete-li jinou ikonu, nejspolehlivější je změnit `icon` v `toolbar.json` (trvale se zachová). `--icon` se **nepamatuje**: při další publikaci bez něj se ikona odstraní, takže ho přidejte i do `post-update-cmd`. S `--all-icons` se publikuje všechno.
 
 ## Jak se chrání vaše úpravy
 
