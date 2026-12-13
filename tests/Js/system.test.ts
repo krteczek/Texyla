@@ -114,6 +114,43 @@ describe('tlačítko chyb', () => {
     editor.destroy();
   });
 
+  it('u varování serverového stropu nabídne odkaz na dokumentaci', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea([]));
+
+    editor.addError(
+      'SERVER_RESTRICTED_HTML_POLICY',
+      'Server omezil HTML výstup.',
+      'warning',
+      'endpoint',
+      undefined,
+      { option: 'allowedTags' },
+    );
+    errorsButton().click();
+
+    const link = document.querySelector('.texyla-errors__help a');
+
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toBe('Jak funguje serverový strop');
+    expect(link?.getAttribute('href')).toContain('doc/cs/security.md');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener');
+
+    editor.destroy();
+  });
+
+  it('u běžné chyby se odkaz na dokumentaci nezobrazí', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea([]));
+
+    editor.addError('custom-code', 'Vlastní zpráva.');
+    errorsButton().click();
+
+    expect(document.querySelector('.texyla-errors__help')).toBeNull();
+
+    editor.destroy();
+  });
+
   it('kód bez překladu zobrazí původní text zprávy', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea([]));

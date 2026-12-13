@@ -32,6 +32,16 @@ import {
 
 
 /**
+ * Dokumentace k serverovému stropu. Odkaz se zobrazí jen u varování
+ * `SERVER_*`, protože ta vznikají právě protnutím klientské konfigurace
+ * se serverovým stropem.
+ */
+const SERVER_CAP_DOCS: Record<'cs' | 'en', string> = {
+  cs: 'https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/cs/security.md#serverov%C3%BD-strop',
+  en: 'https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/en/security.md#server-ceiling-optional',
+};
+
+/**
  * Parametry pro překlad zprávy. Starší pole `syntax` se bere jako parametr
  * `syntax`, takže `{syntax}` v překladu funguje i pro varování bez `params`.
  */
@@ -661,14 +671,29 @@ export class Instance implements TexylaEditor {
 
   private showErrors(dialogs: DialogManager): void {
     const translations = getTranslations(this.language);
+    const hasServerWarning = this.errors.some((error) =>
+      error.code.startsWith('SERVER_'),
+    );
+    const docsLanguage = this.language === 'en' ? 'en' : 'cs';
 
     void dialogs.openContent({
       title: translations['errors.title'] ?? 'Errors and warnings',
-      content: buildErrorsContent(this.localizedErrors(), {
-        empty: translations['errors.empty'] ?? 'No errors.',
-        error: translations['errors.error'] ?? 'Error',
-        warning: translations['errors.warning'] ?? 'Warning',
-      }),
+      content: buildErrorsContent(
+        this.localizedErrors(),
+        {
+          empty: translations['errors.empty'] ?? 'No errors.',
+          error: translations['errors.error'] ?? 'Error',
+          warning: translations['errors.warning'] ?? 'Warning',
+        },
+        hasServerWarning
+          ? {
+              label:
+                translations['errors.serverCapDocs'] ??
+                'How the server ceiling works',
+              href: SERVER_CAP_DOCS[docsLanguage],
+            }
+          : undefined,
+      ),
       closeLabel: translations['about.close'] ?? 'Close',
     });
   }

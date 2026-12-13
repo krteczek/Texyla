@@ -1,4 +1,4 @@
-import buttonMap from '../config/button-map.json';
+import toolbarMap from '../config/toolbar.json';
 import translations from '../config/translations.json';
 
 /** Co tlačítko vloží do textu (u typu wrap/insert, nebo šablona dialogu). */
@@ -39,51 +39,85 @@ export interface ButtonDefinition {
   icon: string | null;
   /** Výchozí znak tlačítka, nezávislý na tématu. Chybí/null = textový label. */
   glyph?: string | null;
-  group: string;
-  menu: string | null;
   type: 'wrap' | 'insert' | 'dialog';
   syntax?: string[];
   syntaxAny?: string[];
   enabled: boolean;
+  /** Vložit jako samostatný blok (nadpisy, tabulka, /-- bloky). */
+  block?: boolean;
+  /**
+   * Pořadí nadpisového tlačítka 1–4. Skutečná úroveň se počítá
+   * z config.headingTop: slot 1 = headingTop, slot 4 = headingTop + 3.
+   */
+  headingSlot?: number;
   insert?: InsertDefinition;
   dialog?: DialogDefinition;
 }
 
-/** Definice skupiny. */
-export interface GroupDefinition {
+/** Položka layoutu: odkaz na tlačítko. */
+export interface ToolbarButtonItem {
+  type: 'button';
   id: string;
+}
+
+/** Položka layoutu: oddělovač. */
+export interface ToolbarSeparatorItem {
+  type: 'separator';
+}
+
+/** Položka layoutu: popisek sekce. */
+export interface ToolbarLabelItem {
+  type: 'label';
   labelKey: string;
 }
 
-/** Definice menu. */
-export interface MenuDefinition {
-  id: string;
+/** Položka layoutu: podnabídka. */
+export interface ToolbarSubmenuItem {
+  type: 'submenu';
   labelKey: string;
+  items: string[];
+}
+
+export type ToolbarLayoutItem =
+  | ToolbarButtonItem
+  | ToolbarSeparatorItem
+  | ToolbarLabelItem
+  | ToolbarSubmenuItem;
+
+/** Celá mapa toolbaru: definice tlačítek + jejich uspořádání. */
+export interface ToolbarMap {
+  buttons: ButtonDefinition[];
+  layout: ToolbarLayoutItem[];
 }
 
 /** Překlady pro jeden jazyk. */
 export type Translations = Record<string, string>;
 
-let cachedButtons: ButtonDefinition[] | null = null;
-let cachedGroups: GroupDefinition[] | null = null;
-let cachedMenus: MenuDefinition[] | null = null;
+let cachedMap: ToolbarMap | null = null;
 
-export function getButtons(): ButtonDefinition[] {
-  if (cachedButtons !== null) return cachedButtons;
-  cachedButtons = validateButtons(buttonMap.buttons);
-  return cachedButtons;
+/**
+ * Vrátí mapu toolbaru. Bez argumentu použije mapu zabudovanou v balíčku.
+ * Argumentem lze předat mapu z `data-texyla-toolbar` (publikovaný
+ * `toolbar.json`), která se nejdřív zvaliduje.
+ */
+export function getToolbarMap(override?: unknown): ToolbarMap {
+  if (override !== undefined && override !== null) {
+    return validateToolbarMap(override);
+  }
+
+  if (cachedMap === null) {
+    cachedMap = validateToolbarMap(toolbarMap);
+  }
+
+  return cachedMap;
 }
 
-export function getGroups(): GroupDefinition[] {
-  if (cachedGroups !== null) return cachedGroups;
-  cachedGroups = validateGroups(buttonMap.groups);
-  return cachedGroups;
+export function getButtons(override?: unknown): ButtonDefinition[] {
+  return getToolbarMap(override).buttons;
 }
 
-export function getMenus(): MenuDefinition[] {
-  if (cachedMenus !== null) return cachedMenus;
-  cachedMenus = validateMenus(buttonMap.menus);
-  return cachedMenus;
+export function getLayout(override?: unknown): ToolbarLayoutItem[] {
+  return getToolbarMap(override).layout;
 }
 
 /**
@@ -161,148 +195,268 @@ export function localizeMessage(
   return unresolved ? fallback : text;
 }
 
+/** Je tlačítko dostupné pro danou sadu syntaxí? */
+export function isButtonAvailable(
+  button: ButtonDefinition,
+  allowedSyntax: string[],
+  enabledOnly: boolean = true,
+): boolean {
+  if (enabledOnly && !button.enabled) return false;
+
+  if (button.syntax !== undefined) {
+    return button.syntax.every((s) => allowedSyntax.includes(s));
+  }
+
+  if (button.syntaxAny !== undefined) {
+    return button.syntaxAny.some((s) => allowedSyntax.includes(s));
+  }
+
+  // Tlačítko bez syntaxe (např. horizontální čára) — vždy dostupné.
+  return true;
+}
+
 /**
  * Vrátí tlačítka, která jsou enabled a jejichž syntaxe je povolená.
  */
 export function getAvailableButtons(
   allowedSyntax: string[],
-  enabledOnly: boolean = true
+  enabledOnly: boolean = true,
+  override?: unknown,
 ): ButtonDefinition[] {
-  return getButtons().filter((btn) => {
-    if (enabledOnly && !btn.enabled) return false;
-
-    if (btn.syntax) {
-      return btn.syntax.every((s) => allowedSyntax.includes(s));
-    }
-    if (btn.syntaxAny) {
-      return btn.syntaxAny.some((s) => allowedSyntax.includes(s));
-    }
-    // Tlačítko bez syntaxe (např. horizontální čára) — vždy dostupné.
-    return true;
-  });
+  return getButtons(override).filter((btn) =>
+    isButtonAvailable(btn, allowedSyntax, enabledOnly),
+  );
 }
 
 // ── Validace ──────────────────────────────────────────────────
 
+function validateToolbarMap(value: unknown): ToolbarMap {
+  if (!isObject(value)) {
+    throw new Error('Texyla: toolbar.json musí být objekt.');
+  }
+
+  const buttons = validateButtons(value.buttons);
+  const byId = new Map(buttons.map((button) => [button.id, button]));
+  const layout = validateLayout(value.layout, byId);
+
+  return { buttons, layout };
+}
+
 function validateButtons(value: unknown): ButtonDefinition[] {
   if (!Array.isArray(value)) {
-    throw new Error('Texyla: button-map.json: buttons musí být pole.');
+    throw new Error('Texyla: toolbar.json: buttons musí být pole.');
   }
+
   const result: ButtonDefinition[] = [];
+  const seen = new Set<string>();
+
   for (let i = 0; i < value.length; i++) {
     const item = value[i];
+
     if (!isObject(item)) {
-      throw new Error(`Texyla: button-map.json: buttons[${i}] musí být objekt.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${i}] musí být objekt.`);
     }
-    if (typeof item.id !== 'string') {
-      throw new Error(`Texyla: button-map.json: buttons[${i}].id musí být řetězec.`);
+    if (typeof item.id !== 'string' || item.id === '') {
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].id musí být neprázdný řetězec.`);
     }
+    if (seen.has(item.id)) {
+      throw new Error(`Texyla: toolbar.json: tlačítko "${item.id}" je v mapě dvakrát.`);
+    }
+    seen.add(item.id);
+
     if (typeof item.labelKey !== 'string') {
-      throw new Error(`Texyla: button-map.json: buttons[${i}].labelKey musí být řetězec.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].labelKey musí být řetězec.`);
     }
     if (typeof item.titleKey !== 'string') {
-      throw new Error(`Texyla: button-map.json: buttons[${i}].titleKey musí být řetězec.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].titleKey musí být řetězec.`);
+    }
+    if (item.icon !== null && (typeof item.icon !== 'string' || item.icon === '')) {
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].icon musí být neprázdný řetězec nebo null.`);
     }
     if (typeof item.enabled !== 'boolean') {
-      throw new Error(`Texyla: button-map.json: buttons[${i}].enabled musí být boolean.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].enabled musí být boolean.`);
+    }
+    if (item.block !== undefined && typeof item.block !== 'boolean') {
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].block musí být boolean.`);
+    }
+    if (
+      item.headingSlot !== undefined &&
+      (typeof item.headingSlot !== 'number' ||
+        !Number.isInteger(item.headingSlot) ||
+        item.headingSlot < 1 ||
+        item.headingSlot > 4)
+    ) {
+      throw new Error(
+        `Texyla: toolbar.json: buttons[${i}].headingSlot musí být celé číslo 1–4.`,
+      );
     }
     if (item.type !== 'wrap' && item.type !== 'insert' && item.type !== 'dialog') {
-      throw new Error(`Texyla: button-map.json: buttons[${i}].type má neplatnou hodnotu.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].type má neplatnou hodnotu.`);
     }
     if (
       item.glyph !== undefined &&
       item.glyph !== null &&
       typeof item.glyph !== 'string'
     ) {
-      throw new Error(`Texyla: button-map.json: buttons[${i}].glyph musí být řetězec nebo null.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${i}].glyph musí být řetězec nebo null.`);
     }
+
+    validateSyntaxRule(item.syntax, `buttons[${i}].syntax`);
+    validateSyntaxRule(item.syntaxAny, `buttons[${i}].syntaxAny`);
+
     if (item.type === 'dialog') {
       validateDialog(item.dialog, i);
     }
     if (item.insert !== undefined) {
       validateInsert(item.insert, i);
     }
+
     result.push(item as unknown as ButtonDefinition);
   }
+
   return result;
 }
 
-function validateGroups(value: unknown): GroupDefinition[] {
-  if (!Array.isArray(value)) {
-    throw new Error('Texyla: button-map.json: groups musí být pole.');
+function validateSyntaxRule(value: unknown, path: string): void {
+  if (value === undefined) return;
+
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`Texyla: toolbar.json: ${path} musí být neprázdné pole řetězců.`);
   }
-  const result: GroupDefinition[] = [];
+
+  for (const item of value) {
+    if (typeof item !== 'string' || item === '') {
+      throw new Error(`Texyla: toolbar.json: ${path} smí obsahovat jen neprázdné řetězce.`);
+    }
+  }
+}
+
+function validateLayout(
+  value: unknown,
+  byId: Map<string, ButtonDefinition>,
+): ToolbarLayoutItem[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error('Texyla: toolbar.json: layout musí být neprázdné pole.');
+  }
+
+  const result: ToolbarLayoutItem[] = [];
+
   for (let i = 0; i < value.length; i++) {
     const item = value[i];
+
     if (!isObject(item)) {
-      throw new Error(`Texyla: button-map.json: groups[${i}] musí být objekt.`);
+      throw new Error(`Texyla: toolbar.json: layout[${i}] musí být objekt.`);
     }
-    if (typeof item.id !== 'string' || typeof item.labelKey !== 'string') {
-      throw new Error(`Texyla: button-map.json: groups[${i}] musí mít id a labelKey.`);
+
+    switch (item.type) {
+      case 'button':
+        requireButtonReference(item.id, `layout[${i}].id`, byId);
+        result.push({ type: 'button', id: item.id as string });
+        break;
+      case 'separator':
+        result.push({ type: 'separator' });
+        break;
+      case 'label':
+        requireNonEmptyString(item.labelKey, `layout[${i}].labelKey`);
+        result.push({ type: 'label', labelKey: item.labelKey as string });
+        break;
+      case 'submenu': {
+        requireNonEmptyString(item.labelKey, `layout[${i}].labelKey`);
+
+        if (!Array.isArray(item.items) || item.items.length === 0) {
+          throw new Error(`Texyla: toolbar.json: layout[${i}].items musí být neprázdné pole.`);
+        }
+
+        const ids: string[] = [];
+        const seen = new Set<string>();
+
+        for (let j = 0; j < item.items.length; j++) {
+          const id = item.items[j];
+          requireButtonReference(id, `layout[${i}].items[${j}]`, byId);
+
+          if (seen.has(id)) {
+            throw new Error(`Texyla: toolbar.json: layout[${i}] obsahuje tlačítko "${id}" dvakrát.`);
+          }
+
+          seen.add(id);
+          ids.push(id);
+        }
+
+        result.push({
+          type: 'submenu',
+          labelKey: item.labelKey as string,
+          items: ids,
+        });
+        break;
+      }
+      default:
+        throw new Error(`Texyla: toolbar.json: layout[${i}].type má neplatnou hodnotu.`);
     }
-    result.push(item as unknown as GroupDefinition);
   }
+
   return result;
 }
 
-function validateMenus(value: unknown): MenuDefinition[] {
-  if (!Array.isArray(value)) {
-    throw new Error('Texyla: button-map.json: menus musí být pole.');
+function requireButtonReference(
+  value: unknown,
+  path: string,
+  byId: Map<string, ButtonDefinition>,
+): void {
+  if (typeof value !== 'string' || value === '') {
+    throw new Error(`Texyla: toolbar.json: ${path} musí být neprázdný řetězec.`);
   }
-  const result: MenuDefinition[] = [];
-  for (let i = 0; i < value.length; i++) {
-    const item = value[i];
-    if (!isObject(item)) {
-      throw new Error(`Texyla: button-map.json: menus[${i}] musí být objekt.`);
-    }
-    if (typeof item.id !== 'string' || typeof item.labelKey !== 'string') {
-      throw new Error(`Texyla: button-map.json: menus[${i}] musí mít id a labelKey.`);
-    }
-    result.push(item as unknown as MenuDefinition);
+
+  if (!byId.has(value)) {
+    throw new Error(`Texyla: toolbar.json: ${path} odkazuje na neznámé tlačítko "${value}".`);
   }
-  return result;
+}
+
+function requireNonEmptyString(value: unknown, path: string): void {
+  if (typeof value !== 'string' || value === '') {
+    throw new Error(`Texyla: toolbar.json: ${path} musí být neprázdný řetězec.`);
+  }
 }
 
 function validateDialog(value: unknown, index: number): void {
   if (!isObject(value)) {
-    throw new Error(`Texyla: button-map.json: buttons[${index}].dialog musí být objekt.`);
+    throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog musí být objekt.`);
   }
 
   if (typeof value.id !== 'string' || value.id === '') {
-    throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.id musí být neprázdný řetězec.`);
+    throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.id musí být neprázdný řetězec.`);
   }
 
   if (!Array.isArray(value.fields) || value.fields.length === 0) {
-    throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields musí být neprázdné pole.`);
+    throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields musí být neprázdné pole.`);
   }
 
   const types = ['text', 'url', 'textarea', 'number', 'select', 'checkbox'];
 
   for (const field of value.fields) {
     if (!isObject(field) || typeof field.name !== 'string') {
-      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields obsahuje pole bez jména.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields obsahuje pole bez jména.`);
     }
 
     if (typeof field.type !== 'string' || !types.includes(field.type)) {
-      throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" má neplatný typ.`);
+      throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má neplatný typ.`);
     }
 
     if (field.type === 'select' && !Array.isArray(field.options)) {
-      throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" musí mít options.`);
+      throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" musí mít options.`);
     }
   }
 }
 
 function validateInsert(value: unknown, index: number): void {
   if (!isObject(value)) {
-    throw new Error(`Texyla: button-map.json: buttons[${index}].insert musí být objekt.`);
+    throw new Error(`Texyla: toolbar.json: buttons[${index}].insert musí být objekt.`);
   }
 
   for (const key of ['before', 'after', 'placeholder', 'template']) {
     const part = value[key];
 
     if (part !== undefined && typeof part !== 'string') {
-      throw new Error(`Texyla: button-map.json: buttons[${index}].insert.${key} musí být řetězec.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${index}].insert.${key} musí být řetězec.`);
     }
   }
 }

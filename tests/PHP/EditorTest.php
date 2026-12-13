@@ -52,6 +52,43 @@ final class EditorTest extends TestCase
         self::assertArrayHasKey('htmlPolicy', $decoded);
     }
 
+    public function testToolbarAttributeIsOmittedByDefault(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+        );
+
+        self::assertArrayNotHasKey('data-texyla-toolbar', $attributes);
+    }
+
+    public function testToolbarAttributeContainsEncodedJson(): void
+    {
+        $toolbar = [
+            'buttons' => [],
+            'layout' => [['type' => 'separator']],
+        ];
+
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            toolbar: $toolbar,
+        );
+
+        self::assertArrayHasKey('data-texyla-toolbar', $attributes);
+
+        $json = html_entity_decode(
+            $attributes['data-texyla-toolbar'],
+            ENT_QUOTES | ENT_HTML5,
+            'UTF-8',
+        );
+
+        self::assertSame(
+            $toolbar,
+            json_decode($json, true, flags: JSON_THROW_ON_ERROR),
+        );
+    }
+
     public function testGetAttributesContainsEndpointAndTheme(): void
     {
         $attributes = (new Editor())->getAttributes(

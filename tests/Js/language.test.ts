@@ -295,11 +295,8 @@ describe('jazyk editoru', () => {
     editor.destroy();
   });
 
-  it('překlady zpráv existují pro všechny jazyky stejně', () => {
-    const keys = (lang: string) =>
-      Object.keys(t[lang] ?? {})
-        .filter((key) => key.startsWith('message.'))
-        .sort();
+  it('překlady existují pro všechny jazyky stejně', () => {
+    const keys = (lang: string) => Object.keys(t[lang] ?? {}).sort();
 
     expect(keys('cs')).toEqual(keys('en'));
     expect(keys('cs').length).toBeGreaterThan(0);

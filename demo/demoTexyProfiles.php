@@ -3,8 +3,16 @@
 declare(strict_types=1);
 
 /**
- * Ukázková nastavení pro demo.
- * V reálné aplikaci by pocházela z Texy instance, kterou aplikace používá.
+ * Testovací profily dema.
+ *
+ * Nejsou to výchozí profily Texy ani doporučená produkční nastavení.
+ * Jsou to jen tři různá nastavení, na kterých demo ukazuje, jak se mění
+ * dostupnost tlačítek a jak funguje náhled. V reálné aplikaci by
+ * konfigurace pocházela z Texy instance, kterou aplikace skutečně používá.
+ *
+ * htmlPolicy je u profilů záměrně širší než serverový strop
+ * (texyla-security.json). Endpoint ji při náhledu zúží a vrátí varování
+ * SERVER_RESTRICTED_HTML_POLICY – to je ukázka stropu, ne chyba.
  */
 return [
     'admin' => [
@@ -44,7 +52,8 @@ return [
             'image/definition' ,
         ],
         'config' => [
-            'headingTop' => 3,
+            // Ukázka: admin začíná na H1, tlačítka nabídnou H1–H4.
+            'headingTop' => 1,
             'mergeLines' => true,
         ],
         'htmlPolicy' => [
@@ -80,7 +89,8 @@ return [
             'fenced-code' ,
         ],
         'config' => [
-            'headingTop' => 3,
+            // Ukázka: forum začíná na H2, tlačítka nabídnou H2–H5.
+            'headingTop' => 2,
             'mergeLines' => true,
         ],
         'htmlPolicy' => [
@@ -92,7 +102,7 @@ return [
             ],
         ],
     ],
-    'default' => [
+    'lite' => [
         'allowedSyntax' => [
             'phrase/strong',
             'phrase/em',
@@ -103,6 +113,7 @@ return [
             'phrase/span',
         ],
         'config' => [
+            // Ukázka: lite začíná na H3, tlačítka nabídnou H3–H6.
             'headingTop' => 3,
             'mergeLines' => true,
         ],

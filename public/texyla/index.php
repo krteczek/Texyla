@@ -30,7 +30,7 @@ if (!is_array($profiles)) {
     $profiles = [];
 }
 
-$profileNames = ['admin', 'forum', 'default'];
+$profileNames = ['admin', 'forum', 'lite'];
 
 $text = file_get_contents(__DIR__ . '/../../demo/demo.txt');
 
@@ -38,8 +38,44 @@ if ($text === false) {
     $text = '';
 }
 
-$endpoint = '/texyla/texyla-endpoint.php';
-$assetsBase = '/texyla';
+// Demo může běžet z docrootu `/` i z `/public/texyla/`. Cesty k assetům
+// a endpointu proto odvodíme z adresáře, ve kterém leží tento skript.
+$scriptName = $_SERVER['SCRIPT_NAME'] ?? '/texyla/index.php';
+$scriptName = str_replace('\\', '/', $scriptName);
+
+// Když server vrátí adresář místo index.php, chovej se, jako by šlo o index.php.
+if (str_ends_with($scriptName, '/')) {
+    $scriptName .= 'index.php';
+}
+
+$basePath = rtrim(dirname($scriptName), '/');
+
+if ($basePath === '.' || $basePath === '/') {
+    $basePath = '';
+}
+
+$endpoint = $basePath . '/texyla-endpoint.php';
+$assetsBase = $basePath;
+
+// Lidsky editovatelná mapa toolbaru. Když chybí, použije se mapa
+// zabudovaná v texyla.js.
+$toolbar = null;
+$toolbarFile = __DIR__ . '/toolbar.json';
+
+if (is_file($toolbarFile)) {
+    $decoded = json_decode(
+        (string) file_get_contents($toolbarFile),
+        true,
+        512,
+        JSON_THROW_ON_ERROR,
+    );
+
+    if (!is_array($decoded)) {
+        throw new RuntimeException('toolbar.json musí obsahovat objekt.');
+    }
+
+    $toolbar = $decoded;
+}
 
 // Téma se vybírá pro celou stránku, aby šla porovnat i vizuální stránka.
 $themes = ['default', 'classic', 'modern'];
@@ -97,6 +133,7 @@ foreach ($profileNames as $name) {
             $assetsBase,
             $themeVersion,
             languageSwitch: true,
+            toolbar: $toolbar,
         ),
         'syntaxes' => $enabled,
     ];
@@ -109,6 +146,7 @@ foreach ($profileNames as $name) {
     <meta charset="utf-8">
     <title>Texyla – demo (tři nastavení Texy)</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="<?= htmlspecialchars($assetsBase, ENT_QUOTES, 'UTF-8') ?>/texyla.png">
     <style>
         body { font: 15px/1.5 system-ui, sans-serif; margin: 1.5rem auto; max-width: 52rem; padding: 0 1rem; color: #1f2328; }
         h1 { font-size: 1.5rem; }
@@ -120,8 +158,13 @@ foreach ($profileNames as $name) {
 <body>
     <h1>Texyla demo — jeden text, tři nastavení Texy</h1>
 
-    <p>Stejný obsah v <code>demo.txt</code>, tři různé profily konfigurace Texy.
+    <p>Stejný obsah v <code>demo.txt</code>, tři různá nastavení Texy.
        Rozdíl je vidět hlavně v náhledu (tlačítko <em>Náhled</em> pod editorem).</p>
+
+    <p class="hint">Profily <strong>admin</strong>, <strong>forum</strong> a <strong>lite</strong>
+       jsou testovací profily tohoto dema. Nejsou to výchozí profily Texy
+       ani doporučená produkční nastavení. Liší se i <code>headingTop</code>:
+       admin nabízí H1–H4, forum H2–H5 a lite H3–H6.</p>
 
     <nav>
         Téma:
@@ -143,7 +186,7 @@ foreach ($profileNames as $name) {
         <?php endforeach ?>><?= htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></textarea>
     <?php endforeach ?>
 
-    <script src="/texyla/texyla.js?v=<?= filemtime(__DIR__ . '/texyla.js') ?>"></script>
+    <script src="<?= htmlspecialchars($assetsBase, ENT_QUOTES, 'UTF-8') ?>/texyla.js?v=<?= filemtime(__DIR__ . '/texyla.js') ?>"></script>
 
 </body>
 </html>

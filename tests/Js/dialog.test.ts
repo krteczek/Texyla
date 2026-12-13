@@ -134,7 +134,7 @@ describe('dialogy', () => {
     const ta = makeTextarea();
     const editor = Texyla.init(ta);
 
-    (document.querySelector('[data-menu-id="more-format"]') as HTMLElement).click();
+    (document.querySelector('[data-submenu="submenu.format"]') as HTMLElement).click();
     (
       document.querySelector(
         '.texyla-toolbar__menu-item[data-button-id="span"]',
@@ -224,6 +224,38 @@ describe('dialogy', () => {
     expect(lines.length).toBe(3);
     expect(lines[1]).toBe('|----|----|');
     expect(lines[0]).toMatch(/^\|.*\|$/);
+
+    editor.destroy();
+  });
+
+  it('H1 vloží podtržený nadpis', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('h1');
+    inputs()[0]!.value = 'Titulek';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('Titulek\n###');
+
+    editor.destroy();
+  });
+
+  it('zkratka použije uvozovky i u jednoslovného textu', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('acronym');
+    const [text, title] = inputs();
+    text!.value = 'et al.';
+    title!.value = 'and others';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('"et al."((and others))');
 
     editor.destroy();
   });

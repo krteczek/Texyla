@@ -5,7 +5,12 @@ Je to pracovní technická dokumentace k mapování syntaxe Texy 4 na funkce edi
 **Stav dokumentu:** pracovní technická specifikace
 **Projekt:** Texyla
 **Cílová platforma:** PHP 8.4+, Texy 4
-**Zdroj pravdy pro kód:** `krteczek/Texyla`, větev `main`
+**Zdroj pravdy pro kód:** `krteczek/Texyla`, větev `develop`
+
+> **Aktualizace po Fázi 1:** aktuální mapa tlačítek a layoutu je
+> `Texyla/config/toolbar.json`. Podnabídky už nejsou pojmenovaná menu
+> s vlastním triggerem, ale položky `submenu` v uspořádaném `layout`.
+> Text níže je historický záznam auditu, ne popis současné implementace.
 
 ---
 

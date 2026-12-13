@@ -4,7 +4,7 @@ import type { SelectionRange } from './selection.js';
 /**
  * Skládání Texy syntaxe z hodnot vyplněných v dialogu.
  *
- * Většina dialogů má v button-map.json šablonu (`insert.template`),
+ * Většina dialogů má v toolbar.json šablonu (`insert.template`),
  * ta se jen doplní. Tabulka a obrázek se skládají v kódu, protože
  * potřebují počítat řádky/sloupce, respektive správně uzavřít
  * zarovnání obrázku.
@@ -12,11 +12,7 @@ import type { SelectionRange } from './selection.js';
 
 /** Dialog, po jehož vložení má text zůstat jako samostatný blok. */
 export function isBlockDialog(button: ButtonDefinition): boolean {
-  return (
-    button.id === 'table' ||
-    button.id === 'block-code' ||
-    button.id.startsWith('heading-')
-  );
+  return button.block === true;
 }
 
 /** Počáteční hodnoty polí – textové pole se předvyplní výběrem. */

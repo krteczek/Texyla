@@ -1,0 +1,43 @@
+Texyla
+======
+
+Copyright (c) 2026 Petr Vaněk
+Licensed under the MIT License; see LICENSE.
+
+Third-party notices
+-------------------
+
+Texy!
+-----
+Copyright (c) 2004 David Grudl
+https://texy.deegee.dev/
+License: BSD-3-Clause (see the texy/texy package)
+
+Original Texyla
+---------------
+Copyright (c) 2009 Jan Marek, Petr Vaněk
+https://github.com/janmarek/Texyla
+License: MIT (the original repository contains mit.txt)
+
+Silk icons (PNG)
+----------------
+The PNG icons in Texyla/themes/classic/icons/ come from the original
+Texyla project and are famfamfam Silk icons by Mark James.
+Author: Mark James
+https://mark.james.name/
+Original icon set: http://www.famfamfam.com/lab/icons/silk/
+License: Creative Commons Attribution 2.5
+The original Texyla repository does not contain a per-file license notice;
+the attribution above is the license notice for these icons.
+
+famfamfam-silk-svg (SVG icons)
+------------------------------
+The SVG icon set in Texyla/themes/classic/icons-svg/ is a remake of Silk
+by nismo-camassia:
+https://github.com/nismo-camassia/famfamfam-silk-svg
+License: Creative Commons Attribution 4.0
+
+Notes
+-----
+The project is MIT-licensed. The original Texyla repository contains both
+mit.txt and gpl.txt; the PNG icons are attributed above as CC BY 2.5.

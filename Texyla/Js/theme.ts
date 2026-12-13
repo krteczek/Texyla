@@ -48,14 +48,19 @@ export function themeStylesheetHref(
   return withVersion(`${assetsBase}/themes/${theme}/theme.css`, version);
 }
 
-/** Cesta k ikoně tlačítka daného tématu. */
+/**
+ * Cesta k ikoně tlačítka daného tématu.
+ *
+ * `icon` je cesta relativní ke kořeni tématu, takže téma může mít
+ * ikony v `icons/`, `icons-svg/` nebo v jiné složce.
+ */
 export function iconUrl(
   assetsBase: string,
   theme: string,
   icon: string,
   version: string | null = null,
 ): string {
-  return withVersion(`${assetsBase}/themes/${theme}/icons/${icon}`, version);
+  return withVersion(`${assetsBase}/themes/${theme}/${icon}`, version);
 }
 
 /** Cesta k obecnému assetu knihovny (logo, dokumentace). */

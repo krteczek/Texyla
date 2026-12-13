@@ -10,9 +10,16 @@ export interface NoticesStrings {
   warning: string;
 }
 
+/** Volitelný odkaz na dokumentaci pod seznamem chyb. */
+export interface NoticesHelp {
+  label: string;
+  href: string;
+}
+
 export function buildErrorsContent(
   errors: ReadonlyArray<TexylaError>,
   strings: NoticesStrings,
+  help?: NoticesHelp,
 ): HTMLElement {
   const root = document.createElement('div');
   root.className = 'texyla-errors';
@@ -59,6 +66,20 @@ export function buildErrorsContent(
   }
 
   root.appendChild(list);
+
+  if (help !== undefined) {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'texyla-errors__help';
+
+    const link = document.createElement('a');
+    link.href = help.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = help.label;
+
+    paragraph.appendChild(link);
+    root.appendChild(paragraph);
+  }
 
   return root;
 }

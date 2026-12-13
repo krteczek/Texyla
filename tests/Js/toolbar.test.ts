@@ -198,6 +198,175 @@ describe('toolbar', () => {
     editor.destroy();
   });
 
+  it('nadpisy jsou čtyři samostatné buňky v pořadí H1–H4', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({
+      ...VALID_CONFIG,
+      allowedSyntax: ['heading/underlined'],
+    });
+    const editor = Texyla.init(ta);
+
+    const ids = [
+      ...document.querySelectorAll(
+        '.texyla-toolbar > [data-button-id]',
+      ),
+    ].map((element) => (element as HTMLElement).dataset.buttonId);
+
+    expect(ids).toEqual(['h1', 'h2', 'h3', 'h4']);
+
+    editor.destroy();
+  });
+
+  it('headingTop=2 posune nadpisy na H2–H5', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({
+      ...VALID_CONFIG,
+      allowedSyntax: ['heading/underlined'],
+      config: { ...VALID_CONFIG.config, headingTop: 2 },
+    });
+    const editor = Texyla.init(ta);
+
+    const buttons = [
+      ...document.querySelectorAll('.texyla-toolbar > [data-button-id]'),
+    ] as HTMLElement[];
+
+    expect(buttons.map((button) => button.dataset.buttonId)).toEqual([
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Nadpis H2 (podtržený zápis)',
+      'Nadpis H3 (podtržený zápis)',
+      'Nadpis H4 (podtržený zápis)',
+      'Nadpis H5 (podtržený zápis)',
+    ]);
+    expect(buttons[3]?.querySelector('img')?.getAttribute('src')).toContain(
+      'Text heading 5.svg',
+    );
+
+    editor.destroy();
+  });
+
+  it('headingTop=3 posune nadpisy na H3–H6', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({
+      ...VALID_CONFIG,
+      allowedSyntax: ['heading/underlined'],
+      config: { ...VALID_CONFIG.config, headingTop: 3 },
+    });
+    const editor = Texyla.init(ta);
+
+    const labels = [
+      ...document.querySelectorAll('.texyla-toolbar > [data-button-id]'),
+    ].map((button) => button.getAttribute('aria-label'));
+
+    expect(labels).toEqual([
+      'Nadpis H3 (podtržený zápis)',
+      'Nadpis H4 (podtržený zápis)',
+      'Nadpis H5 (podtržený zápis)',
+      'Nadpis H6 (podtržený zápis)',
+    ]);
+
+    editor.destroy();
+  });
+
+  it('headingTop=6 nechá jen H6', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({
+      ...VALID_CONFIG,
+      allowedSyntax: ['heading/underlined'],
+      config: { ...VALID_CONFIG.config, headingTop: 6 },
+    });
+    const editor = Texyla.init(ta);
+
+    const buttons = [
+      ...document.querySelectorAll('.texyla-toolbar > [data-button-id]'),
+    ];
+
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.getAttribute('aria-label')).toBe(
+      'Nadpis H6 (podtržený zápis)',
+    );
+
+    editor.destroy();
+  });
+
+  it('popisek sekce se zobrazí, když má obsah', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({
+      ...VALID_CONFIG,
+      allowedSyntax: ['phrase/link'],
+    });
+    const editor = Texyla.init(ta);
+
+    expect(document.querySelector('.texyla-toolbar__label')?.textContent).toBe(
+      'Vložit',
+    );
+
+    editor.destroy();
+  });
+
+  it('dvě instance nemají duplicitní ID panelů podnabídek', async () => {
+    const Texyla = await loadLibrary();
+    const config = {
+      ...VALID_CONFIG,
+      allowedSyntax: [
+        'phrase/span',
+        'list',
+        'list/decimal',
+        'list/alpha',
+      ],
+    };
+    const first = Texyla.init(makeTextarea(config));
+    const second = Texyla.init(makeTextarea(config));
+
+    const ids = [
+      ...document.querySelectorAll('.texyla-toolbar__menu-panel'),
+    ].map((element) => element.id);
+
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    first.destroy();
+    second.destroy();
+  });
+
+  it('mapu z data-texyla-toolbar použije místo zabudované', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({ ...VALID_CONFIG, allowedSyntax: [] });
+    ta.setAttribute(
+      'data-texyla-toolbar',
+      JSON.stringify({
+        buttons: [
+          {
+            id: 'x',
+            labelKey: 'button.bold',
+            titleKey: 'button.bold.title',
+            icon: null,
+            glyph: 'X',
+            type: 'insert',
+            enabled: true,
+            insert: { before: 'X' },
+          },
+        ],
+        layout: [{ type: 'button', id: 'x' }],
+      }),
+    );
+    const editor = Texyla.init(ta);
+
+    const button = document.querySelector(
+      '[data-button-id="x"]',
+    ) as HTMLElement;
+    expect(button).not.toBeNull();
+
+    button.click();
+    expect(ta.value).toBe('X');
+
+    editor.destroy();
+  });
+
   it('verze assetů se propíše do URL ikony i CSS tématu', async () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea();

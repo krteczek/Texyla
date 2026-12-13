@@ -2,7 +2,7 @@
  * Texyla Default
  *
  * Výchozí téma. Nepoužívá žádné obrázky – tlačítka kreslí znaky
- * z button-map.json.
+ * z toolbar.json.
  *
  * Všechna pravidla jsou zanořená pod .texyla-theme-default, aby téma
  * neovlivňovalo jiné editory na stejné stránce.
@@ -301,9 +301,35 @@
    Menu v toolbaru
    ========================================================= */
 
+.texyla-theme-default .texyla-toolbar__submenu,
 .texyla-theme-default .texyla-toolbar__menu {
     position: relative;
     display: inline-flex;
+}
+
+.texyla-theme-default .texyla-toolbar__label {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 6px;
+    color: #666;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.texyla-theme-default .texyla-toolbar__btn--submenu {
+    width: auto;
+    min-width: 24px;
+    padding: 0 4px;
+}
+
+.texyla-theme-default .texyla-toolbar__submenu-arrow {
+    font-size: 10px;
+    line-height: 1;
+}
+
+.texyla-theme-default .texyla-toolbar__menu-icon {
+    display: none;
 }
 
 .texyla-theme-default .texyla-toolbar__btn--menu {
@@ -510,4 +536,8 @@
 .texyla-theme-default .texyla-errors__empty {
     margin: 0;
     color: #666;
+}
+
+.texyla-theme-default .texyla-errors__help {
+    margin: 10px 0 0;
 }

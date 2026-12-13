@@ -19,6 +19,7 @@ final class PublisherTest extends PublishTestCase
 
         self::assertFileExists($this->target() . '/texyla.js');
         self::assertFileExists($this->target() . '/texyla.png');
+        self::assertFileExists($this->target() . '/toolbar.json');
         self::assertFileExists($this->target() . '/themes/default/theme.css');
         self::assertFileExists($this->target() . '/texyla-endpoint.php');
         self::assertFileExists($this->target() . '/' . Publisher::MANIFEST);

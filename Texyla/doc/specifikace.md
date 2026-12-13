@@ -262,7 +262,7 @@ Finální rozdělení vznikne až po dokončení návrhu chování a datových r
 Všechny body z dřívější verze specifikace jsou rozhodnuté:
 
 1. Distribuční formát: jeden IIFE bundle `Texyla/Js/texyla.js`.
-2. Definice tlačítek: `Texyla/config/button-map.json`.
+2. Definice tlačítek a layoutu: `Texyla/config/toolbar.json`.
 3. Mapa syntaxí: `Texyla/config/valid-syntax-keys.json`.
 4. Dialogy: `dialog.fields` a `insert.template`, viz `doc/cs/editor.md`.
 5. Chyby a hromadná inicializace: `getErrors()` a `getGlobalErrors()`.

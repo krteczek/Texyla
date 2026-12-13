@@ -4,6 +4,7 @@
  *
  * Vizuální návrat k původní Texyle od Jana Marka.
  * Zachovává současnou HTML strukturu a CSS selektory.
+ * Rozměry a vzhled se ve fázi 3 doladí podle původní předlohy.
  */
 
 .texyla-theme-classic {
@@ -512,9 +513,47 @@
    Menu v toolbaru
    ========================================================= */
 
+.texyla-theme-classic .texyla-toolbar__submenu,
 .texyla-theme-classic .texyla-toolbar__menu {
     position: relative;
     display: inline-flex;
+}
+
+/* Popisek sekce („Vložit“, „Ostatní“). */
+.texyla-theme-classic .texyla-toolbar__label {
+    display: inline-flex;
+    align-items: center;
+    height: var(--texyla-toolbar-height);
+    padding: 0 6px;
+    color: var(--texyla-muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* Šipka podnabídky: v originále 15px buňka s menu.gif. */
+.texyla-theme-classic .texyla-toolbar__btn--submenu {
+    flex: 0 0 15px;
+    width: 15px;
+    min-width: 15px;
+    height: var(--texyla-toolbar-height);
+    min-height: var(--texyla-toolbar-height);
+    margin: 1px 0;
+    padding: 0;
+    background: transparent url("menu.gif") no-repeat center center;
+    border: 0;
+    border-radius: 0;
+}
+
+.texyla-theme-classic .texyla-toolbar__submenu-arrow {
+    display: none;
+}
+
+.texyla-theme-classic .texyla-toolbar__menu-icon {
+    display: block;
+}
+
+.texyla-theme-classic .texyla-toolbar__menu-item[data-no-icon] .texyla-toolbar__menu-glyph {
+    display: inline-block;
 }
 
 .texyla-theme-classic .texyla-toolbar__btn--menu {
@@ -719,4 +758,8 @@
 .texyla-theme-classic .texyla-errors__empty {
     margin: 0;
     color: var(--texyla-muted);
+}
+
+.texyla-theme-classic .texyla-errors__help {
+    margin: 10px 0 0;
 }

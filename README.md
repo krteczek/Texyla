@@ -136,4 +136,5 @@ Viz [Texyla/doc/](Texyla/doc/):
 
 ## Licence
 
-MIT
+MIT. Podrobnosti a atribuce třetích stran (Texy, původní Texyla, Silk ikony)
+jsou v [LICENSE](LICENSE) a [NOTICE](NOTICE).

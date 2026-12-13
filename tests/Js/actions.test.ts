@@ -40,8 +40,6 @@ function makeButton(overrides: Partial<ButtonDefinition>): ButtonDefinition {
     labelKey: 'test',
     titleKey: 'test',
     icon: null,
-    group: 'format',
-    menu: null,
     type: 'wrap',
     enabled: true,
     ...overrides,

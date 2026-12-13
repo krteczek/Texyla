@@ -38,14 +38,43 @@ Atributy připraví `Texyla\Editor::getAttributes()`.
 
 ## Toolbar
 
-Toolbar se sestavuje **dynamicky**: `button-map.json` definuje tlačítka
-a jejich vazbu na syntaxe (`syntax` = musí být povolené všechny,
-`syntaxAny` = stačí jedna), `getAvailableButtons()` vyfiltruje podle
-`allowedSyntax` z konfigurace.
+Toolbar se sestavuje **dynamicky** z `Texyla/config/toolbar.json`:
+`buttons` definují tlačítka a jejich vazbu na syntaxe (`syntax` = musí být
+povolené všechny, `syntaxAny` = stačí jedna), `layout` určuje pořadí.
+`getAvailableButtons()` vyfiltruje tlačítka podle `allowedSyntax`
+z konfigurace.
 
-Pořadí určují skupiny v `button-map.json`; mezi skupinami se vkládá oddělovač.
-Tlačítka seznamů se sdružují do menu **Seznamy**: odrážky, číslovaný, římský,
-abecední a definiční.
+`layout` je uspořádaný seznam položek:
+
+| Typ | Význam |
+|---|---|
+| `button` | Odkaz na tlačítko podle `id`. |
+| `separator` | Oddělovač. |
+| `label` | Popisek sekce (`toolbar.insert`, `toolbar.other`). |
+| `submenu` | Podnabídka: seznam `items` a `labelKey` pro přístupný název. |
+
+Podnabídka se v klasickém tématu kreslí jako samostatná 15px buňka se šipkou
+hned za předchozí položkou. Když hostitelské tlačítko není dostupné, šipka
+zůstane na svém místě, aby se položky podnabídky neztratily.
+
+Publikovaná kopie mapy vzniká příkazem `php bin/texyla publish` jako
+`public/texyla/toolbar.json`. Lze ji editovat bez zásahu do JavaScriptu;
+aplikace ji předá do atributu `data-texyla-toolbar`. Bez tohoto atributu
+použije JavaScript mapu zabudovanou v balíčku.
+
+Nadpisy jsou čtyři samostatné buňky (sloty) s podtrženým zápisem
+(`###`, `***`, `===`, `---`). Vkládají surové úrovně Texy 1–4; jejich
+zobrazená úroveň se počítá z `config.headingTop`:
+
+| `headingTop` | Tlačítka |
+|---:|---|
+| 1 | H1 H2 H3 H4 |
+| 2 | H2 H3 H4 H5 |
+| 3 | H3 H4 H5 H6 |
+| 6 | H6 |
+
+Ikona i popisek se mění podle cílové úrovně (`h1.svg`–`h6.svg`). Když
+by cílová úroveň přesáhla 6, slot se nezobrazí.
 
 Typy tlačítek:
 
@@ -57,7 +86,7 @@ Typy tlačítek:
 
 ### Dialogy
 
-Dialog je společný mechanismus. Pole definuje `button-map.json` v `dialog.fields`, výslednou syntaxi skládá `insert.template`:
+Dialog je společný mechanismus. Pole definuje `toolbar.json` v `dialog.fields`, výslednou syntaxi skládá `insert.template`:
 
 ```json
 {
@@ -94,16 +123,16 @@ Chování:
 
 Tabulka a obrázek se neskládají šablonou, ale v kódu (`dialog-forms.ts`) — tabulka potřebuje vygenerovat mřížku podle počtu řádků a sloupců a obrázek musí zarovnáním uzavřít hranatou závorku (`[* url .(popis) <]`). Stylovaný text se skládá také v kódu: Texy zapisuje styl do složených závorek (`.{color:red}`) a šablona by je zaměnila za placeholder.
 
-Hotové dialogy: akronym, odkaz, nadpis obklopený i podtržený, tabulka, blok kódu, obrázek a stylovaný text. Jediný připravený, ale vypnutý dialog je `block-html` — `block/html` není v serverovém stropu (`texyla-security.json`), takže by ho endpoint nevykreslil.
+Hotové dialogy: akronym, odkaz, čtyři podtržené nadpisy H1–H4, obklopený nadpis, tabulka, blok kódu, obrázek a stylovaný text. Jediný připravený, ale vypnutý dialog je `block-html` — `block/html` není v serverovém stropu (`texyla-security.json`), takže by ho endpoint nevykreslil.
 
 ### Ikona, znak, nebo text
 
-Každé tlačítko má v `button-map.json` tři volitelné vrstvy:
+Každé tlačítko má v `toolbar.json` tři volitelné vrstvy:
 
 | Pole | Význam |
 |---|---|
 | `glyph` | Výchozí znak (např. `B`, `▦`, `→`) – nezávisí na tématu. `null` = žádný. |
-| `icon` | Název souboru v `themes/<téma>/icons/` – volitelné. |
+| `icon` | Cesta relativní ke kořeni tématu, např. `icons-svg/Text bold.svg` – volitelné. |
 | `labelKey` | Textový label z překladů – použije se, když není znak ani ikona. |
 
 Instance vykreslí **ikonu i znak zároveň** a rozhodnutí nechá na CSS:
@@ -121,11 +150,17 @@ je použitelné.
 Přístupný název nese `aria-label` z `titleKey`; znak i ikona jsou dekorace
 (`aria-hidden`, respektive prázdný `alt`).
 
-### Menu v toolbaru
+### Podnabídka v toolbaru
 
-Tlačítka, která mají v `button-map.json` vyplněné `menu`, se nevysypou naplocho — seskupí se do rozbalovacího menu. Trigger nese znak první dostupné položky a šipku.
+Položka `submenu` v `layout` se vykreslí jako šipka. Panel se otevře najetím
+myší, kliknutím, dotykem nebo klávesami Enter/Space/ArrowDown. Uvnitř panelu
+fungují ArrowUp/ArrowDown, Home/End, Tab a Escape; fokus se po zavření vrací
+na šipku. Otevřená je vždy nejvýš jedna podnabídka, po `destroy()` se zavřou
+všechny. Panel má `role="menu"`, položky `role="menuitem"` a šipka
+`aria-haspopup` / `aria-expanded` / `aria-controls`.
 
-Chování: klik otevře panel, Escape nebo klik mimo zavře, otevřené je vždy nejvýš jedno menu. Po `destroy()` se otevřená menu zavřou. Panel má `role="menu"`, položky `role="menuitem"` a trigger `aria-haspopup` / `aria-expanded`.
+Ikony v položkách podnabídky odpovídají `icon` tlačítka; když ikona chybí,
+použije se `glyph`.
 
 ### Chyby a o aplikaci
 
@@ -192,14 +227,14 @@ Téma se aplikuje dvěma způsoby:
 2. načtením `CSS` z `<assets-base>/themes/<název>/theme.css` (jednou za stránku;
    pokud je stejný soubor už v HTML staticky, nic se nevkládá).
 
-Ikony se načítají z `<assets-base>/themes/<název>/icons/`.
+Ikony se načítají z `<assets-base>/themes/<název>/<cesta z mapy>`; classic používá `icons-svg/`.
 
 ### Témata v balíčku
 
 | Téma | Tlačítka | Poznámka |
 |---|---|---|
 | `default` | znaky | bez assetů, výchozí |
-| `classic` | PNG ikony | vzhled původní Texyly od Jana Marka; znak slouží jako záloha |
+| `classic` | SVG ikony | vzhled původní Texyly od Jana Marka; znak slouží jako záloha |
 | `modern` | znaky | bez assetů, světlý i tmavý režim (`prefers-color-scheme`) |
 | `classic1` | — | záložní kopie, nemění se |
 

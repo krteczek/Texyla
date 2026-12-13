@@ -38,14 +38,43 @@ The attributes are prepared by `Texyla\Editor::getAttributes()`.
 
 ## Toolbar
 
-The toolbar is assembled **dynamically**: `button-map.json` defines the buttons
-and their binding to syntaxes (`syntax` = all of them must be enabled,
-`syntaxAny` = one is enough), and `getAvailableButtons()` filters them according to
-`allowedSyntax` from the configuration.
+The toolbar is assembled **dynamically** from `Texyla/config/toolbar.json`:
+`buttons` define the buttons and their binding to syntaxes (`syntax` = all of them
+must be enabled, `syntaxAny` = one is enough), `layout` defines the order.
+`getAvailableButtons()` filters them according to `allowedSyntax` from the
+configuration.
 
-The order is determined by the groups in `button-map.json`; a separator is inserted
-between groups. The list buttons are grouped into the **Lists** menu: bullet list,
-ordered list, Roman numerals, alphabetic, and definition list.
+`layout` is an ordered list of items:
+
+| Type | Meaning |
+|---|---|
+| `button` | Reference to a button by `id`. |
+| `separator` | A separator. |
+| `label` | A section label (`toolbar.insert`, `toolbar.other`). |
+| `submenu` | A submenu with `items` and a `labelKey` for the accessible name. |
+
+In the classic theme the submenu is a separate 15px cell with an arrow right after
+the preceding item. If the host button is unavailable, the arrow stays in place so
+the submenu items are not lost.
+
+`php bin/texyla publish` writes a published copy to `public/texyla/toolbar.json`.
+It can be edited without touching JavaScript; the application passes it in the
+`data-texyla-toolbar` attribute. Without that attribute, JavaScript uses the map
+bundled in the package.
+
+Headings are four separate cells (slots) with underlined notation
+(`###`, `***`, `===`, `---`). They insert raw Texy levels 1–4; the displayed
+level is derived from `config.headingTop`:
+
+| `headingTop` | Buttons |
+|---:|---|
+| 1 | H1 H2 H3 H4 |
+| 2 | H2 H3 H4 H5 |
+| 3 | H3 H4 H5 H6 |
+| 6 | H6 |
+
+The icon and label change with the target level (`h1.svg`–`h6.svg`). If the
+target level would exceed 6, the slot is hidden.
 
 Button types:
 
@@ -57,7 +86,7 @@ Button types:
 
 ### Dialogs
 
-A dialog is a shared mechanism. The fields are defined in `button-map.json` under
+A dialog is a shared mechanism. The fields are defined in `toolbar.json` under
 `dialog.fields`, and the resulting syntax is assembled by `insert.template`:
 
 ```json
@@ -102,19 +131,19 @@ rows and columns, and the image must close the square bracket with its alignment
 into curly braces (`.{color:red}`) and a template would mistake them for the
 placeholder.
 
-Ready-made dialogs: acronym, link, heading both surrounded and underlined, table,
-code block, image, and styled text. The only dialog that is prepared but disabled is
+Ready-made dialogs: acronym, link, four underlined headings H1–H4, surrounded
+heading, table, code block, image, and styled text. The only dialog that is prepared but disabled is
 `block-html` — `block/html` is not in the server ceiling (`texyla-security.json`), so
 the endpoint would not render it.
 
 ### Icon, glyph, or text
 
-In `button-map.json`, every button has three optional layers:
+In `toolbar.json`, every button has three optional layers:
 
 | Field | Meaning |
 |---|---|
 | `glyph` | Default glyph (e.g. `B`, `▦`, `→`) – independent of the theme. `null` = none. |
-| `icon` | File name in `themes/<theme>/icons/` – optional. |
+| `icon` | Path relative to the theme root, e.g. `icons-svg/Text bold.svg` – optional. |
 | `labelKey` | Text label from the translations – used when there is neither a glyph nor an icon. |
 
 The instance renders **both the icon and the glyph** and leaves the decision to CSS:
@@ -132,14 +161,12 @@ icon set and is still usable.
 The accessible name is carried by the `aria-label` from `titleKey`; both the glyph
 and the icon are decoration (`aria-hidden`, and an empty `alt`, respectively).
 
-### Menu in the toolbar
+### Submenu in the toolbar
 
-Buttons that have `menu` filled in `button-map.json` are not spread out flat — they
-are grouped into a drop-down menu. The trigger carries the glyph of the first
-available item and an arrow.
-
-Behaviour: a click opens the panel, Escape or a click outside closes it, and at most
-one menu is open at a time. After `destroy()`, open menus are closed. The panel has
+A `submenu` item in `layout` is rendered as an arrow. The panel opens on hover,
+click, touch, or Enter/Space/ArrowDown. Inside the panel, ArrowUp/ArrowDown,
+Home/End, Tab, and Escape work; focus returns to the arrow after closing. At most
+one submenu is open at a time, and `destroy()` closes all of them. The panel has
 `role="menu"`, the items have `role="menuitem"`, and the trigger has `aria-haspopup` /
 `aria-expanded`.
 
@@ -210,14 +237,14 @@ The theme is applied in two ways:
 2. by loading `CSS` from `<assets-base>/themes/<name>/theme.css` (once per page;
    if the same file is already in the HTML statically, nothing is inserted).
 
-Icons are loaded from `<assets-base>/themes/<name>/icons/`.
+Icons are loaded from `<assets-base>/themes/<name>/<path from the map>`; classic uses `icons-svg/`.
 
 ### Themes in the package
 
 | Theme | Buttons | Note |
 |---|---|---|
 | `default` | glyphs | no assets, default |
-| `classic` | PNG icons | the look of the original Texyla by Jan Marek; the glyph serves as a fallback |
+| `classic` | SVG icons | the look of the original Texyla by Jan Marek; the glyph serves as a fallback |
 | `modern` | glyphs | no assets, light and dark mode (`prefers-color-scheme`) |
 | `classic1` | — | backup copy, does not change |
 

@@ -123,19 +123,127 @@
     );
   }
 
-  // Texyla/config/button-map.json
-  var button_map_default = {
+  // Texyla/config/toolbar.json
+  var toolbar_default = {
     buttons: [
+      {
+        id: "h1",
+        glyph: "H1",
+        labelKey: "button.h1",
+        titleKey: "button.h1.title",
+        icon: "icons-svg/Text heading 1.svg",
+        type: "dialog",
+        syntax: [
+          "heading/underlined"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "{text}\n###"
+        },
+        dialog: {
+          id: "heading-h1",
+          fields: [
+            {
+              name: "text",
+              type: "text",
+              required: true
+            }
+          ]
+        },
+        headingSlot: 1
+      },
+      {
+        id: "h2",
+        glyph: "H2",
+        labelKey: "button.h2",
+        titleKey: "button.h2.title",
+        icon: "icons-svg/Text heading 2.svg",
+        type: "dialog",
+        syntax: [
+          "heading/underlined"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "{text}\n***"
+        },
+        dialog: {
+          id: "heading-h2",
+          fields: [
+            {
+              name: "text",
+              type: "text",
+              required: true
+            }
+          ]
+        },
+        headingSlot: 2
+      },
+      {
+        id: "h3",
+        glyph: "H3",
+        labelKey: "button.h3",
+        titleKey: "button.h3.title",
+        icon: "icons-svg/Text heading 3.svg",
+        type: "dialog",
+        syntax: [
+          "heading/underlined"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "{text}\n==="
+        },
+        dialog: {
+          id: "heading-h3",
+          fields: [
+            {
+              name: "text",
+              type: "text",
+              required: true
+            }
+          ]
+        },
+        headingSlot: 3
+      },
+      {
+        id: "h4",
+        glyph: "H4",
+        labelKey: "button.h4",
+        titleKey: "button.h4.title",
+        icon: "icons-svg/Text heading 4.svg",
+        type: "dialog",
+        syntax: [
+          "heading/underlined"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "{text}\n---"
+        },
+        dialog: {
+          id: "heading-h4",
+          fields: [
+            {
+              name: "text",
+              type: "text",
+              required: true
+            }
+          ]
+        },
+        headingSlot: 4
+      },
       {
         id: "bold",
         glyph: "B",
         labelKey: "button.bold",
         titleKey: "button.bold.title",
-        icon: "bold.png",
-        group: "format",
-        menu: null,
+        icon: "icons-svg/Text bold.svg",
         type: "wrap",
-        syntax: ["phrase/strong"],
+        syntax: [
+          "phrase/strong"
+        ],
         enabled: true,
         insert: {
           before: "**",
@@ -148,11 +256,11 @@
         glyph: "I",
         labelKey: "button.italic",
         titleKey: "button.italic.title",
-        icon: "italic.png",
-        group: "format",
-        menu: null,
+        icon: "icons-svg/Text italic.svg",
         type: "wrap",
-        syntax: ["phrase/em"],
+        syntax: [
+          "phrase/em"
+        ],
         enabled: true,
         insert: {
           before: "//",
@@ -166,10 +274,10 @@
         labelKey: "button.boldItalic",
         titleKey: "button.boldItalic.title",
         icon: null,
-        group: "format",
-        menu: null,
         type: "wrap",
-        syntax: ["phrase/strong+em"],
+        syntax: [
+          "phrase/strong+em"
+        ],
         enabled: true,
         insert: {
           before: "***",
@@ -179,14 +287,14 @@
       },
       {
         id: "inserted",
-        glyph: "U",
+        glyph: "++",
         labelKey: "button.inserted",
         titleKey: "button.inserted.title",
-        icon: "text.png",
-        group: "format",
-        menu: "more-format",
+        icon: "icons-svg/Text underline.svg",
         type: "wrap",
-        syntax: ["phrase/ins"],
+        syntax: [
+          "phrase/ins"
+        ],
         enabled: true,
         insert: {
           before: "++",
@@ -195,71 +303,30 @@
         }
       },
       {
-        id: "deleted",
-        glyph: "S",
-        labelKey: "button.deleted",
-        titleKey: "button.deleted.title",
-        icon: "del.png",
-        group: "format",
-        menu: "more-format",
-        type: "wrap",
-        syntax: ["phrase/del"],
+        id: "span",
+        glyph: "\u25AD",
+        labelKey: "button.span",
+        titleKey: "button.span.title",
+        icon: "icons-svg/Style.svg",
+        type: "dialog",
+        syntax: [
+          "phrase/span"
+        ],
         enabled: true,
-        insert: {
-          before: "--",
-          after: "--",
-          placeholder: "text"
-        }
-      },
-      {
-        id: "superscript",
-        glyph: "x\xB2",
-        labelKey: "button.superscript",
-        titleKey: "button.superscript.title",
-        icon: "sup.png",
-        group: "format",
-        menu: "more-format",
-        type: "wrap",
-        syntax: ["phrase/sup"],
-        enabled: true,
-        insert: {
-          before: "^^",
-          after: "^^",
-          placeholder: "text"
-        }
-      },
-      {
-        id: "subscript",
-        glyph: "x\u2082",
-        labelKey: "button.subscript",
-        titleKey: "button.subscript.title",
-        icon: "sub.png",
-        group: "format",
-        menu: "more-format",
-        type: "wrap",
-        syntax: ["phrase/sub"],
-        enabled: true,
-        insert: {
-          before: "__",
-          after: "__",
-          placeholder: "text"
-        }
-      },
-      {
-        id: "inline-code",
-        glyph: "\u2039\u203A",
-        labelKey: "button.inlineCode",
-        titleKey: "button.inlineCode.title",
-        icon: "codeInline.png",
-        group: "format",
-        menu: null,
-        type: "wrap",
-        syntax: ["phrase/code"],
-        enabled: true,
-        insert: {
-          before: "`",
-          after: "`",
-          placeholder: "code"
+        dialog: {
+          id: "span",
+          fields: [
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "style",
+              type: "text",
+              required: true
+            }
+          ]
         }
       },
       {
@@ -267,11 +334,11 @@
         glyph: "\u275D",
         labelKey: "button.inlineQuote",
         titleKey: "button.inlineQuote.title",
-        icon: null,
-        group: "format",
-        menu: "more-format",
+        icon: "icons-svg/Comments.svg",
         type: "wrap",
-        syntax: ["phrase/quote"],
+        syntax: [
+          "phrase/quote"
+        ],
         enabled: true,
         insert: {
           before: ">>",
@@ -280,244 +347,15 @@
         }
       },
       {
-        id: "acronym",
-        glyph: "ABC",
-        labelKey: "button.acronym",
-        titleKey: "button.acronym.title",
-        icon: "acronym.png",
-        group: "format",
-        menu: "more-format",
-        type: "dialog",
-        syntax: ["phrase/acronym"],
-        enabled: true,
-        insert: {
-          template: "{text}(({title}))"
-        },
-        dialog: {
-          id: "acronym",
-          fields: [
-            { name: "text", type: "text", required: true },
-            { name: "title", type: "text", required: true }
-          ]
-        }
-      },
-      {
-        id: "span",
-        glyph: "\u25AD",
-        labelKey: "button.span",
-        titleKey: "button.span.title",
-        icon: null,
-        group: "format",
-        menu: "more-format",
-        type: "dialog",
-        syntax: ["phrase/span"],
-        enabled: true,
-        dialog: {
-          id: "span",
-          fields: [
-            { name: "text", type: "text", required: true },
-            { name: "style", type: "text", required: true }
-          ]
-        }
-      },
-      {
-        id: "notexy",
-        glyph: "''",
-        labelKey: "button.notexy",
-        titleKey: "button.notexy.title",
-        icon: null,
-        group: "format",
-        menu: "more-format",
-        type: "wrap",
-        syntax: ["phrase/notexy"],
-        enabled: true,
-        insert: {
-          before: "''",
-          after: "''",
-          placeholder: "text"
-        }
-      },
-      {
-        id: "link",
-        glyph: "\u2192",
-        labelKey: "button.link",
-        titleKey: "button.link.title",
-        icon: "link.png",
-        group: "links",
-        menu: null,
-        type: "dialog",
-        syntax: ["phrase/link"],
-        enabled: true,
-        insert: {
-          template: '"{text}":{url}'
-        },
-        dialog: {
-          id: "link",
-          fields: [
-            { name: "text", type: "text", required: true },
-            { name: "url", type: "url", required: true }
-          ]
-        }
-      },
-      {
-        id: "quicklink",
-        glyph: "\xBB",
-        labelKey: "button.quicklink",
-        titleKey: "button.quicklink.title",
-        icon: null,
-        group: "links",
-        menu: "more-links",
-        type: "dialog",
-        syntax: ["phrase/quicklink"],
-        enabled: true,
-        insert: {
-          template: "{text}:[{url}]"
-        },
-        dialog: {
-          id: "quicklink",
-          fields: [
-            { name: "text", type: "text", required: true },
-            { name: "url", type: "url", required: true }
-          ]
-        }
-      },
-      {
-        id: "wikilink",
-        glyph: "[[",
-        labelKey: "button.wikilink",
-        titleKey: "button.wikilink.title",
-        icon: null,
-        group: "links",
-        menu: "more-links",
-        type: "dialog",
-        syntax: ["phrase/wikilink"],
-        enabled: true,
-        insert: {
-          template: "[{text} | {url}]"
-        },
-        dialog: {
-          id: "wikilink",
-          fields: [
-            { name: "text", type: "text", required: true },
-            { name: "url", type: "url", required: true }
-          ]
-        }
-      },
-      {
-        id: "markdown-link",
-        glyph: "[]",
-        labelKey: "button.markdownLink",
-        titleKey: "button.markdownLink.title",
-        icon: null,
-        group: "links",
-        menu: "more-links",
-        type: "dialog",
-        syntax: ["phrase/markdown"],
-        enabled: true,
-        insert: {
-          template: "[{text}]({url})"
-        },
-        dialog: {
-          id: "markdown-link",
-          fields: [
-            { name: "text", type: "text", required: true },
-            { name: "url", type: "url", required: true }
-          ]
-        }
-      },
-      {
-        id: "reference-link",
-        glyph: "[^]",
-        labelKey: "button.referenceLink",
-        titleKey: "button.referenceLink.title",
-        icon: null,
-        group: "links",
-        menu: "more-links",
-        type: "dialog",
-        syntax: ["link/reference"],
-        enabled: true,
-        insert: {
-          template: '"{text}":[{reference}]'
-        },
-        dialog: {
-          id: "reference-link",
-          fields: [
-            { name: "text", type: "text", required: true },
-            { name: "reference", type: "text", required: true }
-          ]
-        }
-      },
-      {
-        id: "heading-underlined",
-        glyph: "H",
-        labelKey: "button.headingUnderlined",
-        titleKey: "button.headingUnderlined.title",
-        icon: "heading.png",
-        group: "block",
-        menu: "headings",
-        type: "dialog",
-        syntax: ["heading/underlined"],
-        enabled: true,
-        insert: {
-          template: "{text}\n{level}"
-        },
-        dialog: {
-          id: "heading-underlined",
-          fields: [
-            { name: "text", type: "text", required: true },
-            {
-              name: "level",
-              type: "select",
-              required: true,
-              options: [
-                { value: "====", labelKey: "heading.level.1" },
-                { value: "----", labelKey: "heading.level.2" }
-              ]
-            }
-          ]
-        }
-      },
-      {
-        id: "heading-surrounded",
-        glyph: "#H",
-        labelKey: "button.headingSurrounded",
-        titleKey: "button.headingSurrounded.title",
-        icon: "heading.png",
-        group: "block",
-        menu: "headings",
-        type: "dialog",
-        syntax: ["heading/surrounded"],
-        enabled: true,
-        insert: {
-          template: "{level} {text}"
-        },
-        dialog: {
-          id: "heading-surrounded",
-          fields: [
-            { name: "text", type: "text", required: true },
-            {
-              name: "level",
-              type: "select",
-              required: true,
-              options: [
-                { value: "####", labelKey: "heading.level.1" },
-                { value: "###", labelKey: "heading.level.2" },
-                { value: "##", labelKey: "heading.level.3" }
-              ]
-            }
-          ]
-        }
-      },
-      {
         id: "list-bullet",
         glyph: "\u2022",
         labelKey: "button.listBullet",
         titleKey: "button.listBullet.title",
-        icon: "list.png",
-        group: "block",
-        menu: "lists",
+        icon: "icons-svg/Text list bullets.svg",
         type: "wrap",
-        syntax: ["list"],
+        syntax: [
+          "list"
+        ],
         enabled: true,
         insert: {
           before: "- ",
@@ -530,11 +368,12 @@
         glyph: "1.",
         labelKey: "button.listDecimal",
         titleKey: "button.listDecimal.title",
-        icon: "listNumber.png",
-        group: "block",
-        menu: "lists",
+        icon: "icons-svg/Text list numbers.svg",
         type: "wrap",
-        syntax: ["list/decimal"],
+        syntax: [
+          "list",
+          "list/decimal"
+        ],
         enabled: true,
         insert: {
           before: "1. ",
@@ -547,11 +386,12 @@
         glyph: "I.",
         labelKey: "button.listRoman",
         titleKey: "button.listRoman.title",
-        icon: null,
-        group: "block",
-        menu: "lists",
+        icon: "icons-svg/Text list numbers.svg",
         type: "wrap",
-        syntax: ["list/roman"],
+        syntax: [
+          "list",
+          "list/roman"
+        ],
         enabled: true,
         insert: {
           before: "I. ",
@@ -564,11 +404,12 @@
         glyph: "a)",
         labelKey: "button.listAlpha",
         titleKey: "button.listAlpha.title",
-        icon: null,
-        group: "block",
-        menu: "lists",
+        icon: "icons-svg/Text list numbers.svg",
         type: "wrap",
-        syntax: ["list/alpha"],
+        syntax: [
+          "list",
+          "list/alpha"
+        ],
         enabled: true,
         insert: {
           before: "a) ",
@@ -581,11 +422,11 @@
         glyph: "\u2261",
         labelKey: "button.listDefinition",
         titleKey: "button.listDefinition.title",
-        icon: null,
-        group: "block",
-        menu: "lists",
+        icon: "icons-svg/Text indent.svg",
         type: "wrap",
-        syntax: ["list/definition"],
+        syntax: [
+          "list/definition"
+        ],
         enabled: true,
         insert: {
           before: "term:\n  - ",
@@ -594,187 +435,153 @@
         }
       },
       {
-        id: "table",
-        glyph: "\u25A6",
-        labelKey: "button.table",
-        titleKey: "button.table.title",
-        icon: "table.png",
-        group: "block",
-        menu: null,
+        id: "link",
+        glyph: "\u2192",
+        labelKey: "button.link",
+        titleKey: "button.link.title",
+        icon: "icons-svg/Link.svg",
         type: "dialog",
-        syntax: ["table"],
+        syntax: [
+          "phrase/link"
+        ],
         enabled: true,
         insert: {
-          template: "{rows}"
+          template: '"{text}":{url}'
         },
         dialog: {
-          id: "table",
+          id: "link",
           fields: [
-            { name: "rows", type: "number", required: true, min: 1 },
-            { name: "cols", type: "number", required: true, min: 1 },
-            { name: "header", type: "checkbox", required: false }
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "url",
+              type: "url",
+              required: true
+            }
           ]
         }
       },
       {
-        id: "blockquote",
-        glyph: "\u275E",
-        labelKey: "button.blockquote",
-        titleKey: "button.blockquote.title",
-        icon: "quote.png",
-        group: "block",
-        menu: null,
-        type: "wrap",
-        syntax: ["blockquote"],
-        enabled: true,
-        insert: {
-          before: "> ",
-          after: "",
-          placeholder: "text"
-        }
-      },
-      {
-        id: "horizline",
-        glyph: "\u2014",
-        labelKey: "button.horizline",
-        titleKey: "button.horizline.title",
-        icon: "hr.png",
-        group: "block",
-        menu: null,
-        type: "insert",
-        syntax: ["horizline"],
-        enabled: true,
-        insert: {
-          before: "\n---\n",
-          after: ""
-        }
-      },
-      {
-        id: "block-code",
-        glyph: "{}",
-        labelKey: "button.blockCode",
-        titleKey: "button.blockCode.title",
-        icon: "code.png",
-        group: "block",
-        menu: null,
+        id: "quicklink",
+        glyph: "\xBB",
+        labelKey: "button.quicklink",
+        titleKey: "button.quicklink.title",
+        icon: "icons-svg/Link add.svg",
         type: "dialog",
-        syntax: ["block/code"],
+        syntax: [
+          "phrase/quicklink"
+        ],
         enabled: true,
         insert: {
-          template: "/--code {lang}\n{content}\n\\--"
+          template: "{text}:[{url}]"
         },
         dialog: {
-          id: "block-code",
+          id: "quicklink",
           fields: [
-            { name: "lang", type: "text", required: false },
-            { name: "content", type: "textarea", required: true }
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "url",
+              type: "url",
+              required: true
+            }
           ]
         }
       },
       {
-        id: "fenced-code",
-        glyph: "```",
-        labelKey: "button.fencedCode",
-        titleKey: "button.fencedCode.title",
-        icon: null,
-        group: "block",
-        menu: null,
+        id: "wikilink",
+        glyph: "[[",
+        labelKey: "button.wikilink",
+        titleKey: "button.wikilink.title",
+        icon: "icons-svg/World link.svg",
         type: "dialog",
-        syntax: ["fenced-code"],
+        syntax: [
+          "phrase/wikilink"
+        ],
         enabled: true,
         insert: {
-          template: "```{lang}\n{content}\n```"
+          template: "[{text} | {url}]"
         },
         dialog: {
-          id: "fenced-code",
+          id: "wikilink",
           fields: [
-            { name: "lang", type: "text", required: false },
-            { name: "content", type: "textarea", required: true }
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "url",
+              type: "url",
+              required: true
+            }
           ]
         }
       },
       {
-        id: "block-div",
-        glyph: "\u25A1",
-        labelKey: "button.blockDiv",
-        titleKey: "button.blockDiv.title",
-        icon: null,
-        group: "block",
-        menu: null,
+        id: "markdown-link",
+        glyph: "[]",
+        labelKey: "button.markdownLink",
+        titleKey: "button.markdownLink.title",
+        icon: "icons-svg/Link go.svg",
         type: "dialog",
-        syntax: ["block/div"],
+        syntax: [
+          "phrase/markdown"
+        ],
         enabled: true,
         insert: {
-          template: "/--div .[{modifier}]\n{content}\n\\--"
+          template: "[{text}]({url})"
         },
         dialog: {
-          id: "block-div",
+          id: "markdown-link",
           fields: [
-            { name: "modifier", type: "text", required: false },
-            { name: "content", type: "textarea", required: true }
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "url",
+              type: "url",
+              required: true
+            }
           ]
         }
       },
       {
-        id: "block-html",
-        glyph: null,
-        labelKey: "button.blockHtml",
-        titleKey: "button.blockHtml.title",
-        icon: null,
-        group: "block",
-        menu: null,
+        id: "reference-link",
+        glyph: "[^]",
+        labelKey: "button.referenceLink",
+        titleKey: "button.referenceLink.title",
+        icon: "icons-svg/Anchor.svg",
         type: "dialog",
-        syntax: ["block/html"],
-        enabled: false,
-        insert: {
-          template: "/--html\n{content}\n\\--"
-        },
-        dialog: {
-          id: "block-html",
-          fields: [
-            { name: "content", type: "textarea", required: true }
-          ]
-        }
-      },
-      {
-        id: "block-text",
-        glyph: "\xB6",
-        labelKey: "button.blockText",
-        titleKey: "button.blockText.title",
-        icon: null,
-        group: "block",
-        menu: null,
-        type: "dialog",
-        syntax: ["block/text"],
+        syntax: [
+          "phrase/link",
+          "link/reference"
+        ],
         enabled: true,
         insert: {
-          template: "/--text\n{content}\n\\--"
+          template: '"{text}":[{reference}]'
         },
         dialog: {
-          id: "block-text",
+          id: "reference-link",
           fields: [
-            { name: "content", type: "textarea", required: true }
-          ]
-        }
-      },
-      {
-        id: "block-comment",
-        glyph: "\u25A8",
-        labelKey: "button.blockComment",
-        titleKey: "button.blockComment.title",
-        icon: null,
-        group: "block",
-        menu: null,
-        type: "dialog",
-        syntax: ["block/comment"],
-        enabled: true,
-        insert: {
-          template: "/--comment\n{content}\n\\--"
-        },
-        dialog: {
-          id: "block-comment",
-          fields: [
-            { name: "content", type: "textarea", required: true }
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "reference",
+              type: "text",
+              required: true
+            }
           ]
         }
       },
@@ -783,11 +590,11 @@
         glyph: "\u25A3",
         labelKey: "button.image",
         titleKey: "button.image.title",
-        icon: "image.png",
-        group: "media",
-        menu: null,
+        icon: "icons-svg/Picture.svg",
         type: "dialog",
-        syntax: ["image"],
+        syntax: [
+          "image"
+        ],
         enabled: true,
         insert: {
           template: "[* {url}{align} *]"
@@ -795,16 +602,33 @@
         dialog: {
           id: "image",
           fields: [
-            { name: "url", type: "url", required: true },
-            { name: "alt", type: "text", required: false },
+            {
+              name: "url",
+              type: "url",
+              required: true
+            },
+            {
+              name: "alt",
+              type: "text",
+              required: false
+            },
             {
               name: "align",
               type: "select",
               required: false,
               options: [
-                { value: "", labelKey: "image.align.none" },
-                { value: " <", labelKey: "image.align.left" },
-                { value: " >", labelKey: "image.align.right" }
+                {
+                  value: "",
+                  labelKey: "image.align.none"
+                },
+                {
+                  value: " <",
+                  labelKey: "image.align.left"
+                },
+                {
+                  value: " >",
+                  labelKey: "image.align.right"
+                }
               ]
             }
           ]
@@ -815,11 +639,12 @@
         glyph: "\u25A7",
         labelKey: "button.imageReference",
         titleKey: "button.imageReference.title",
-        icon: null,
-        group: "media",
-        menu: null,
+        icon: "icons-svg/Picture link.svg",
         type: "dialog",
-        syntax: ["image/definition"],
+        syntax: [
+          "image",
+          "image/definition"
+        ],
         enabled: true,
         insert: {
           template: "[* {reference} *]\n\n[* {reference} *]: {url}"
@@ -827,23 +652,585 @@
         dialog: {
           id: "image-reference",
           fields: [
-            { name: "reference", type: "text", required: true },
-            { name: "url", type: "url", required: true }
+            {
+              name: "reference",
+              type: "text",
+              required: true
+            },
+            {
+              name: "url",
+              type: "url",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "table",
+        glyph: "\u25A6",
+        labelKey: "button.table",
+        titleKey: "button.table.title",
+        icon: "icons-svg/Table.svg",
+        type: "dialog",
+        syntax: [
+          "table"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "{rows}"
+        },
+        dialog: {
+          id: "table",
+          fields: [
+            {
+              name: "rows",
+              type: "number",
+              required: true,
+              min: 1
+            },
+            {
+              name: "cols",
+              type: "number",
+              required: true,
+              min: 1
+            },
+            {
+              name: "header",
+              type: "checkbox",
+              required: false
+            }
+          ]
+        }
+      },
+      {
+        id: "block-div",
+        glyph: "\u25A1",
+        labelKey: "button.blockDiv",
+        titleKey: "button.blockDiv.title",
+        icon: "icons-svg/Layout.svg",
+        type: "dialog",
+        syntax: [
+          "blocks",
+          "block/div"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "/--div .[{modifier}]\n{content}\n\\--"
+        },
+        dialog: {
+          id: "block-div",
+          fields: [
+            {
+              name: "modifier",
+              type: "text",
+              required: false
+            },
+            {
+              name: "content",
+              type: "textarea",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "block-html",
+        glyph: null,
+        labelKey: "button.blockHtml",
+        titleKey: "button.blockHtml.title",
+        icon: "icons-svg/HTML.svg",
+        type: "dialog",
+        syntax: [
+          "blocks",
+          "block/html"
+        ],
+        enabled: false,
+        block: true,
+        insert: {
+          template: "/--html\n{content}\n\\--"
+        },
+        dialog: {
+          id: "block-html",
+          fields: [
+            {
+              name: "content",
+              type: "textarea",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "blockquote",
+        glyph: "\u275E",
+        labelKey: "button.blockquote",
+        titleKey: "button.blockquote.title",
+        icon: "icons-svg/Comment.svg",
+        type: "wrap",
+        syntax: [
+          "blockquote"
+        ],
+        enabled: true,
+        insert: {
+          before: "> ",
+          after: "",
+          placeholder: "text"
+        }
+      },
+      {
+        id: "block-text",
+        glyph: "\xB6",
+        labelKey: "button.blockText",
+        titleKey: "button.blockText.title",
+        icon: "icons-svg/Page white text.svg",
+        type: "dialog",
+        syntax: [
+          "blocks",
+          "block/text"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "/--text\n{content}\n\\--"
+        },
+        dialog: {
+          id: "block-text",
+          fields: [
+            {
+              name: "content",
+              type: "textarea",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "block-comment",
+        glyph: "\u25A8",
+        labelKey: "button.blockComment",
+        titleKey: "button.blockComment.title",
+        icon: "icons-svg/Lightbulb.svg",
+        type: "dialog",
+        syntax: [
+          "blocks",
+          "block/comment"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "/--comment\n{content}\n\\--"
+        },
+        dialog: {
+          id: "block-comment",
+          fields: [
+            {
+              name: "content",
+              type: "textarea",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "block-code",
+        glyph: "{}",
+        labelKey: "button.blockCode",
+        titleKey: "button.blockCode.title",
+        icon: "icons-svg/Script.svg",
+        type: "dialog",
+        syntax: [
+          "blocks",
+          "block/code"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "/--code {lang}\n{content}\n\\--"
+        },
+        dialog: {
+          id: "block-code",
+          fields: [
+            {
+              name: "lang",
+              type: "text",
+              required: false
+            },
+            {
+              name: "content",
+              type: "textarea",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "fenced-code",
+        glyph: "```",
+        labelKey: "button.fencedCode",
+        titleKey: "button.fencedCode.title",
+        icon: "icons-svg/Script code.svg",
+        type: "dialog",
+        syntax: [
+          "fenced-code"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "```{lang}\n{content}\n```"
+        },
+        dialog: {
+          id: "fenced-code",
+          fields: [
+            {
+              name: "lang",
+              type: "text",
+              required: false
+            },
+            {
+              name: "content",
+              type: "textarea",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "inline-code",
+        glyph: "\u2039\u203A",
+        labelKey: "button.inlineCode",
+        titleKey: "button.inlineCode.title",
+        icon: "icons-svg/Page white code.svg",
+        type: "wrap",
+        syntax: [
+          "phrase/code"
+        ],
+        enabled: true,
+        insert: {
+          before: "`",
+          after: "`",
+          placeholder: "code"
+        }
+      },
+      {
+        id: "superscript",
+        glyph: "x\xB2",
+        labelKey: "button.superscript",
+        titleKey: "button.superscript.title",
+        icon: "icons-svg/Text superscript.svg",
+        type: "wrap",
+        syntax: [
+          "phrase/sup"
+        ],
+        enabled: true,
+        insert: {
+          before: "^^",
+          after: "^^",
+          placeholder: "text"
+        }
+      },
+      {
+        id: "subscript",
+        glyph: "x\u2082",
+        labelKey: "button.subscript",
+        titleKey: "button.subscript.title",
+        icon: "icons-svg/Text subscript.svg",
+        type: "wrap",
+        syntax: [
+          "phrase/sub"
+        ],
+        enabled: true,
+        insert: {
+          before: "__",
+          after: "__",
+          placeholder: "text"
+        }
+      },
+      {
+        id: "deleted",
+        glyph: "S",
+        labelKey: "button.deleted",
+        titleKey: "button.deleted.title",
+        icon: "icons-svg/Text strikethrough.svg",
+        type: "wrap",
+        syntax: [
+          "phrase/del"
+        ],
+        enabled: true,
+        insert: {
+          before: "--",
+          after: "--",
+          placeholder: "text"
+        }
+      },
+      {
+        id: "acronym",
+        glyph: "ABC",
+        labelKey: "button.acronym",
+        titleKey: "button.acronym.title",
+        icon: "icons-svg/Text smallcaps.svg",
+        type: "dialog",
+        syntax: [
+          "phrase/acronym"
+        ],
+        enabled: true,
+        insert: {
+          template: '"{text}"(({title}))'
+        },
+        dialog: {
+          id: "acronym",
+          fields: [
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "title",
+              type: "text",
+              required: true
+            }
+          ]
+        }
+      },
+      {
+        id: "horizline",
+        glyph: "\u2014",
+        labelKey: "button.horizline",
+        titleKey: "button.horizline.title",
+        icon: "icons-svg/Text horizontalrule.svg",
+        type: "insert",
+        syntax: [
+          "horizline"
+        ],
+        enabled: true,
+        insert: {
+          before: "\n---\n",
+          after: ""
+        }
+      },
+      {
+        id: "notexy",
+        glyph: "''",
+        labelKey: "button.notexy",
+        titleKey: "button.notexy.title",
+        icon: "icons-svg/Pencil.svg",
+        type: "wrap",
+        syntax: [
+          "phrase/notexy"
+        ],
+        enabled: true,
+        insert: {
+          before: "''",
+          after: "''",
+          placeholder: "text"
+        }
+      },
+      {
+        id: "heading-surrounded",
+        glyph: "#H",
+        labelKey: "button.headingSurrounded",
+        titleKey: "button.headingSurrounded.title",
+        icon: null,
+        type: "dialog",
+        syntax: [
+          "heading/surrounded"
+        ],
+        enabled: true,
+        block: true,
+        insert: {
+          template: "{level} {text}"
+        },
+        dialog: {
+          id: "heading-surrounded",
+          fields: [
+            {
+              name: "text",
+              type: "text",
+              required: true
+            },
+            {
+              name: "level",
+              type: "select",
+              required: true,
+              options: [
+                {
+                  value: "#######",
+                  labelKey: "heading.hash.1"
+                },
+                {
+                  value: "######",
+                  labelKey: "heading.hash.2"
+                },
+                {
+                  value: "#####",
+                  labelKey: "heading.hash.3"
+                },
+                {
+                  value: "####",
+                  labelKey: "heading.hash.4"
+                },
+                {
+                  value: "###",
+                  labelKey: "heading.hash.5"
+                },
+                {
+                  value: "##",
+                  labelKey: "heading.hash.6"
+                }
+              ]
+            }
           ]
         }
       }
     ],
-    groups: [
-      { id: "format", labelKey: "group.format" },
-      { id: "links", labelKey: "group.links" },
-      { id: "block", labelKey: "group.block" },
-      { id: "media", labelKey: "group.media" }
-    ],
-    menus: [
-      { id: "more-format", labelKey: "menu.moreFormat" },
-      { id: "more-links", labelKey: "menu.moreLinks" },
-      { id: "headings", labelKey: "menu.headings" },
-      { id: "lists", labelKey: "menu.lists" }
+    layout: [
+      {
+        type: "button",
+        id: "h1"
+      },
+      {
+        type: "button",
+        id: "h2"
+      },
+      {
+        type: "button",
+        id: "h3"
+      },
+      {
+        type: "button",
+        id: "h4"
+      },
+      {
+        type: "separator"
+      },
+      {
+        type: "button",
+        id: "bold"
+      },
+      {
+        type: "button",
+        id: "italic"
+      },
+      {
+        type: "button",
+        id: "bold-italic"
+      },
+      {
+        type: "submenu",
+        labelKey: "submenu.format",
+        items: [
+          "inserted",
+          "span",
+          "inline-quote"
+        ]
+      },
+      {
+        type: "separator"
+      },
+      {
+        type: "button",
+        id: "list-bullet"
+      },
+      {
+        type: "button",
+        id: "list-decimal"
+      },
+      {
+        type: "submenu",
+        labelKey: "submenu.lists",
+        items: [
+          "list-alpha",
+          "list-roman",
+          "list-definition"
+        ]
+      },
+      {
+        type: "separator"
+      },
+      {
+        type: "label",
+        labelKey: "toolbar.insert"
+      },
+      {
+        type: "button",
+        id: "link"
+      },
+      {
+        type: "submenu",
+        labelKey: "submenu.links",
+        items: [
+          "quicklink",
+          "wikilink",
+          "markdown-link",
+          "reference-link"
+        ]
+      },
+      {
+        type: "button",
+        id: "image"
+      },
+      {
+        type: "button",
+        id: "image-reference"
+      },
+      {
+        type: "button",
+        id: "table"
+      },
+      {
+        type: "separator"
+      },
+      {
+        type: "button",
+        id: "block-div"
+      },
+      {
+        type: "submenu",
+        labelKey: "submenu.blocks",
+        items: [
+          "block-html",
+          "blockquote",
+          "block-text",
+          "block-comment"
+        ]
+      },
+      {
+        type: "separator"
+      },
+      {
+        type: "button",
+        id: "block-code"
+      },
+      {
+        type: "button",
+        id: "fenced-code"
+      },
+      {
+        type: "button",
+        id: "inline-code"
+      },
+      {
+        type: "separator"
+      },
+      {
+        type: "label",
+        labelKey: "toolbar.other"
+      },
+      {
+        type: "submenu",
+        labelKey: "submenu.other",
+        items: [
+          "superscript",
+          "subscript",
+          "deleted",
+          "acronym",
+          "horizline",
+          "notexy",
+          "heading-surrounded"
+        ]
+      }
     ]
   };
 
@@ -884,10 +1271,20 @@
       "button.markdownLink.title": "Odkaz ve stylu Markdownu ([text](URL))",
       "button.referenceLink": "Referen\u010Dn\xED odkaz",
       "button.referenceLink.title": "Odkaz na referenci",
+      "button.headingLevel": "Nadpis H{level}",
+      "button.headingLevel.title": "Nadpis H{level} (podtr\u017Een\xFD z\xE1pis)",
+      "button.h1": "Nejv\u011Bt\u0161\xED nadpis",
+      "button.h1.title": "Nejv\u011Bt\u0161\xED nadpis (text a podtr\u017Een\xED ###)",
+      "button.h2": "Velk\xFD nadpis",
+      "button.h2.title": "Velk\xFD nadpis (text a podtr\u017Een\xED ***)",
+      "button.h3": "St\u0159edn\xED nadpis",
+      "button.h3.title": "St\u0159edn\xED nadpis (text a podtr\u017Een\xED ===)",
+      "button.h4": "Nejmen\u0161\xED nadpis",
+      "button.h4.title": "Nejmen\u0161\xED nadpis (text a podtr\u017Een\xED ---)",
       "button.headingUnderlined": "Podtr\u017Een\xFD nadpis",
       "button.headingUnderlined.title": "Nadpis podtr\u017Een\xFD (H1 ===)",
       "button.headingSurrounded": "Ohrani\u010Den\xFD nadpis",
-      "button.headingSurrounded.title": "Nadpis ohrani\u010Den\xFD (==== H1)",
+      "button.headingSurrounded.title": "Nadpis ohrani\u010Den\xFD (hash na za\u010D\xE1tku \u0159\xE1dku)",
       "button.listBullet": "Odr\xE1\u017Ekov\xFD seznam",
       "button.listBullet.title": "Odr\xE1\u017Ekov\xFD seznam (- polo\u017Eka)",
       "button.listDecimal": "\u010C\xEDslovan\xFD seznam",
@@ -931,6 +1328,19 @@
       "heading.level.1": "\xDArove\u0148 1 (H1)",
       "heading.level.2": "\xDArove\u0148 2 (H2)",
       "heading.level.3": "\xDArove\u0148 3 (H3)",
+      "heading.hash.1": "7 #",
+      "heading.hash.2": "6 #",
+      "heading.hash.3": "5 #",
+      "heading.hash.4": "4 #",
+      "heading.hash.5": "3 #",
+      "heading.hash.6": "2 #",
+      "toolbar.insert": "Vlo\u017Eit",
+      "toolbar.other": "Ostatn\xED",
+      "submenu.format": "Dal\u0161\xED form\xE1tov\xE1n\xED",
+      "submenu.links": "Dal\u0161\xED odkazy",
+      "submenu.lists": "Dal\u0161\xED seznamy",
+      "submenu.blocks": "Dal\u0161\xED bloky",
+      "submenu.other": "Ostatn\xED n\xE1stroje",
       "image.align.none": "Bez obt\xE9k\xE1n\xED",
       "image.align.left": "Obt\xE9kat vlevo",
       "image.align.right": "Obt\xE9kat vpravo",
@@ -968,6 +1378,7 @@
       "dialog.image.title": "Obr\xE1zek",
       "dialog.span.title": "Text s vlastn\xEDm stylem",
       "errors.title": "Chyby a varov\xE1n\xED",
+      "errors.serverCapDocs": "Jak funguje serverov\xFD strop",
       "errors.empty": "\u017D\xE1dn\xE9 chyby.",
       "errors.error": "Chyba",
       "errors.warning": "Varov\xE1n\xED",
@@ -1018,7 +1429,7 @@
       "message.INVALID_HTML_POLICY_ITEM": "{path} sm\xED obsahovat jen \u0159et\u011Bzce.",
       "message.SERVER_RESTRICTED_SYNTAX": "Syntaxe \u201E{syntax}\u201C nen\xED povolena konfigurac\xED serveru.",
       "message.SERVER_FORCED_CONFIG": "config.{option} byla p\u0159eps\xE1na konfigurac\xED serveru.",
-      "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} byla omezena konfigurac\xED serveru.",
+      "message.SERVER_RESTRICTED_HTML_POLICY": "Server omezil HTML v\xFDstup (htmlPolicy.{option}); povolen\xE9 syntaxe Texy to nem\u011Bn\xED.",
       "message.unknown-syntax": "Syntaxe \u201E{syntax}\u201C je povolena v nastaven\xED Texy, ale Texyla ji nezn\xE1. Z bezpe\u010Dnostn\xEDch d\u016Fvod\u016F byla ignorov\xE1na.",
       "message.INVALID_REQUEST.empty_body": "T\u011Blo po\u017Eadavku je pr\xE1zdn\xE9.",
       "message.INVALID_REQUEST.not_object": "Po\u017Eadavek mus\xED b\xFDt objekt JSON.",
@@ -1060,10 +1471,20 @@
       "button.markdownLink.title": "Markdown style link ([text](URL))",
       "button.referenceLink": "Reference link",
       "button.referenceLink.title": "Link to a reference",
+      "button.headingLevel": "Heading H{level}",
+      "button.headingLevel.title": "Heading H{level} (underlined)",
+      "button.h1": "The biggest heading",
+      "button.h1.title": "The biggest heading (text and ### underline)",
+      "button.h2": "Big heading",
+      "button.h2.title": "Big heading (text and *** underline)",
+      "button.h3": "Medium heading",
+      "button.h3.title": "Medium heading (text and === underline)",
+      "button.h4": "The smallest heading",
+      "button.h4.title": "The smallest heading (text and --- underline)",
       "button.headingUnderlined": "Underlined heading",
       "button.headingUnderlined.title": "Heading underlined (H1 ===)",
       "button.headingSurrounded": "Surrounded heading",
-      "button.headingSurrounded.title": "Heading surrounded (==== H1)",
+      "button.headingSurrounded.title": "Heading surrounded (hashes at line start)",
       "button.listBullet": "Bullet list",
       "button.listBullet.title": "Bullet list (- item)",
       "button.listDecimal": "Numbered list",
@@ -1107,6 +1528,19 @@
       "heading.level.1": "Level 1 (H1)",
       "heading.level.2": "Level 2 (H2)",
       "heading.level.3": "Level 3 (H3)",
+      "heading.hash.1": "7 #",
+      "heading.hash.2": "6 #",
+      "heading.hash.3": "5 #",
+      "heading.hash.4": "4 #",
+      "heading.hash.5": "3 #",
+      "heading.hash.6": "2 #",
+      "toolbar.insert": "Insert",
+      "toolbar.other": "Other",
+      "submenu.format": "More formatting",
+      "submenu.links": "More links",
+      "submenu.lists": "More lists",
+      "submenu.blocks": "More blocks",
+      "submenu.other": "Other tools",
       "image.align.none": "No float",
       "image.align.left": "Float left",
       "image.align.right": "Float right",
@@ -1144,6 +1578,7 @@
       "dialog.image.title": "Image",
       "dialog.span.title": "Text with a custom style",
       "errors.title": "Errors and warnings",
+      "errors.serverCapDocs": "How the server ceiling works",
       "errors.empty": "No errors.",
       "errors.error": "Error",
       "errors.warning": "Warning",
@@ -1194,7 +1629,7 @@
       "message.INVALID_HTML_POLICY_ITEM": "{path} must contain only strings.",
       "message.SERVER_RESTRICTED_SYNTAX": 'Syntax "{syntax}" is not allowed by the server configuration.',
       "message.SERVER_FORCED_CONFIG": "config.{option} was overridden by the server configuration.",
-      "message.SERVER_RESTRICTED_HTML_POLICY": "htmlPolicy.{option} was restricted by the server configuration.",
+      "message.SERVER_RESTRICTED_HTML_POLICY": "The server restricted the HTML output (htmlPolicy.{option}); the allowed Texy syntaxes are unchanged.",
       "message.unknown-syntax": 'Syntax "{syntax}" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.',
       "message.INVALID_REQUEST.empty_body": "The request body is empty.",
       "message.INVALID_REQUEST.not_object": "The request must be a JSON object.",
@@ -1204,23 +1639,18 @@
   };
 
   // Texyla/Js/button-registry.ts
-  var cachedButtons = null;
-  var cachedGroups = null;
-  var cachedMenus = null;
-  function getButtons() {
-    if (cachedButtons !== null) return cachedButtons;
-    cachedButtons = validateButtons(button_map_default.buttons);
-    return cachedButtons;
+  var cachedMap = null;
+  function getToolbarMap(override) {
+    if (override !== void 0 && override !== null) {
+      return validateToolbarMap(override);
+    }
+    if (cachedMap === null) {
+      cachedMap = validateToolbarMap(toolbar_default);
+    }
+    return cachedMap;
   }
-  function getGroups() {
-    if (cachedGroups !== null) return cachedGroups;
-    cachedGroups = validateGroups(button_map_default.groups);
-    return cachedGroups;
-  }
-  function getMenus() {
-    if (cachedMenus !== null) return cachedMenus;
-    cachedMenus = validateMenus(button_map_default.menus);
-    return cachedMenus;
+  function getButtons(override) {
+    return getToolbarMap(override).buttons;
   }
   var DEFAULT_LANGUAGE = "cs";
   function getAvailableLanguages() {
@@ -1257,46 +1687,76 @@
     });
     return unresolved ? fallback : text;
   }
-  function getAvailableButtons(allowedSyntax, enabledOnly = true) {
-    return getButtons().filter((btn) => {
-      if (enabledOnly && !btn.enabled) return false;
-      if (btn.syntax) {
-        return btn.syntax.every((s) => allowedSyntax.includes(s));
-      }
-      if (btn.syntaxAny) {
-        return btn.syntaxAny.some((s) => allowedSyntax.includes(s));
-      }
-      return true;
-    });
+  function isButtonAvailable(button, allowedSyntax, enabledOnly = true) {
+    if (enabledOnly && !button.enabled) return false;
+    if (button.syntax !== void 0) {
+      return button.syntax.every((s) => allowedSyntax.includes(s));
+    }
+    if (button.syntaxAny !== void 0) {
+      return button.syntaxAny.some((s) => allowedSyntax.includes(s));
+    }
+    return true;
+  }
+  function getAvailableButtons(allowedSyntax, enabledOnly = true, override) {
+    return getButtons(override).filter(
+      (btn) => isButtonAvailable(btn, allowedSyntax, enabledOnly)
+    );
+  }
+  function validateToolbarMap(value) {
+    if (!isObject(value)) {
+      throw new Error("Texyla: toolbar.json mus\xED b\xFDt objekt.");
+    }
+    const buttons = validateButtons(value.buttons);
+    const byId = new Map(buttons.map((button) => [button.id, button]));
+    const layout = validateLayout(value.layout, byId);
+    return { buttons, layout };
   }
   function validateButtons(value) {
     if (!Array.isArray(value)) {
-      throw new Error("Texyla: button-map.json: buttons mus\xED b\xFDt pole.");
+      throw new Error("Texyla: toolbar.json: buttons mus\xED b\xFDt pole.");
     }
     const result = [];
+    const seen = /* @__PURE__ */ new Set();
     for (let i = 0; i < value.length; i++) {
       const item = value[i];
       if (!isObject(item)) {
-        throw new Error(`Texyla: button-map.json: buttons[${i}] mus\xED b\xFDt objekt.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${i}] mus\xED b\xFDt objekt.`);
       }
-      if (typeof item.id !== "string") {
-        throw new Error(`Texyla: button-map.json: buttons[${i}].id mus\xED b\xFDt \u0159et\u011Bzec.`);
+      if (typeof item.id !== "string" || item.id === "") {
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].id mus\xED b\xFDt nepr\xE1zdn\xFD \u0159et\u011Bzec.`);
       }
+      if (seen.has(item.id)) {
+        throw new Error(`Texyla: toolbar.json: tla\u010D\xEDtko "${item.id}" je v map\u011B dvakr\xE1t.`);
+      }
+      seen.add(item.id);
       if (typeof item.labelKey !== "string") {
-        throw new Error(`Texyla: button-map.json: buttons[${i}].labelKey mus\xED b\xFDt \u0159et\u011Bzec.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].labelKey mus\xED b\xFDt \u0159et\u011Bzec.`);
       }
       if (typeof item.titleKey !== "string") {
-        throw new Error(`Texyla: button-map.json: buttons[${i}].titleKey mus\xED b\xFDt \u0159et\u011Bzec.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].titleKey mus\xED b\xFDt \u0159et\u011Bzec.`);
+      }
+      if (item.icon !== null && (typeof item.icon !== "string" || item.icon === "")) {
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].icon mus\xED b\xFDt nepr\xE1zdn\xFD \u0159et\u011Bzec nebo null.`);
       }
       if (typeof item.enabled !== "boolean") {
-        throw new Error(`Texyla: button-map.json: buttons[${i}].enabled mus\xED b\xFDt boolean.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].enabled mus\xED b\xFDt boolean.`);
+      }
+      if (item.block !== void 0 && typeof item.block !== "boolean") {
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].block mus\xED b\xFDt boolean.`);
+      }
+      if (item.headingSlot !== void 0 && (typeof item.headingSlot !== "number" || !Number.isInteger(item.headingSlot) || item.headingSlot < 1 || item.headingSlot > 4)) {
+        throw new Error(
+          `Texyla: toolbar.json: buttons[${i}].headingSlot mus\xED b\xFDt cel\xE9 \u010D\xEDslo 1\u20134.`
+        );
       }
       if (item.type !== "wrap" && item.type !== "insert" && item.type !== "dialog") {
-        throw new Error(`Texyla: button-map.json: buttons[${i}].type m\xE1 neplatnou hodnotu.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].type m\xE1 neplatnou hodnotu.`);
       }
       if (item.glyph !== void 0 && item.glyph !== null && typeof item.glyph !== "string") {
-        throw new Error(`Texyla: button-map.json: buttons[${i}].glyph mus\xED b\xFDt \u0159et\u011Bzec nebo null.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${i}].glyph mus\xED b\xFDt \u0159et\u011Bzec nebo null.`);
       }
+      validateSyntaxRule(item.syntax, `buttons[${i}].syntax`);
+      validateSyntaxRule(item.syntaxAny, `buttons[${i}].syntaxAny`);
       if (item.type === "dialog") {
         validateDialog(item.dialog, i);
       }
@@ -1307,71 +1767,112 @@
     }
     return result;
   }
-  function validateGroups(value) {
-    if (!Array.isArray(value)) {
-      throw new Error("Texyla: button-map.json: groups mus\xED b\xFDt pole.");
+  function validateSyntaxRule(value, path) {
+    if (value === void 0) return;
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new Error(`Texyla: toolbar.json: ${path} mus\xED b\xFDt nepr\xE1zdn\xE9 pole \u0159et\u011Bzc\u016F.`);
+    }
+    for (const item of value) {
+      if (typeof item !== "string" || item === "") {
+        throw new Error(`Texyla: toolbar.json: ${path} sm\xED obsahovat jen nepr\xE1zdn\xE9 \u0159et\u011Bzce.`);
+      }
+    }
+  }
+  function validateLayout(value, byId) {
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new Error("Texyla: toolbar.json: layout mus\xED b\xFDt nepr\xE1zdn\xE9 pole.");
     }
     const result = [];
     for (let i = 0; i < value.length; i++) {
       const item = value[i];
       if (!isObject(item)) {
-        throw new Error(`Texyla: button-map.json: groups[${i}] mus\xED b\xFDt objekt.`);
+        throw new Error(`Texyla: toolbar.json: layout[${i}] mus\xED b\xFDt objekt.`);
       }
-      if (typeof item.id !== "string" || typeof item.labelKey !== "string") {
-        throw new Error(`Texyla: button-map.json: groups[${i}] mus\xED m\xEDt id a labelKey.`);
+      switch (item.type) {
+        case "button":
+          requireButtonReference(item.id, `layout[${i}].id`, byId);
+          result.push({ type: "button", id: item.id });
+          break;
+        case "separator":
+          result.push({ type: "separator" });
+          break;
+        case "label":
+          requireNonEmptyString(item.labelKey, `layout[${i}].labelKey`);
+          result.push({ type: "label", labelKey: item.labelKey });
+          break;
+        case "submenu": {
+          requireNonEmptyString(item.labelKey, `layout[${i}].labelKey`);
+          if (!Array.isArray(item.items) || item.items.length === 0) {
+            throw new Error(`Texyla: toolbar.json: layout[${i}].items mus\xED b\xFDt nepr\xE1zdn\xE9 pole.`);
+          }
+          const ids = [];
+          const seen = /* @__PURE__ */ new Set();
+          for (let j = 0; j < item.items.length; j++) {
+            const id = item.items[j];
+            requireButtonReference(id, `layout[${i}].items[${j}]`, byId);
+            if (seen.has(id)) {
+              throw new Error(`Texyla: toolbar.json: layout[${i}] obsahuje tla\u010D\xEDtko "${id}" dvakr\xE1t.`);
+            }
+            seen.add(id);
+            ids.push(id);
+          }
+          result.push({
+            type: "submenu",
+            labelKey: item.labelKey,
+            items: ids
+          });
+          break;
+        }
+        default:
+          throw new Error(`Texyla: toolbar.json: layout[${i}].type m\xE1 neplatnou hodnotu.`);
       }
-      result.push(item);
     }
     return result;
   }
-  function validateMenus(value) {
-    if (!Array.isArray(value)) {
-      throw new Error("Texyla: button-map.json: menus mus\xED b\xFDt pole.");
+  function requireButtonReference(value, path, byId) {
+    if (typeof value !== "string" || value === "") {
+      throw new Error(`Texyla: toolbar.json: ${path} mus\xED b\xFDt nepr\xE1zdn\xFD \u0159et\u011Bzec.`);
     }
-    const result = [];
-    for (let i = 0; i < value.length; i++) {
-      const item = value[i];
-      if (!isObject(item)) {
-        throw new Error(`Texyla: button-map.json: menus[${i}] mus\xED b\xFDt objekt.`);
-      }
-      if (typeof item.id !== "string" || typeof item.labelKey !== "string") {
-        throw new Error(`Texyla: button-map.json: menus[${i}] mus\xED m\xEDt id a labelKey.`);
-      }
-      result.push(item);
+    if (!byId.has(value)) {
+      throw new Error(`Texyla: toolbar.json: ${path} odkazuje na nezn\xE1m\xE9 tla\u010D\xEDtko "${value}".`);
     }
-    return result;
+  }
+  function requireNonEmptyString(value, path) {
+    if (typeof value !== "string" || value === "") {
+      throw new Error(`Texyla: toolbar.json: ${path} mus\xED b\xFDt nepr\xE1zdn\xFD \u0159et\u011Bzec.`);
+    }
   }
   function validateDialog(value, index) {
     if (!isObject(value)) {
-      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog mus\xED b\xFDt objekt.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog mus\xED b\xFDt objekt.`);
     }
     if (typeof value.id !== "string" || value.id === "") {
-      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.id mus\xED b\xFDt nepr\xE1zdn\xFD \u0159et\u011Bzec.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.id mus\xED b\xFDt nepr\xE1zdn\xFD \u0159et\u011Bzec.`);
     }
     if (!Array.isArray(value.fields) || value.fields.length === 0) {
-      throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields mus\xED b\xFDt nepr\xE1zdn\xE9 pole.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields mus\xED b\xFDt nepr\xE1zdn\xE9 pole.`);
     }
     const types = ["text", "url", "textarea", "number", "select", "checkbox"];
     for (const field of value.fields) {
       if (!isObject(field) || typeof field.name !== "string") {
-        throw new Error(`Texyla: button-map.json: buttons[${index}].dialog.fields obsahuje pole bez jm\xE9na.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields obsahuje pole bez jm\xE9na.`);
       }
       if (typeof field.type !== "string" || !types.includes(field.type)) {
-        throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" m\xE1 neplatn\xFD typ.`);
+        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 neplatn\xFD typ.`);
       }
       if (field.type === "select" && !Array.isArray(field.options)) {
-        throw new Error(`Texyla: button-map.json: pole dialogu "${field.name}" mus\xED m\xEDt options.`);
+        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" mus\xED m\xEDt options.`);
       }
     }
   }
   function validateInsert(value, index) {
     if (!isObject(value)) {
-      throw new Error(`Texyla: button-map.json: buttons[${index}].insert mus\xED b\xFDt objekt.`);
+      throw new Error(`Texyla: toolbar.json: buttons[${index}].insert mus\xED b\xFDt objekt.`);
     }
     for (const key of ["before", "after", "placeholder", "template"]) {
       const part = value[key];
       if (part !== void 0 && typeof part !== "string") {
-        throw new Error(`Texyla: button-map.json: buttons[${index}].insert.${key} mus\xED b\xFDt \u0159et\u011Bzec.`);
+        throw new Error(`Texyla: toolbar.json: buttons[${index}].insert.${key} mus\xED b\xFDt \u0159et\u011Bzec.`);
       }
     }
   }
@@ -1431,7 +1932,7 @@
 
   // Texyla/Js/dialog-forms.ts
   function isBlockDialog(button) {
-    return button.id === "table" || button.id === "block-code" || button.id.startsWith("heading-");
+    return button.block === true;
   }
   function initialDialogValues(button, selection) {
     const values = {};
@@ -1636,29 +2137,22 @@
   }
 
   // Texyla/Js/toolbar.ts
+  var toolbarCounter = 0;
   function buildToolbar(container, config, textarea, iconUrl2, dialogs, onError, language = DEFAULT_LANGUAGE) {
     const toolbar = document.createElement("div");
     toolbar.className = "texyla-toolbar";
     toolbar.setAttribute("role", "toolbar");
     const translations = getTranslations(language);
-    const groups = getGroups();
-    const buttons = getAvailableButtons(config.allowedSyntax);
-    const menus = /* @__PURE__ */ new Map();
-    for (const menu of getMenus()) {
-      menus.set(menu.id, menu);
-    }
-    const buttonsByGroup = /* @__PURE__ */ new Map();
-    for (const button of buttons) {
-      const list = buttonsByGroup.get(button.group) ?? [];
-      list.push(button);
-      buttonsByGroup.set(button.group, list);
-    }
+    const map = getToolbarMap(config.toolbar);
+    const available = getAvailableButtons(config.allowedSyntax, true, config.toolbar);
+    const headingTop = Math.min(6, Math.max(1, config.config.headingTop));
     const context = {
       textarea,
       translations,
       iconUrl: iconUrl2,
       dialogs,
-      onError
+      onError,
+      headingTop
     };
     const openMenus = /* @__PURE__ */ new Set();
     const registry = {
@@ -1676,37 +2170,31 @@
         }
       }
     };
-    let firstGroup = true;
-    for (const group of groups) {
-      const groupButtons = buttonsByGroup.get(group.id);
-      if (groupButtons === void 0 || groupButtons.length === 0) {
-        continue;
-      }
-      if (!firstGroup) {
-        toolbar.appendChild(buildSeparator());
-      }
-      firstGroup = false;
-      const renderedMenus = /* @__PURE__ */ new Set();
-      for (const button of groupButtons) {
-        if (button.menu !== null) {
-          const definition = menus.get(button.menu);
-          if (definition !== void 0) {
-            if (renderedMenus.has(button.menu)) {
-              continue;
-            }
-            renderedMenus.add(button.menu);
-            toolbar.appendChild(
-              buildMenu(
-                definition,
-                groupButtons.filter((item) => item.menu === button.menu),
-                context,
-                registry
-              )
-            );
-            continue;
-          }
-        }
-        toolbar.appendChild(buildButton(button, context));
+    let submenuCounter = 0;
+    const toolbarId = ++toolbarCounter;
+    const visible = buildVisibleItems(map, available, headingTop);
+    for (const item of visible) {
+      switch (item.type) {
+        case "button":
+          toolbar.appendChild(buildButton(item.button, context));
+          break;
+        case "submenu":
+          toolbar.appendChild(
+            buildSubmenu(
+              item.labelKey,
+              item.buttons,
+              context,
+              registry,
+              `texyla-submenu-${toolbarId}-${++submenuCounter}`
+            )
+          );
+          break;
+        case "label":
+          toolbar.appendChild(buildLabel(item.labelKey, context));
+          break;
+        case "separator":
+          toolbar.appendChild(buildSeparator());
+          break;
       }
     }
     const system = document.createElement("div");
@@ -1721,55 +2209,107 @@
       }
     };
   }
+  function buildVisibleItems(map, available, headingTop) {
+    const availableIds = new Set(available.map((button) => button.id));
+    const byId = new Map(map.buttons.map((button) => [button.id, button]));
+    const raw = [];
+    for (const item of map.layout) {
+      switch (item.type) {
+        case "button": {
+          const button = byId.get(item.id);
+          if (button !== void 0 && availableIds.has(button.id)) {
+            if (button.headingSlot !== void 0 && headingTop + button.headingSlot - 1 > 6) {
+              break;
+            }
+            raw.push({ type: "button", button });
+          }
+          break;
+        }
+        case "submenu": {
+          const buttons = item.items.map((id) => byId.get(id)).filter((button) => button !== void 0).filter((button) => availableIds.has(button.id));
+          if (buttons.length > 0) {
+            raw.push({ type: "submenu", labelKey: item.labelKey, buttons });
+          }
+          break;
+        }
+        case "label":
+          raw.push({ type: "label", labelKey: item.labelKey });
+          break;
+        case "separator":
+          raw.push({ type: "separator" });
+          break;
+      }
+    }
+    const withLabels = raw.filter((item, index) => {
+      if (item.type !== "label") return true;
+      for (let i = index + 1; i < raw.length; i++) {
+        const next = raw[i];
+        if (next === void 0 || next.type === "label") return false;
+        if (next.type === "button" || next.type === "submenu") return true;
+      }
+      return false;
+    });
+    const withoutSeparators = [];
+    for (const item of withLabels) {
+      if (item.type !== "separator") {
+        withoutSeparators.push(item);
+        continue;
+      }
+      const previous = withoutSeparators[withoutSeparators.length - 1];
+      if (previous !== void 0 && previous.type !== "separator" && previous.type !== "label") {
+        withoutSeparators.push(item);
+      }
+    }
+    while (withoutSeparators.length > 0 && withoutSeparators[withoutSeparators.length - 1]?.type === "separator") {
+      withoutSeparators.pop();
+    }
+    return withoutSeparators;
+  }
   function buildSeparator() {
     const separator = document.createElement("span");
     separator.className = "texyla-toolbar__separator";
     separator.setAttribute("aria-hidden", "true");
     return separator;
   }
-  function buildMenu(menu, items, context, registry) {
+  function buildLabel(labelKey, context) {
+    const label = document.createElement("span");
+    label.className = "texyla-toolbar__label";
+    label.textContent = context.translations[labelKey] ?? labelKey;
+    return label;
+  }
+  function buildSubmenu(labelKey, items, context, registry, panelId) {
     const wrapper = document.createElement("div");
-    wrapper.className = "texyla-toolbar__menu";
+    wrapper.className = "texyla-toolbar__submenu";
+    const title = context.translations[labelKey] ?? labelKey;
     const trigger = document.createElement("button");
     trigger.type = "button";
-    trigger.className = "texyla-toolbar__btn texyla-toolbar__btn--menu";
-    trigger.dataset.menuId = menu.id;
-    const title = context.translations[menu.labelKey] ?? menu.id;
+    trigger.className = "texyla-toolbar__btn texyla-toolbar__btn--submenu";
+    trigger.dataset.submenu = labelKey;
     trigger.title = title;
     trigger.setAttribute("aria-label", title);
-    trigger.setAttribute("aria-haspopup", "true");
+    trigger.setAttribute("aria-haspopup", "menu");
     trigger.setAttribute("aria-expanded", "false");
-    const first = items[0];
-    if (first !== void 0) {
-      const glyph = firstGlyph(first);
-      if (glyph !== null) {
-        const span = document.createElement("span");
-        span.className = "texyla-toolbar__glyph";
-        if ([...glyph].length > 1) {
-          span.classList.add("texyla-toolbar__glyph--wide");
-        }
-        span.setAttribute("aria-hidden", "true");
-        span.textContent = glyph;
-        trigger.appendChild(span);
-      } else if (typeof first.icon === "string" && first.icon !== "") {
-        const img = document.createElement("img");
-        img.src = context.iconUrl(first.icon);
-        img.alt = "";
-        img.className = "texyla-toolbar__icon";
-        trigger.appendChild(img);
-      }
-    }
-    const caret = document.createElement("span");
-    caret.className = "texyla-toolbar__caret";
-    caret.setAttribute("aria-hidden", "true");
-    caret.textContent = "\u25BE";
-    trigger.appendChild(caret);
+    trigger.setAttribute("aria-controls", panelId);
+    const arrow = document.createElement("span");
+    arrow.className = "texyla-toolbar__submenu-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "\u25BE";
+    trigger.appendChild(arrow);
     const panel = document.createElement("div");
     panel.className = "texyla-toolbar__menu-panel";
+    panel.id = panelId;
     panel.setAttribute("role", "menu");
     panel.hidden = true;
     let documentClick = null;
+    let closeTimer = null;
+    const clearCloseTimer = () => {
+      if (closeTimer !== null) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+    };
     const close = () => {
+      clearCloseTimer();
       if (panel.hidden) {
         return;
       }
@@ -1781,8 +2321,15 @@
         documentClick = null;
       }
     };
-    const open = () => {
+    const open = (focusFirst) => {
+      clearCloseTimer();
       registry.closeAll(close);
+      if (!panel.hidden) {
+        if (focusFirst) {
+          panel.querySelector(".texyla-toolbar__menu-item")?.focus();
+        }
+        return;
+      }
       panel.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       registry.add(close);
@@ -1792,10 +2339,13 @@
         }
       };
       document.addEventListener("click", documentClick);
-      const firstItem = panel.querySelector(
-        ".texyla-toolbar__menu-item"
-      );
-      firstItem?.focus();
+      if (focusFirst) {
+        panel.querySelector(".texyla-toolbar__menu-item")?.focus();
+      }
+    };
+    const scheduleClose = () => {
+      clearCloseTimer();
+      closeTimer = setTimeout(close, 250);
     };
     for (const item of items) {
       panel.appendChild(buildMenuItem(item, context, close));
@@ -1804,16 +2354,67 @@
       event.preventDefault();
       event.stopPropagation();
       if (panel.hidden) {
-        open();
+        open(false);
       } else {
         close();
       }
     });
-    panel.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        open(true);
+      } else if (event.key === "Escape") {
         event.preventDefault();
         close();
-        trigger.focus();
+      }
+    });
+    wrapper.addEventListener("mouseenter", () => {
+      if (panel.hidden) {
+        open(false);
+      } else {
+        clearCloseTimer();
+      }
+    });
+    wrapper.addEventListener("mouseleave", () => {
+      scheduleClose();
+    });
+    wrapper.addEventListener("focusout", (event) => {
+      const next = event.relatedTarget;
+      if (next === null || !wrapper.contains(next)) {
+        scheduleClose();
+      }
+    });
+    panel.addEventListener("keydown", (event) => {
+      const itemsInPanel = [
+        ...panel.querySelectorAll(".texyla-toolbar__menu-item")
+      ];
+      const current = document.activeElement;
+      const index = itemsInPanel.indexOf(current);
+      switch (event.key) {
+        case "Escape":
+          event.preventDefault();
+          close();
+          trigger.focus();
+          break;
+        case "ArrowDown":
+          event.preventDefault();
+          itemsInPanel[(index + 1) % itemsInPanel.length]?.focus();
+          break;
+        case "ArrowUp":
+          event.preventDefault();
+          itemsInPanel[index < 0 ? itemsInPanel.length - 1 : (index - 1 + itemsInPanel.length) % itemsInPanel.length]?.focus();
+          break;
+        case "Home":
+          event.preventDefault();
+          itemsInPanel[0]?.focus();
+          break;
+        case "End":
+          event.preventDefault();
+          itemsInPanel[itemsInPanel.length - 1]?.focus();
+          break;
+        case "Tab":
+          close();
+          break;
       }
     });
     wrapper.appendChild(trigger);
@@ -1826,16 +2427,32 @@
     item.className = "texyla-toolbar__menu-item";
     item.dataset.buttonId = button.id;
     item.setAttribute("role", "menuitem");
+    item.tabIndex = -1;
     const label = context.translations[button.labelKey] ?? button.id;
     const title = context.translations[button.titleKey] ?? label;
     item.title = title;
+    item.setAttribute("aria-label", title);
+    const hasIcon = typeof button.icon === "string" && button.icon !== "";
     const glyph = firstGlyph(button);
+    if (hasIcon) {
+      const img = document.createElement("img");
+      img.src = context.iconUrl(button.icon);
+      img.alt = "";
+      img.className = "texyla-toolbar__icon texyla-toolbar__menu-icon";
+      img.addEventListener("error", () => {
+        item.dataset.noIcon = "1";
+      });
+      item.appendChild(img);
+    }
     if (glyph !== null) {
       const span = document.createElement("span");
-      span.className = "texyla-toolbar__menu-glyph";
+      span.className = "texyla-toolbar__glyph texyla-toolbar__menu-glyph";
       span.setAttribute("aria-hidden", "true");
       span.textContent = glyph;
       item.appendChild(span);
+    }
+    if (!hasIcon) {
+      item.dataset.noIcon = "1";
     }
     const text = document.createElement("span");
     text.className = "texyla-toolbar__menu-label";
@@ -1856,6 +2473,9 @@
     });
     return item;
   }
+  function replaceLevel(template, level) {
+    return template.replace(/\{level\}/g, String(level));
+  }
   function firstGlyph(button) {
     return typeof button.glyph === "string" && button.glyph !== "" ? button.glyph : null;
   }
@@ -1864,15 +2484,23 @@
     btn.type = "button";
     btn.className = "texyla-toolbar__btn";
     btn.dataset.buttonId = button.id;
-    const label = context.translations[button.labelKey] ?? button.id;
-    const title = context.translations[button.titleKey] ?? label;
+    const headingLevel = button.headingSlot === void 0 ? null : context.headingTop + button.headingSlot - 1;
+    const label = headingLevel === null ? context.translations[button.labelKey] ?? button.id : replaceLevel(
+      context.translations["button.headingLevel"] ?? "Heading H{level}",
+      headingLevel
+    );
+    const title = headingLevel === null ? context.translations[button.titleKey] ?? label : replaceLevel(
+      context.translations["button.headingLevel.title"] ?? "Heading H{level} (underlined)",
+      headingLevel
+    );
     btn.title = title;
     btn.setAttribute("aria-label", title);
-    const hasIcon = typeof button.icon === "string" && button.icon !== "";
-    const glyph = firstGlyph(button);
-    if (typeof button.icon === "string" && button.icon !== "") {
+    const icon = headingLevel === null ? button.icon : `icons-svg/Text heading ${headingLevel}.svg`;
+    const hasIcon = typeof icon === "string" && icon !== "";
+    const glyph = headingLevel === null ? firstGlyph(button) : `H${headingLevel}`;
+    if (hasIcon) {
       const img = document.createElement("img");
-      img.src = context.iconUrl(button.icon);
+      img.src = context.iconUrl(icon);
       img.alt = "";
       img.className = "texyla-toolbar__icon";
       img.addEventListener("error", () => {
@@ -2261,7 +2889,7 @@
   }
 
   // Texyla/Js/notices.ts
-  function buildErrorsContent(errors, strings) {
+  function buildErrorsContent(errors, strings, help) {
     const root = document.createElement("div");
     root.className = "texyla-errors";
     if (errors.length === 0) {
@@ -2294,6 +2922,17 @@
       list.appendChild(item);
     }
     root.appendChild(list);
+    if (help !== void 0) {
+      const paragraph = document.createElement("p");
+      paragraph.className = "texyla-errors__help";
+      const link = document.createElement("a");
+      link.href = help.href;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = help.label;
+      paragraph.appendChild(link);
+      root.appendChild(paragraph);
+    }
     return root;
   }
 
@@ -2416,7 +3055,7 @@
     return withVersion(`${assetsBase}/themes/${theme}/theme.css`, version);
   }
   function iconUrl(assetsBase, theme, icon, version = null) {
-    return withVersion(`${assetsBase}/themes/${theme}/icons/${icon}`, version);
+    return withVersion(`${assetsBase}/themes/${theme}/${icon}`, version);
   }
   function assetUrl(assetsBase, path, version = null) {
     return withVersion(
@@ -2460,6 +3099,10 @@
   }
 
   // Texyla/Js/instance.ts
+  var SERVER_CAP_DOCS = {
+    cs: "https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/cs/security.md#serverov%C3%BD-strop",
+    en: "https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/en/security.md#server-ceiling-optional"
+  };
   function messageParams(message) {
     return message.syntax === void 0 ? { ...message.params } : { syntax: message.syntax, ...message.params };
   }
@@ -2915,13 +3558,24 @@
     }
     showErrors(dialogs) {
       const translations = getTranslations(this.language);
+      const hasServerWarning = this.errors.some(
+        (error) => error.code.startsWith("SERVER_")
+      );
+      const docsLanguage = this.language === "en" ? "en" : "cs";
       void dialogs.openContent({
         title: translations["errors.title"] ?? "Errors and warnings",
-        content: buildErrorsContent(this.localizedErrors(), {
-          empty: translations["errors.empty"] ?? "No errors.",
-          error: translations["errors.error"] ?? "Error",
-          warning: translations["errors.warning"] ?? "Warning"
-        }),
+        content: buildErrorsContent(
+          this.localizedErrors(),
+          {
+            empty: translations["errors.empty"] ?? "No errors.",
+            error: translations["errors.error"] ?? "Error",
+            warning: translations["errors.warning"] ?? "Warning"
+          },
+          hasServerWarning ? {
+            label: translations["errors.serverCapDocs"] ?? "How the server ceiling works",
+            href: SERVER_CAP_DOCS[docsLanguage]
+          } : void 0
+        ),
         closeLabel: translations["about.close"] ?? "Close"
       });
     }
@@ -3100,12 +3754,28 @@
     const warnings = parseWarnings(parsed.warnings);
     const config = parseConfig(parsed.config);
     const htmlPolicy = parseHtmlPolicy(parsed.htmlPolicy);
+    const toolbar = parseToolbar(textarea);
     return {
       allowedSyntax,
       warnings,
       config,
-      htmlPolicy
+      htmlPolicy,
+      ...toolbar === void 0 ? {} : { toolbar }
     };
+  }
+  function parseToolbar(textarea) {
+    const raw = textarea.getAttribute("data-texyla-toolbar");
+    if (raw === null) {
+      return void 0;
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `Texyla: neplatn\xFD JSON v data-texyla-toolbar: ${message}`
+      );
+    }
   }
   function parseAllowedSyntax(value) {
     if (!Array.isArray(value)) {

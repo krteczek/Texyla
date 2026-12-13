@@ -202,6 +202,10 @@ final class Publisher
         $files['texyla.js'] = preg_replace(self::SOURCE_MAP_COMMENT, "\n", $bundle) ?? $bundle;
         $files['texyla.png'] = $this->read($this->libraryRoot . '/texyla.png');
 
+        // Lidsky editovatelné nastavení toolbaru. Publikuje se vedle
+        // texyla.js, aby ho aplikace mohla načíst a předat do editoru.
+        $files['toolbar.json'] = $this->read($this->libraryRoot . '/config/toolbar.json');
+
         $themesRoot = $this->libraryRoot . '/themes';
         $available = [];
 

@@ -47,13 +47,38 @@ export function readConfigFromTextarea(
   const warnings = parseWarnings(parsed.warnings);
   const config = parseConfig(parsed.config);
   const htmlPolicy = parseHtmlPolicy(parsed.htmlPolicy);
+  const toolbar = parseToolbar(textarea);
 
   return {
     allowedSyntax,
     warnings,
     config,
     htmlPolicy,
+    ...(toolbar === undefined ? {} : { toolbar }),
   };
+}
+
+/**
+ * Načte volitelnou mapu toolbaru z atributu data-texyla-toolbar.
+ *
+ * Obsah se podrobně validuje až v button-registry, aby případná chyba
+ * byla hlášena jednotně. Tady se kontroluje jen to, že jde o platný JSON.
+ */
+function parseToolbar(textarea: HTMLTextAreaElement): unknown {
+  const raw = textarea.getAttribute('data-texyla-toolbar');
+
+  if (raw === null) {
+    return undefined;
+  }
+
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `Texyla: neplatný JSON v data-texyla-toolbar: ${message}`,
+    );
+  }
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * Texyla Modern
  *
- * Čisté téma bez obrázků. Tlačítka kreslí znaky z button-map.json,
+ * Čisté téma bez obrázků. Tlačítka kreslí znaky z toolbar.json,
  * takže téma nepotřebuje žádné assety. Respektuje světlý i tmavý
  * režim podle nastavení systému.
  */
@@ -414,9 +414,35 @@
    Menu v toolbaru
    ========================================================= */
 
+.texyla-theme-modern .texyla-toolbar__submenu,
 .texyla-theme-modern .texyla-toolbar__menu {
     position: relative;
     display: inline-flex;
+}
+
+.texyla-theme-modern .texyla-toolbar__label {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 7px;
+    color: var(--texyla-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.texyla-theme-modern .texyla-toolbar__btn--submenu {
+    width: auto;
+    min-width: 24px;
+    padding: 0 4px;
+}
+
+.texyla-theme-modern .texyla-toolbar__submenu-arrow {
+    font-size: 10px;
+    line-height: 1;
+}
+
+.texyla-theme-modern .texyla-toolbar__menu-icon {
+    display: none;
 }
 
 .texyla-theme-modern .texyla-toolbar__btn--menu {
@@ -628,4 +654,8 @@
 .texyla-theme-modern .texyla-errors__empty {
     margin: 0;
     color: var(--texyla-muted);
+}
+
+.texyla-theme-modern .texyla-errors__help {
+    margin: 10px 0 0;
 }

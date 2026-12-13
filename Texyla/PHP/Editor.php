@@ -16,6 +16,8 @@ final class Editor
      *
      * Všechny hodnoty jsou escapované pro HTML atributový kontext.
      *
+     * @param array<string, mixed>|null $toolbar volitelná mapa z publikovaného toolbar.json
+     *
      * @return array<string, string>
      */
     public function getAttributes(
@@ -26,6 +28,7 @@ final class Editor
         ?string $assetsVersion = null,
         ?string $language = null,
         bool $languageSwitch = false,
+        ?array $toolbar = null,
     ): array {
         $config = Config::extract($texy);
 
@@ -36,6 +39,13 @@ final class Editor
             'data-theme' => $this->escapeAttribute($theme),
             'data-assets-base' => $this->escapeAttribute($assetsBaseUrl),
         ];
+
+        // Volitelná mapa toolbaru z publikovaného toolbar.json.
+        if ($toolbar !== null) {
+            $attributes['data-texyla-toolbar'] = $this->escapeAttribute(
+                $this->encodeToolbar($toolbar),
+            );
+        }
 
         // Verze assetů brání prohlížeči použít zastaralé téma z cache.
         if ($assetsVersion !== null && $assetsVersion !== '') {
@@ -66,6 +76,23 @@ final class Editor
         }
 
         return $normalized;
+    }
+
+    /**
+     * @param array<string, mixed> $toolbar
+     */
+    private function encodeToolbar(array $toolbar): string
+    {
+        return json_encode(
+            $toolbar,
+            JSON_THROW_ON_ERROR
+                | JSON_UNESCAPED_SLASHES
+                | JSON_UNESCAPED_UNICODE
+                | JSON_HEX_TAG
+                | JSON_HEX_AMP
+                | JSON_HEX_APOS
+                | JSON_HEX_QUOT,
+        );
     }
 
     private function escapeAttribute(string $value): string

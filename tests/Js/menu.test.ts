@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
-/** Testy dropdown menu v toolbaru. */
+/** Testy podnabídek v toolbaru. */
 
 let dom: JSDOM;
 let window: Window;
@@ -45,6 +45,7 @@ beforeEach(() => {
   (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
   (globalThis as any).Event = (window as any).Event;
   (globalThis as any).KeyboardEvent = (window as any).KeyboardEvent;
+  (globalThis as any).MouseEvent = (window as any).MouseEvent;
   vi.resetModules();
 });
 
@@ -62,15 +63,21 @@ async function loadLibrary(): Promise<any> {
 }
 
 function trigger(): HTMLElement {
-  return document.querySelector('[data-menu-id="lists"]') as HTMLElement;
+  return document.querySelector(
+    '[data-submenu="submenu.lists"]',
+  ) as HTMLElement;
+}
+
+function wrapper(): HTMLElement {
+  return trigger().closest('.texyla-toolbar__submenu') as HTMLElement;
 }
 
 function panel(): HTMLElement {
-  return document.querySelector('.texyla-toolbar__menu-panel') as HTMLElement;
+  return wrapper().querySelector('.texyla-toolbar__menu-panel') as HTMLElement;
 }
 
-describe('menu v toolbaru', () => {
-  it('položky menu se nesypou naplocho, ale do panelu', async () => {
+describe('podnabídka v toolbaru', () => {
+  it('položky se nesypou naplocho, ale do panelu', async () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea();
     const editor = Texyla.init(ta);
@@ -78,16 +85,15 @@ describe('menu v toolbaru', () => {
     expect(trigger()).not.toBeNull();
     expect(panel().hidden).toBe(true);
 
-    // Tlačítka z menu nejsou v toolbaru samostatně.
     const flat = document.querySelector(
-      '.texyla-toolbar > [data-button-id="list-decimal"]',
+      '.texyla-toolbar > [data-button-id="list-alpha"]',
     );
     expect(flat).toBeNull();
 
     editor.destroy();
   });
 
-  it('klik na tlačítko panel otevře', async () => {
+  it('klik na šipku panel otevře', async () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea();
     const editor = Texyla.init(ta);
@@ -112,11 +118,11 @@ describe('menu v toolbaru', () => {
     trigger().click();
     (
       document.querySelector(
-        '.texyla-toolbar__menu-item[data-button-id="list-decimal"]',
+        '.texyla-toolbar__menu-item[data-button-id="list-alpha"]',
       ) as HTMLElement
     ).click();
 
-    expect(ta.value).toBe('1. text');
+    expect(ta.value).toBe('a) text');
     expect(panel().hidden).toBe(true);
 
     editor.destroy();
@@ -151,17 +157,76 @@ describe('menu v toolbaru', () => {
     editor.destroy();
   });
 
-  it('Escape panel zavře', async () => {
+  it('najetí myší panel otevře, odjetí ho po chvíli zavře', async () => {
+    vi.useFakeTimers();
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    wrapper().dispatchEvent(new (window as any).MouseEvent('mouseenter'));
+    expect(panel().hidden).toBe(false);
+
+    wrapper().dispatchEvent(new (window as any).MouseEvent('mouseleave'));
+    vi.advanceTimersByTime(300);
+    expect(panel().hidden).toBe(true);
+
+    vi.useRealTimers();
+    editor.destroy();
+  });
+
+  it('ArrowDown otevře panel a přesune fokus na první položku', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    trigger().dispatchEvent(
+      new (window as any).KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+      }),
+    );
+
+    expect(panel().hidden).toBe(false);
+    expect(document.activeElement).toBe(
+      panel().querySelector('.texyla-toolbar__menu-item'),
+    );
+
+    editor.destroy();
+  });
+
+  it('Escape panel zavře a vrátí fokus na šipku', async () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea();
     const editor = Texyla.init(ta);
 
     trigger().click();
     panel().dispatchEvent(
-      new (window as any).KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      new (window as any).KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+      }),
     );
 
     expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(trigger());
+
+    editor.destroy();
+  });
+
+  it('položky s ikonou ji vykreslí', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    trigger().click();
+
+    for (const id of ['list-alpha', 'list-definition']) {
+      const item = document.querySelector(
+        `.texyla-toolbar__menu-item[data-button-id="${id}"]`,
+      ) as HTMLElement;
+
+      expect(item.querySelector('img.texyla-toolbar__menu-icon'), id).not.toBeNull();
+    }
 
     editor.destroy();
   });

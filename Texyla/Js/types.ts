@@ -80,6 +80,11 @@ export interface TexylaConfigPayload {
   warnings: TexylaWarning[];
   config: TexylaTexyConfig;
   htmlPolicy: TexylaHtmlPolicy;
+  /**
+   * Volitelná mapa toolbaru z `data-texyla-toolbar`. Když chybí,
+   * použije se mapa zabudovaná v balíčku.
+   */
+  toolbar?: unknown;
 }
 
 /** Zpráva v odpovědi endpointu (chyba nebo varování). */

@@ -53,7 +53,6 @@
 # Zdrojové a build soubory knihovny, které balíček nepotřebuje.
 /Texyla/Js/*.ts                        export-ignore
 /Texyla/Js/texyla.js.map               export-ignore
-/Texyla/config/button-map.json         export-ignore
 /Texyla/config/translations.json       export-ignore
 /Texyla/doc/specifikace.md             export-ignore
 /Texyla/doc/texyla-button-map.md       export-ignore
