@@ -386,7 +386,7 @@
         glyph: "I.",
         labelKey: "button.listRoman",
         titleKey: "button.listRoman.title",
-        icon: "icons-svg/Text list numbers.svg",
+        icon: "icons-svg/Text list roman.svg",
         type: "wrap",
         syntax: [
           "list",
@@ -404,7 +404,7 @@
         glyph: "a)",
         labelKey: "button.listAlpha",
         titleKey: "button.listAlpha.title",
-        icon: "icons-svg/Text list numbers.svg",
+        icon: "icons-svg/Text list alpha.svg",
         type: "wrap",
         syntax: [
           "list",
