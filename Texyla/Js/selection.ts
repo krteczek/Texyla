@@ -28,6 +28,74 @@ export function getSelection(textarea: HTMLTextAreaElement): SelectionRange {
 }
 
 /**
+ * Nahradí rozsah textu novým textem tak, aby změna šla vrátit
+ * přes nativní undo historii a hostitelská aplikace o ní věděla.
+ *
+ * `document.execCommand('insertText')` je sice deprecated, ale je to
+ * jediný způsob, jak programovou úpravu textarey dostat do undo
+ * historie prohlížeče; zároveň sám vysílá událost `input`.
+ * Když není k dispozici nebo selže, náhrada proběhne přes
+ * `setRangeText` a událost `input` se vyšle ručně — právě jednou.
+ */
+export function replaceRange(
+  textarea: HTMLTextAreaElement,
+  start: number,
+  end: number,
+  text: string,
+): void {
+  // Fokus může být po dialogu jinde; execCommand pracuje
+  // s zaměřeným prvkem a jeho výběrem.
+  textarea.focus();
+  textarea.selectionStart = start;
+  textarea.selectionEnd = end;
+
+  let inputFired = false;
+  const markInputFired = (): void => {
+    inputFired = true;
+  };
+  textarea.addEventListener('input', markInputFired);
+
+  let inserted = false;
+  const doc = textarea.ownerDocument;
+
+  if (text !== '' && typeof doc.execCommand === 'function') {
+    try {
+      inserted = doc.execCommand('insertText', false, text);
+    } catch {
+      inserted = false;
+    }
+  }
+
+  if (!inserted) {
+    if (typeof textarea.setRangeText === 'function') {
+      textarea.setRangeText(text, start, end, 'end');
+    } else {
+      textarea.value =
+        textarea.value.substring(0, start) +
+        text +
+        textarea.value.substring(end);
+    }
+  }
+
+  textarea.removeEventListener('input', markInputFired);
+
+  if (!inputFired) {
+    const view = doc.defaultView;
+    const InputEventCtor = view?.InputEvent;
+
+    textarea.dispatchEvent(
+      InputEventCtor !== undefined
+        ? new InputEventCtor('input', {
+            bubbles: true,
+            inputType: 'insertText',
+            data: text,
+          })
+        : new Event('input', { bubbles: true }),
+    );
+  }
+}
+
+/**
  * Nahradí výběr (nebo vloží na pozici kurzoru) novým textem.
  * Po vložení nastaví kurzor za vložený text.
  */
@@ -38,10 +106,7 @@ export function replaceSelection(
   const start = textarea.selectionStart ?? 0;
   const end = textarea.selectionEnd ?? 0;
 
-  textarea.value =
-    textarea.value.substring(0, start) +
-    text +
-    textarea.value.substring(end);
+  replaceRange(textarea, start, end, text);
 
   const newPos = start + text.length;
   textarea.selectionStart = newPos;
@@ -72,10 +137,7 @@ export function wrapSelection(
     // Prázdný výběr — vložíme before + placeholder + after
     // a označíme placeholder, aby ho uživatel mohl přepsat.
     const inserted = before + placeholder + after;
-    textarea.value =
-      textarea.value.substring(0, start) +
-      inserted +
-      textarea.value.substring(end);
+    replaceRange(textarea, start, end, inserted);
 
     const placeholderStart = start + before.length;
     const placeholderEnd = placeholderStart + placeholder.length;
@@ -88,10 +150,7 @@ export function wrapSelection(
   // Ne-prázdný výběr — obalíme ho before + výběr + after
   // a ponecháme výběr na původním textu.
   const wrapped = before + selected + after;
-  textarea.value =
-    textarea.value.substring(0, start) +
-    wrapped +
-    textarea.value.substring(end);
+  replaceRange(textarea, start, end, wrapped);
 
   // Výběr zůstane na původním textu (bez before/after).
   textarea.selectionStart = start + before.length;
@@ -112,10 +171,7 @@ export function insertAtCursor(
   const start = textarea.selectionStart ?? 0;
   const end = textarea.selectionEnd ?? 0;
 
-  textarea.value =
-    textarea.value.substring(0, start) +
-    text +
-    textarea.value.substring(end);
+  replaceRange(textarea, start, end, text);
 
   const newPos = cursorOffset !== undefined
     ? start + cursorOffset

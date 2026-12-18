@@ -289,6 +289,9 @@ describe('dialogy', () => {
     ta.selectionStart = start;
     ta.selectionEnd = start + 'kód ke vložení'.length;
 
+    let inputCount = 0;
+    ta.addEventListener('input', () => inputCount++);
+
     click('block-code');
     const [, content] = inputs();
     expect(content!.value).toBe('kód ke vložení');
@@ -297,6 +300,7 @@ describe('dialogy', () => {
     await flush();
 
     expect(ta.value).toBe('před\n\n/--code\nupravený kód\n\\--\n\npo');
+    expect(inputCount).toBe(1);
     expect(dialog()).toBeNull();
 
     editor.destroy();

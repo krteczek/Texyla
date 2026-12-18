@@ -209,6 +209,12 @@ editor.setLanguage('en'); // switches the language (toolbar and dialogs are rebu
 `refreshPreview()` only creates a preview and renders it into the panel; it does not
 switch the mode.
 
+Edits made through the toolbar and dialogs behave like typing: they fire a
+bubbling `input` event on the textarea (so a surrounding form sees it too)
+and can be undone through the browser's native undo history (Ctrl+Z).
+`setValue()`, on the other hand, does not fire `input` — it is called by
+the host application, which already knows about the change.
+
 Communication with the server (`endpoint-client`) is separate from rendering
 (`preview`), so both can be tested independently.
 

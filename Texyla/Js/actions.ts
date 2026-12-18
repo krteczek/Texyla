@@ -2,6 +2,7 @@ import type { ButtonDefinition } from './button-registry.js';
 import {
   getSelection,
   insertAtCursor,
+  replaceRange,
   replaceSelection,
   wrapSelection,
 } from './selection.js';
@@ -161,7 +162,7 @@ function insertBlock(
 
   const inserted = prefix + text + suffix;
 
-  textarea.value = before + inserted + after;
+  replaceRange(textarea, start, end, inserted);
 
   const caret = start + inserted.length;
   textarea.selectionStart = caret;

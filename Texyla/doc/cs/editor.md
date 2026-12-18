@@ -199,6 +199,11 @@ editor.setLanguage('en'); // přepne jazyk (toolbar a dialogy se sestaví znovu)
 
 `refreshPreview()` náhled pouze vytvoří a vykreslí do panelu; nepřepíná režim.
 
+Úpravy z toolbaru a dialogů se chovají jako psaní: vysílají na textarea
+událost `input` (bublající, takže ji zachytí i formulář) a jdou vrátit
+přes nativní undo historii prohlížeče (Ctrl+Z). Naproti tomu `setValue()`
+událost `input` nevysílá — volá ho hostitelská aplikace, která o změně ví.
+
 Komunikace se serverem (`endpoint-client`) je oddělená od vykreslení (`preview`),
 takže obojí jde testovat samostatně.
 

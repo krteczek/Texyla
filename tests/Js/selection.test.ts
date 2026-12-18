@@ -109,6 +109,70 @@ describe('selection', () => {
     });
   });
 
+  describe('událost input', () => {
+    it('replaceSelection vyšle právě jednu událost input (fallback)', () => {
+      const ta = makeTextarea('hello world', 0, 5);
+      const events: Event[] = [];
+      document.addEventListener('input', (e) => events.push(e));
+
+      replaceSelection(ta, 'ahoj');
+
+      expect(ta.value).toBe('ahoj world');
+      expect(events.length).toBe(1);
+      expect(events[0]!.target).toBe(ta);
+    });
+
+    it('wrapSelection a insertAtCursor vyšlou událost input', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      wrapSelection(ta, '**', '**', 'text');
+      insertAtCursor(ta, '!');
+
+      expect(count).toBe(2);
+    });
+
+    it('execCommand cesta událost input neduplikuje', () => {
+      const ta = makeTextarea('hello world', 0, 5);
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      // Simulace prohlížeče: insertText nahradí výběr a vyšle input.
+      (document as any).execCommand = vi.fn(
+        (command: string, _ui: boolean, text: string) => {
+          expect(command).toBe('insertText');
+          ta.setRangeText(
+            text,
+            ta.selectionStart ?? 0,
+            ta.selectionEnd ?? 0,
+            'end',
+          );
+          ta.dispatchEvent(new (window as any).Event('input', { bubbles: true }));
+          return true;
+        },
+      );
+
+      replaceSelection(ta, 'ahoj');
+
+      expect((document as any).execCommand).toHaveBeenCalledTimes(1);
+      expect(ta.value).toBe('ahoj world');
+      expect(count).toBe(1);
+    });
+
+    it('selhání execCommand spadne na fallback s jednou událostí', () => {
+      const ta = makeTextarea('hello world', 0, 5);
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+      (document as any).execCommand = vi.fn(() => false);
+
+      replaceSelection(ta, 'ahoj');
+
+      expect(ta.value).toBe('ahoj world');
+      expect(count).toBe(1);
+    });
+  });
+
   describe('getCursorPosition / setCursorPosition', () => {
     it('vrátí a nastaví pozici kurzoru', () => {
       const ta = makeTextarea('hello', 0, 0);

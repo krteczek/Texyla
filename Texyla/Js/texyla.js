@@ -1891,10 +1891,48 @@
       isEmpty: start === end
     };
   }
+  function replaceRange(textarea, start, end, text) {
+    textarea.focus();
+    textarea.selectionStart = start;
+    textarea.selectionEnd = end;
+    let inputFired = false;
+    const markInputFired = () => {
+      inputFired = true;
+    };
+    textarea.addEventListener("input", markInputFired);
+    let inserted = false;
+    const doc = textarea.ownerDocument;
+    if (text !== "" && typeof doc.execCommand === "function") {
+      try {
+        inserted = doc.execCommand("insertText", false, text);
+      } catch {
+        inserted = false;
+      }
+    }
+    if (!inserted) {
+      if (typeof textarea.setRangeText === "function") {
+        textarea.setRangeText(text, start, end, "end");
+      } else {
+        textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
+      }
+    }
+    textarea.removeEventListener("input", markInputFired);
+    if (!inputFired) {
+      const view = doc.defaultView;
+      const InputEventCtor = view?.InputEvent;
+      textarea.dispatchEvent(
+        InputEventCtor !== void 0 ? new InputEventCtor("input", {
+          bubbles: true,
+          inputType: "insertText",
+          data: text
+        }) : new Event("input", { bubbles: true })
+      );
+    }
+  }
   function replaceSelection(textarea, text) {
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
-    textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
+    replaceRange(textarea, start, end, text);
     const newPos = start + text.length;
     textarea.selectionStart = newPos;
     textarea.selectionEnd = newPos;
@@ -1906,7 +1944,7 @@
     const selected = textarea.value.substring(start, end);
     if (selected.length === 0) {
       const inserted = before + placeholder + after;
-      textarea.value = textarea.value.substring(0, start) + inserted + textarea.value.substring(end);
+      replaceRange(textarea, start, end, inserted);
       const placeholderStart = start + before.length;
       const placeholderEnd = placeholderStart + placeholder.length;
       textarea.selectionStart = placeholderStart;
@@ -1915,7 +1953,7 @@
       return;
     }
     const wrapped = before + selected + after;
-    textarea.value = textarea.value.substring(0, start) + wrapped + textarea.value.substring(end);
+    replaceRange(textarea, start, end, wrapped);
     textarea.selectionStart = start + before.length;
     textarea.selectionEnd = start + before.length + selected.length;
     textarea.focus();
@@ -1923,7 +1961,7 @@
   function insertAtCursor(textarea, text, cursorOffset) {
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
-    textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
+    replaceRange(textarea, start, end, text);
     const newPos = cursorOffset !== void 0 ? start + cursorOffset : start + text.length;
     textarea.selectionStart = newPos;
     textarea.selectionEnd = newPos;
@@ -2133,7 +2171,7 @@
     const prefix = before === "" || before.endsWith("\n") ? "" : "\n\n";
     const suffix = after === "" || after.startsWith("\n") ? "" : "\n";
     const inserted = prefix + text + suffix;
-    textarea.value = before + inserted + after;
+    replaceRange(textarea, start, end, inserted);
     const caret = start + inserted.length;
     textarea.selectionStart = caret;
     textarea.selectionEnd = caret;
