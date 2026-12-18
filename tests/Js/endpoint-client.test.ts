@@ -118,6 +118,34 @@ describe('endpoint-client', () => {
       .rejects.toBeInstanceOf(EndpointClientError);
   });
 
+  it.each([0, 2, 1.5])(
+    'nepodporovaná verze kontraktu %s → EndpointClientError',
+    async (version) => {
+      const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          version,
+          success: true,
+          html: '<p>hello</p>',
+          messages: { error: [], warning: [] },
+        }),
+      }) as any;
+
+      const error = await requestPreview(
+        'http://localhost/endpoint',
+        makeRequest(),
+        new AbortController().signal,
+      ).catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(EndpointClientError);
+      expect((error as InstanceType<typeof EndpointClientError>).code)
+        .toBe('ENDPOINT_INVALID_CONTRACT');
+      expect((error as Error).message)
+        .toBe(`Unsupported contract version ${version}.`);
+    },
+  );
+
   it('network error → EndpointClientError', async () => {
     const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockRejectedValue(new Error('network')) as any;

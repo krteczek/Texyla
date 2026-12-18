@@ -30,6 +30,7 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] The client rejects endpoint responses with an unsupported JSON contract version; only version 1 is supported.
 - [x] Server `config` values are enforced even when the client omits the `config` block or sends it invalidly; previously, omitting the block bypassed the enforcement.
 - [x] Toolbar and dialog edits fire an `input` event and preserve the browser's native undo history.
 - [x] Block dialogs (code block, div, HTML, text, comment) replace the selected text instead of duplicating it in the document.
@@ -51,7 +52,6 @@ replaced with the current changelog from the Texyla repository.
 - [x] Generated files in `public/assets` are no longer committed to Git.
 
 ### Planned
-- [ ] Tighten client-side JSON contract version validation so unsupported versions are rejected.
 - [ ] Add an integration test covering the complete localized-message flow, from PHP configuration and the endpoint through to display in the editor.
 - [ ] Update distribution-package generation to include the public files in this structure:
   - `/public/texyla/endpoints.php`

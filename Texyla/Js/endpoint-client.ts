@@ -12,6 +12,9 @@ import { getEndpointRequestContentType } from './endpoint-content-type.js';
  * EndpointClientError.
  */
 
+/** Podporovaná verze JSON kontraktu endpointu. */
+const SUPPORTED_CONTRACT_VERSION = 1;
+
 export class EndpointClientError extends Error {
   constructor(
     public readonly code: string,
@@ -48,7 +51,7 @@ export async function requestPreview(
       method: 'POST',
       headers: { 'Content-Type': getEndpointRequestContentType() },
       body: JSON.stringify({
-        version: 1,
+        version: SUPPORTED_CONTRACT_VERSION,
         text: request.text,
         texyConfig: request.texyConfig,
       }),
@@ -84,6 +87,13 @@ export async function requestPreview(
     );
   }
 
+  if (hasUnsupportedVersion(data)) {
+    throw new EndpointClientError(
+      'ENDPOINT_INVALID_CONTRACT',
+      `Unsupported contract version ${(data as Record<string, unknown>).version}.`,
+    );
+  }
+
   if (!isValidResponse(data)) {
     throw new EndpointClientError(
       'ENDPOINT_INVALID_CONTRACT',
@@ -94,11 +104,19 @@ export async function requestPreview(
   return data;
 }
 
+/** Odpověď nese číselnou verzi kontraktu, kterou klient nepodporuje. */
+function hasUnsupportedVersion(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const version = (value as Record<string, unknown>).version;
+
+  return typeof version === 'number' && version !== SUPPORTED_CONTRACT_VERSION;
+}
+
 function isValidResponse(value: unknown): value is TexylaEndpointResponse {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
 
-  if (typeof v.version !== 'number') return false;
+  if (v.version !== SUPPORTED_CONTRACT_VERSION) return false;
   if (typeof v.success !== 'boolean') return false;
   if (v.html !== null && typeof v.html !== 'string') return false;
   if (typeof v.messages !== 'object' || v.messages === null) return false;

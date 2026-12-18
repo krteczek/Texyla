@@ -43,6 +43,7 @@
   }
 
   // Texyla/Js/endpoint-client.ts
+  var SUPPORTED_CONTRACT_VERSION = 1;
   var EndpointClientError = class extends Error {
     constructor(code, message) {
       super(message);
@@ -57,7 +58,7 @@
         method: "POST",
         headers: { "Content-Type": getEndpointRequestContentType() },
         body: JSON.stringify({
-          version: 1,
+          version: SUPPORTED_CONTRACT_VERSION,
           text: request.text,
           texyConfig: request.texyConfig
         }),
@@ -87,6 +88,12 @@
         "Invalid JSON in the endpoint response."
       );
     }
+    if (hasUnsupportedVersion(data)) {
+      throw new EndpointClientError(
+        "ENDPOINT_INVALID_CONTRACT",
+        `Unsupported contract version ${data.version}.`
+      );
+    }
     if (!isValidResponse(data)) {
       throw new EndpointClientError(
         "ENDPOINT_INVALID_CONTRACT",
@@ -95,10 +102,15 @@
     }
     return data;
   }
+  function hasUnsupportedVersion(value) {
+    if (typeof value !== "object" || value === null) return false;
+    const version = value.version;
+    return typeof version === "number" && version !== SUPPORTED_CONTRACT_VERSION;
+  }
   function isValidResponse(value) {
     if (typeof value !== "object" || value === null) return false;
     const v = value;
-    if (typeof v.version !== "number") return false;
+    if (v.version !== SUPPORTED_CONTRACT_VERSION) return false;
     if (typeof v.success !== "boolean") return false;
     if (v.html !== null && typeof v.html !== "string") return false;
     if (typeof v.messages !== "object" || v.messages === null) return false;

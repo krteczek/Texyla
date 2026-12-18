@@ -30,6 +30,7 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] Klient odmítá odpovědi endpointu s nepodporovanou verzí JSON kontraktu; podporovaná je pouze verze 1.
 - [x] Serverové hodnoty `config` se vynucují i tehdy, když klient blok `config` vynechá nebo pošle neplatně; dřív šlo vynucení obejít vynecháním bloku.
 - [x] Úpravy z toolbaru a dialogů vysílají událost `input` a zachovávají nativní undo historii prohlížeče.
 - [x] Blokové dialogy (blok kódu, div, HTML, text, komentář) nahradí označený text místo toho, aby ho v dokumentu duplikovaly.
@@ -51,7 +52,6 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Generované soubory v `public/assets` se neukládají do Gitu.
 
 ### Plánováno
-- [ ] Zpřísnit validaci verze JSON kontraktu na straně klienta tak, aby odmítala nepodporované verze.
 - [ ] Doplnit integrační test celého toku lokalizované zprávy od PHP konfigurace a endpointu až po její zobrazení v editoru.
 - [ ] Upravit generování distribučního balíčku tak, aby obsahoval veřejné soubory v této struktuře:
   - `/public/texyla/endpoints.php`
