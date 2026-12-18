@@ -3126,6 +3126,8 @@
       this.errorsBadge = null;
       /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
       this.addedTexylaMarker = false;
+      /** Je náhled zobrazený? Textarea je kvůli němu skrytá. */
+      this.previewVisible = false;
       this.textarea = textarea;
       this.config = config;
       this.options = options;
@@ -3139,6 +3141,7 @@
       this.assetsVersion = textarea.getAttribute("data-assets-version");
       this.language = resolveLanguage(textarea.getAttribute("data-lang"));
       this.languageSwitch = textarea.hasAttribute("data-lang-switch");
+      this.originalHidden = textarea.hidden;
     }
     init() {
       this.lifecycle.transitionTo("initializing");
@@ -3237,6 +3240,10 @@
         this.textarea.removeAttribute("data-texyla");
         this.addedTexylaMarker = false;
       }
+      if (this.previewVisible) {
+        this.textarea.hidden = this.originalHidden;
+        this.previewVisible = false;
+      }
       this.preview = null;
       this.closeMenus?.();
       this.closeMenus = null;
@@ -3315,7 +3322,6 @@
       this.abortController?.abort();
       this.abortController = null;
       this.requestCounter++;
-      this.textarea.hidden = false;
       try {
         this.destroyDom();
         this.buildDom();
@@ -3353,8 +3359,9 @@
       if (preview === null) {
         return;
       }
+      this.previewVisible = visible;
       preview.setVisible(visible);
-      this.textarea.hidden = visible;
+      this.textarea.hidden = visible ? true : this.originalHidden;
       if (this.toolbar !== null) {
         this.toolbar.hidden = visible;
       }

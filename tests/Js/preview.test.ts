@@ -303,6 +303,26 @@ describe('náhled – zobrazení', () => {
 
     expect(document.querySelector('.texyla-preview')).toBeNull();
     expect(document.body.contains(ta)).toBe(true);
+    expect(ta.hidden).toBe(false);
     expect(ta.value).toBe('');
+  });
+
+  it('po destroy při náhledu obnoví původně skrytou textareu', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn()
+      .mockResolvedValue(previewResponse('<p>náhled</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    ta.hidden = true;
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.hidden).toBe(true);
+
+    editor.destroy();
+
+    expect(document.body.contains(ta)).toBe(true);
+    expect(ta.hidden).toBe(true);
   });
 });

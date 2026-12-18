@@ -30,6 +30,7 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] `destroy()` with the preview open restores the textarea's original `hidden` state instead of leaving it hidden.
 - [x] Fixed empty-string semantics when constraining HTML attributes.
 - [x] Added validation for `locale`, `headingIdPrefix`, and `hyphenationWordLimit`.
 - [x] Fixed the endpoint's `getServerConfig()` method.

@@ -30,6 +30,7 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] `destroy()` při otevřeném náhledu obnoví původní stav `hidden` textarey místo toho, aby ji nechal skrytou.
 - [x] Opravena sémantika prázdného řetězce při omezování HTML atributů.
 - [x] Doplněna validace hodnot `locale`, `headingIdPrefix` a `hyphenationWordLimit`.
 - [x] Opravena metoda `getServerConfig()` v endpointu.

@@ -94,6 +94,10 @@ export class Instance implements TexylaEditor {
   private errorsBadge: HTMLElement | null = null;
   /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
   private addedTexylaMarker = false;
+  /** Původní stav hidden textarey před inicializací (kvůli obnovení). */
+  private readonly originalHidden: boolean;
+  /** Je náhled zobrazený? Textarea je kvůli němu skrytá. */
+  private previewVisible = false;
 
   constructor(
     textarea: HTMLTextAreaElement,
@@ -114,6 +118,7 @@ export class Instance implements TexylaEditor {
     this.assetsVersion = textarea.getAttribute('data-assets-version');
     this.language = resolveLanguage(textarea.getAttribute('data-lang'));
     this.languageSwitch = textarea.hasAttribute('data-lang-switch');
+    this.originalHidden = textarea.hidden;
   }
 
   init(): void {
@@ -250,6 +255,12 @@ export class Instance implements TexylaEditor {
       this.addedTexylaMarker = false;
     }
 
+    // Náhled textareu skryl, tak ji vrať do původního stavu.
+    if (this.previewVisible) {
+      this.textarea.hidden = this.originalHidden;
+      this.previewVisible = false;
+    }
+
     this.preview = null;
     this.closeMenus?.();
     this.closeMenus = null;
@@ -348,7 +359,6 @@ export class Instance implements TexylaEditor {
     this.abortController?.abort();
     this.abortController = null;
     this.requestCounter++;
-    this.textarea.hidden = false;
 
     try {
       this.destroyDom();
@@ -399,8 +409,9 @@ export class Instance implements TexylaEditor {
       return;
     }
 
+    this.previewVisible = visible;
     preview.setVisible(visible);
-    this.textarea.hidden = visible;
+    this.textarea.hidden = visible ? true : this.originalHidden;
 
     if (this.toolbar !== null) {
       this.toolbar.hidden = visible;
