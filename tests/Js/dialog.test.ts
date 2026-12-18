@@ -319,3 +319,69 @@ describe('dialogy', () => {
     expect(dialog()).toBeNull();
   });
 });
+
+describe('dialog – focus trap', () => {
+  function tab(shiftKey = false): KeyboardEvent {
+    const event = new (window as any).KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(event);
+    return event;
+  }
+
+  it('Tab cyklí uvnitř dialogu oběma směry', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    Texyla.init(ta);
+    ta.focus();
+
+    click('link');
+
+    const dialog = document.querySelector('.texyla-dialog') as HTMLElement;
+    expect(dialog).not.toBeNull();
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button, input, select, textarea, a[href]',
+      ),
+    );
+    const first = focusable[0]!;
+    const last = focusable[focusable.length - 1]!;
+
+    last.focus();
+    const forward = tab();
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+
+    const backward = tab(true);
+    expect(backward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('Tab vrátí fokus do dialogu, když je venku, a Escape zavře i odtud', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    Texyla.init(ta);
+
+    click('link');
+    expect(document.querySelector('.texyla-dialog')).not.toBeNull();
+
+    ta.focus();
+    tab();
+    const dialog = document.querySelector('.texyla-dialog') as HTMLElement;
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    ta.focus();
+    document.dispatchEvent(new (window as any).KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    }));
+
+    expect(document.querySelector('.texyla-dialog')).toBeNull();
+  });
+});

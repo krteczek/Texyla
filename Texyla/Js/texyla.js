@@ -2686,11 +2686,17 @@
         dialog.appendChild(body);
         dialog.appendChild(footer);
         overlay.appendChild(dialog);
+        let detachKeys = () => {
+        };
         const finish = () => {
           if (!overlay.isConnected) {
             return;
           }
+          detachKeys();
           overlay.remove();
+          if (this.current?.element === overlay) {
+            this.current = null;
+          }
           if (restoreFocus !== null && restoreFocus.isConnected) {
             restoreFocus.focus();
           }
@@ -2702,12 +2708,7 @@
             finish();
           }
         });
-        overlay.addEventListener("keydown", (event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            finish();
-          }
-        });
+        detachKeys = this.attachDialogKeys(dialog, finish);
         this.current = { element: overlay, finish: () => finish() };
         this.container.appendChild(overlay);
         closeButton.focus();
@@ -2757,11 +2758,17 @@
       form.appendChild(footer);
       dialog.appendChild(form);
       overlay.appendChild(dialog);
+      let detachKeys = () => {
+      };
       const finish = (result) => {
         if (!overlay.isConnected) {
           return;
         }
+        detachKeys();
         overlay.remove();
+        if (this.current?.element === overlay) {
+          this.current = null;
+        }
         if (restoreFocus !== null && restoreFocus.isConnected) {
           restoreFocus.focus();
         }
@@ -2784,12 +2791,7 @@
           finish(null);
         }
       });
-      overlay.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          finish(null);
-        }
-      });
+      detachKeys = this.attachDialogKeys(dialog, () => finish(null));
       return {
         overlay,
         finish,
@@ -2800,6 +2802,45 @@
           }
         }
       };
+    }
+    /**
+     * Klávesy modálního dialogu: Escape zavírá a Tab cyklí jen uvnitř
+     * dialogu (focus trap), jak slibuje aria-modal. Posluchač je na
+     * dokumentu, aby fungoval i když fokus mezitím uteče ven.
+     * Vrací funkci pro odpojení posluchače při zavření.
+     */
+    attachDialogKeys(dialog, escape) {
+      const onKeydown = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          escape();
+          return;
+        }
+        if (event.key !== "Tab") {
+          return;
+        }
+        const focusable = Array.from(
+          dialog.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((element) => element.tabIndex >= 0 && !element.hidden);
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !dialog.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+      document.addEventListener("keydown", onKeydown, true);
+      return () => document.removeEventListener("keydown", onKeydown, true);
     }
     buildField(field, request, controls) {
       const wrapper = document.createElement("div");

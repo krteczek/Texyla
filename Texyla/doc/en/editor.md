@@ -118,7 +118,7 @@ them into the map:
 
 Behaviour:
 
-- Enter submits, Escape and a click outside the dialog cancel,
+- Enter submits, Escape and a click outside the dialog cancel; Tab cycles only through the dialog's controls (modal behaviour),
 - required fields are validated before insertion and marked with `aria-invalid`,
 - after closing, focus returns to where the dialog was invoked from,
 - `destroy()` closes an open dialog,

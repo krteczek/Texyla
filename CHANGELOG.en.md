@@ -30,6 +30,7 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] Modal dialogs keep focus inside (Tab cycles only through the dialog's controls) and Escape closes them even if focus has escaped.
 - [x] Publish no longer writes or deletes through symlinks, neither overwrites nor deletes foreign `*.new` files, and writes atomically so an interruption never leaves a broken file.
 - [x] The preview no longer traps the user: endpoint requests time out after 15 seconds, the button returns to the editor while loading, repeated previews do not duplicate identical messages, and structured endpoint messages are shown for HTTP errors too.
 - [x] The client rejects endpoint responses with an unsupported JSON contract version; only version 1 is supported.

@@ -115,7 +115,7 @@ Popisky se berou z překladů podle konvence — není je potřeba psát do mapy
 
 Chování:
 
-- Enter odešle, Escape a klik mimo dialog zruší,
+- Enter odešle, Escape a klik mimo dialog zruší; Tab cyklí jen mezi prvky dialogu (modální chování),
 - povinná pole se ověří před vložením a označí se `aria-invalid`,
 - fokus se po zavření vrátí tam, odkud dialog vznikl,
 - `destroy()` instance otevřený dialog zavře,
