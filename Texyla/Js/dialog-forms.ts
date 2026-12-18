@@ -15,6 +15,21 @@ export function isBlockDialog(button: ButtonDefinition): boolean {
   return button.block === true;
 }
 
+/**
+ * Pole, která obalují existující text: předvyplní se výběrem
+ * a po potvrzení dialogu výběr nahradí.
+ */
+const SELECTION_FIELD_NAMES = new Set(['text', 'content']);
+
+/** Obaluje dialog existující text, takže má nahradit výběr? */
+export function dialogWrapsSelection(button: ButtonDefinition): boolean {
+  return (
+    button.dialog?.fields.some((field) =>
+      SELECTION_FIELD_NAMES.has(field.name),
+    ) ?? false
+  );
+}
+
 /** Počáteční hodnoty polí – textové pole se předvyplní výběrem. */
 export function initialDialogValues(
   button: ButtonDefinition,
@@ -45,7 +60,7 @@ function initialValue(
 
     default:
       // U dialogů, které obalují existující text, nabídni výběr.
-      if (field.name === 'text' || field.name === 'content') {
+      if (SELECTION_FIELD_NAMES.has(field.name)) {
         return selection.text;
       }
 

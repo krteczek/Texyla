@@ -1934,6 +1934,12 @@
   function isBlockDialog(button) {
     return button.block === true;
   }
+  var SELECTION_FIELD_NAMES = /* @__PURE__ */ new Set(["text", "content"]);
+  function dialogWrapsSelection(button) {
+    return button.dialog?.fields.some(
+      (field) => SELECTION_FIELD_NAMES.has(field.name)
+    ) ?? false;
+  }
   function initialDialogValues(button, selection) {
     const values = {};
     for (const field of button.dialog?.fields ?? []) {
@@ -1950,7 +1956,7 @@
       case "checkbox":
         return "1";
       default:
-        if (field.name === "text" || field.name === "content") {
+        if (SELECTION_FIELD_NAMES.has(field.name)) {
           return selection.text;
         }
         return "";
@@ -2109,9 +2115,7 @@
       );
       return;
     }
-    const replacesSelection = definition.fields.some(
-      (field) => field.name === "text"
-    );
+    const replacesSelection = dialogWrapsSelection(button);
     if (isBlockDialog(button)) {
       insertBlock(textarea, insertion, replacesSelection);
     } else if (replacesSelection) {

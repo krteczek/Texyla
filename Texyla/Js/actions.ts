@@ -8,6 +8,7 @@ import {
 import type { DialogManager } from './dialog.js';
 import {
   buildDialogInsertion,
+  dialogWrapsSelection,
   initialDialogValues,
   isBlockDialog,
 } from './dialog-forms.js';
@@ -128,9 +129,7 @@ async function openDialog(context: ActionContext): Promise<void> {
     return;
   }
 
-  const replacesSelection = definition.fields.some(
-    (field) => field.name === 'text',
-  );
+  const replacesSelection = dialogWrapsSelection(button);
 
   if (isBlockDialog(button)) {
     insertBlock(textarea, insertion, replacesSelection);

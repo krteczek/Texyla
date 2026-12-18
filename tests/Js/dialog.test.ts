@@ -17,6 +17,7 @@ const VALID_CONFIG = {
     'image',
     'heading/surrounded',
     'heading/underlined',
+    'blocks',
     'block/code',
     'phrase/span',
   ],
@@ -274,6 +275,29 @@ describe('dialogy', () => {
     await flush();
 
     expect(ta.value).toBe('[* https://texy.info/a.png .(Logo) <]');
+
+    editor.destroy();
+  });
+
+  it('blokový dialog nahradí výběr místo duplikace textu', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    ta.value = 'před\n\nkód ke vložení\n\npo';
+    const editor = Texyla.init(ta);
+
+    const start = ta.value.indexOf('kód ke vložení');
+    ta.selectionStart = start;
+    ta.selectionEnd = start + 'kód ke vložení'.length;
+
+    click('block-code');
+    const [, content] = inputs();
+    expect(content!.value).toBe('kód ke vložení');
+    content!.value = 'upravený kód';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('před\n\n/--code\nupravený kód\n\\--\n\npo');
+    expect(dialog()).toBeNull();
 
     editor.destroy();
   });
