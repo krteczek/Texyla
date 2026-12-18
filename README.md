@@ -21,7 +21,7 @@ PHP/JavaScript editor a náhled pro formátovací jazyk [Texy! 4](https://texy.d
 composer require texyla/texyla
 ```
 
-(V budoucnu – balíček zatím není na Packagistu.)
+Balíček je dostupný na [Packagistu](https://packagist.org/packages/texyla/texyla).
 
 Veřejné soubory (JS, CSS, ikony) a endpoint zkopíruje do `public/texyla/` příkaz:
 
