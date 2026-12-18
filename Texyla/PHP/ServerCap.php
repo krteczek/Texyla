@@ -262,7 +262,12 @@ final class ServerCap
 
         $knownOptions = ['allowedTags', 'allowedClasses', 'allowedStyles'];
 
-        foreach ($server as $key => $_value) {
+        // Serverové hodnoty se validují vždy, i když klient htmlPolicy
+        // neposlal nebo poslal neplatně. Neplatný strop je chyba nasazení
+        // a nesmí tiše projít jen proto, že se zrovna neuplatnil.
+        $validated = [];
+
+        foreach ($server as $key => $value) {
             if (!in_array($key, $knownOptions, true)) {
                 throw new \InvalidArgumentException(
                     sprintf(
@@ -271,6 +276,10 @@ final class ServerCap
                     ),
                 );
             }
+
+            $validated[$key] = $key === 'allowedTags'
+                ? self::serverTags($value)
+                : self::serverBooleanOrList($value, $key);
         }
 
         $current = $requested['htmlPolicy'] ?? null;
@@ -279,32 +288,20 @@ final class ServerCap
             return $requested;
         }
 
-        foreach ($server as $key => $serverValue) {
+        foreach ($validated as $key => $serverValue) {
             if (!array_key_exists($key, $current)) {
                 continue;
             }
 
             $clientValue = $current[$key];
 
-            if ($key === 'allowedTags') {
-                if (!is_array($clientValue) && !is_bool($clientValue)) {
-                    continue;
-                }
-
-                $effective = self::constrainTags(
-                    $clientValue,
-                    self::serverTags($serverValue),
-                );
-            } else {
-                if (!is_array($clientValue) && !is_bool($clientValue)) {
-                    continue;
-                }
-
-                $effective = self::constrainBooleanOrList(
-                    $clientValue,
-                    self::serverBooleanOrList($serverValue, $key),
-                );
+            if (!is_array($clientValue) && !is_bool($clientValue)) {
+                continue;
             }
+
+            $effective = $key === 'allowedTags'
+                ? self::constrainTags($clientValue, $serverValue)
+                : self::constrainBooleanOrList($clientValue, $serverValue);
 
             if ($effective !== $clientValue) {
                 ConfigMessages::addWarning(
@@ -606,6 +603,22 @@ final class ServerCap
                 );
             }
 
+            if ($key === 'locale') {
+                $locales = (new Texy())->config->locales;
+
+                if (!array_key_exists($value, $locales)) {
+                    throw new \InvalidArgumentException(
+                        sprintf(
+                            'Server config "config.locale" must be one of: %s.',
+                            implode(
+                                ', ',
+                                array_map('strval', array_keys($locales)),
+                            ),
+                        ),
+                    );
+                }
+            }
+
             if (
                 $key === 'headingIdPrefix'
                 && mb_strlen($value, 'UTF-8') > TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH
@@ -649,10 +662,14 @@ final class ServerCap
             return;
         }
 
-        if (!is_int($value) && !is_bool($value)) {
+        // Zbývající klíče (typography, hyphenation, headingIds, mergeLines)
+        // jsou booleovské – stejně striktně jako u klienta v apply().
+        // Číslo 0/1 by jinak tiše prošlo a apply() by vynucenou hodnotu
+        // odmítl jako chybu klienta.
+        if (!is_bool($value)) {
             throw new \InvalidArgumentException(
                 sprintf(
-                    'Server config "config.%s" must be an integer or boolean.',
+                    'Server config "config.%s" must be a boolean.',
                     $key,
                 ),
             );

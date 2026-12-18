@@ -30,6 +30,7 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] Invalid server ceiling values are no longer silently ignored: boolean `config` options must be booleans (not 0/1), `config.locale` must exist in Texy, and `htmlPolicy` is always validated even when the client omits it. An invalid ceiling is a deployment error (HTTP 500), as documented.
 - [x] Modal dialogs keep focus inside (Tab cycles only through the dialog's controls) and Escape closes them even if focus has escaped.
 - [x] Publish no longer writes or deletes through symlinks, neither overwrites nor deletes foreign `*.new` files, and writes atomically so an interruption never leaves a broken file.
 - [x] The preview no longer traps the user: endpoint requests time out after 15 seconds, the button returns to the editor while loading, repeated previews do not duplicate identical messages, and structured endpoint messages are shown for HTTP errors too.

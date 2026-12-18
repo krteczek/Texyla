@@ -412,7 +412,9 @@ final class PublisherTest extends PublishTestCase
             self::assertStringContainsString('symlink', $e->getMessage());
         }
 
-        self::assertSame([], array_diff(scandir($outside) ?: [], ['.', '..']));
+        $entries = scandir($outside);
+        self::assertNotFalse($entries);
+        self::assertSame([], array_diff($entries, ['.', '..']));
     }
 
     public function testSymlinkedFileInsideTargetStopsPublish(): void

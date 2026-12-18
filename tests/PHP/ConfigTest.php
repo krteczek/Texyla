@@ -391,6 +391,41 @@ final class ConfigTest extends TestCase
         );
     }
 
+    public function testConstrainRejectsNonBooleanServerConfigValue(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        // Číslo 0 není boolean – stejně striktně jako u klienta.
+        Config::constrain([], ['config' => ['typography' => 0]]);
+    }
+
+    public function testConstrainRejectsUnknownServerLocale(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain([], ['config' => ['locale' => 'xx']]);
+    }
+
+    public function testConstrainRejectsInvalidServerHtmlPolicyEvenWhenClientOmitsIt(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain(
+            [],
+            ['htmlPolicy' => ['allowedClasses' => 'yes']],
+        );
+    }
+
+    public function testConstrainRejectsInvalidServerHtmlPolicyWhenClientSendsInvalidShape(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain(
+            ['htmlPolicy' => 'nope'],
+            ['htmlPolicy' => ['allowedTags' => 42]],
+        );
+    }
+
     public function testApplyAssociativeArrayProducesError(): void
     {
         $texy = new Texy();

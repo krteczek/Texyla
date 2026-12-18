@@ -30,6 +30,7 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] Neplatné hodnoty serverového stropu se už tiše neignorují: booleovské položky `config` musí být boolean (ne 0/1), `config.locale` musí existovat v Texy a `htmlPolicy` se validuje vždy, i když ji klient neposlal. Neplatný strop je chyba nasazení (HTTP 500), jak slibuje dokumentace.
 - [x] Modální dialogy drží fokus uvnitř (Tab cyklí jen mezi prvky dialogu) a Escape je zavře, i když fokus uteče ven.
 - [x] Publish už nezapisuje ani nemaže přes symlinky, nepřepisuje ani nemaže cizí `*.new` soubory a zapisuje atomicky, takže přerušení nenechá rozbitý soubor.
 - [x] Náhled už neuvězní uživatele: požadavek na endpoint má timeout 15 sekund, během načítání jde tlačítkem zpět do editoru, opakovaný náhled neduplikuje stejné zprávy a strukturované zprávy endpointu se zobrazují i při HTTP chybách.
