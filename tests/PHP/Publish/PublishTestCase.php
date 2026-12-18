@@ -61,7 +61,14 @@ abstract class PublishTestCase extends TestCase
         foreach (array_diff($items === false ? [] : $items, ['.', '..']) as $item) {
             $path = $directory . '/' . $item;
 
-            if (is_dir($path) && !is_link($path)) {
+            if (is_link($path)) {
+                // Symlink na adresář se na Windows maže přes rmdir, ne unlink.
+                if (is_dir($path) && DIRECTORY_SEPARATOR === '\\') {
+                    rmdir($path);
+                } else {
+                    unlink($path);
+                }
+            } elseif (is_dir($path)) {
                 $this->removeDirectory($path);
             } else {
                 unlink($path);

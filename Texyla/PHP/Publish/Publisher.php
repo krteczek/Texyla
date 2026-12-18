@@ -458,10 +458,15 @@ final class Publisher
         $vendor = self::resolvePath(self::normalize($this->vendorDir));
         $library = self::resolvePath(self::normalize($this->libraryRoot));
 
+        // Na Windows se cesty porovnávají bez ohledu na velikost písmen.
+        $fold = static fn (string $path): string => DIRECTORY_SEPARATOR === '\\'
+            ? strtolower($path)
+            : $path;
+
         foreach ([$vendor, $library] as $protected) {
             if (
-                str_starts_with($target . '/', $protected . '/')
-                || str_starts_with($protected . '/', $target . '/')
+                str_starts_with($fold($target) . '/', $fold($protected) . '/')
+                || str_starts_with($fold($protected) . '/', $fold($target) . '/')
             ) {
                 throw new \InvalidArgumentException(sprintf(
                     'The target directory "%s" must not contain or be inside "%s".',
@@ -639,8 +644,35 @@ final class Publisher
     {
         $suffix = [];
         $current = $path;
+        $links = 0;
 
         while (true) {
+            // realpath() na Windows pro symlink na adresář vrací false,
+            // proto se odkaz rozřeší ručně přes readlink().
+            if (is_link($current)) {
+                $linkTarget = readlink($current);
+
+                if ($linkTarget !== false) {
+                    $linkTarget = str_replace('\\', '/', $linkTarget);
+
+                    if (
+                        !str_starts_with($linkTarget, '/')
+                        && preg_match('#^[A-Za-z]:/#', $linkTarget) !== 1
+                    ) {
+                        $linkTarget = dirname($current) . '/' . $linkTarget;
+                    }
+
+                    if (++$links > 40) {
+                        // Cyklický symlink; dál se nerozřešuje.
+                        return $path;
+                    }
+
+                    $current = self::normalize($linkTarget);
+
+                    continue;
+                }
+            }
+
             $real = realpath($current);
 
             if ($real !== false) {
