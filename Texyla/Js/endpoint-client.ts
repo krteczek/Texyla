@@ -15,6 +15,9 @@ import { getEndpointRequestContentType } from './endpoint-content-type.js';
 /** Podporovaná verze JSON kontraktu endpointu. */
 const SUPPORTED_CONTRACT_VERSION = 1;
 
+/** Limit čekání na odpověď endpointu; po něm se požadavek zruší. */
+export const ENDPOINT_TIMEOUT_MS = 15_000;
+
 export class EndpointClientError extends Error {
   constructor(
     public readonly code: string,
@@ -44,64 +47,106 @@ export async function requestPreview(
   request: EndpointRequest,
   signal: AbortSignal,
 ): Promise<TexylaEndpointResponse> {
-  let response: Response;
+  // Vlastní controller spojuje zrušení od volajícího s timeoutem,
+  // aby zaseknutý endpoint nenechal náhled viset navždy.
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const abortFromCaller = (): void => {
+    controller.abort(signal.reason);
+  };
+
+  if (signal.aborted) {
+    abortFromCaller();
+  } else {
+    signal.addEventListener('abort', abortFromCaller, { once: true });
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, ENDPOINT_TIMEOUT_MS);
 
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': getEndpointRequestContentType() },
-      body: JSON.stringify({
-        version: SUPPORTED_CONTRACT_VERSION,
-        text: request.text,
-        texyConfig: request.texyConfig,
-      }),
-      signal,
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw err;
+    let response: Response;
+
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': getEndpointRequestContentType() },
+        body: JSON.stringify({
+          version: SUPPORTED_CONTRACT_VERSION,
+          text: request.text,
+          texyConfig: request.texyConfig,
+        }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (timedOut) {
+        throw new EndpointClientError(
+          'ENDPOINT_TIMEOUT',
+          'The endpoint did not respond in time.',
+        );
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
+      throw new EndpointClientError(
+        'ENDPOINT_NETWORK_ERROR',
+        'Could not connect to the endpoint.',
+      );
     }
-    throw new EndpointClientError(
-      'ENDPOINT_NETWORK_ERROR',
-      'Could not connect to the endpoint.',
-    );
+
+    let data: unknown;
+    let parsed = true;
+
+    try {
+      data = await response.json();
+    } catch {
+      parsed = false;
+    }
+
+    // 422 je platná odpověď s HTML a messages — nechybová. I ostatní
+    // HTTP chyby mohou nést strukturovanou odpověď kontraktu (např.
+    // 400 s kódem a params); tu vracíme volajícímu, aby zobrazil
+    // konkrétní lokalizovaný důvod místo obecné HTTP chyby.
+    if (!response.ok && response.status !== 422) {
+      if (parsed && isValidResponse(data) && !data.success) {
+        return data;
+      }
+
+      throw new EndpointClientError(
+        'ENDPOINT_HTTP_ERROR',
+        `The endpoint returned HTTP ${response.status}.`,
+      );
+    }
+
+    if (!parsed) {
+      throw new EndpointClientError(
+        'ENDPOINT_INVALID_JSON',
+        'Invalid JSON in the endpoint response.',
+      );
+    }
+
+    if (hasUnsupportedVersion(data)) {
+      throw new EndpointClientError(
+        'ENDPOINT_INVALID_CONTRACT',
+        `Unsupported contract version ${(data as Record<string, unknown>).version}.`,
+      );
+    }
+
+    if (!isValidResponse(data)) {
+      throw new EndpointClientError(
+        'ENDPOINT_INVALID_CONTRACT',
+        'The endpoint response does not follow the contract.',
+      );
+    }
+
+    return data;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abortFromCaller);
   }
-
-  // 422 je platná odpověď s HTML a messages — nechybová.
-  // Ostatní 4xx/5xx jsou chyby.
-  if (!response.ok && response.status !== 422) {
-    throw new EndpointClientError(
-      'ENDPOINT_HTTP_ERROR',
-      `The endpoint returned HTTP ${response.status}.`,
-    );
-  }
-
-  let data: unknown;
-
-  try {
-    data = await response.json();
-  } catch {
-    throw new EndpointClientError(
-      'ENDPOINT_INVALID_JSON',
-      'Invalid JSON in the endpoint response.',
-    );
-  }
-
-  if (hasUnsupportedVersion(data)) {
-    throw new EndpointClientError(
-      'ENDPOINT_INVALID_CONTRACT',
-      `Unsupported contract version ${(data as Record<string, unknown>).version}.`,
-    );
-  }
-
-  if (!isValidResponse(data)) {
-    throw new EndpointClientError(
-      'ENDPOINT_INVALID_CONTRACT',
-      'The endpoint response does not follow the contract.',
-    );
-  }
-
-  return data;
 }
 
 /** Odpověď nese číselnou verzi kontraktu, kterou klient nepodporuje. */

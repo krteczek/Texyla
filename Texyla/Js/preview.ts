@@ -57,7 +57,10 @@ export class PreviewView {
     this.updateButton();
   }
 
-  /** Zobrazí stav načítání a zamkne tlačítko. */
+  /**
+   * Zobrazí stav načítání. Tlačítko zůstává aktivní, aby se uživatel
+   * mohl kdykoli vrátit do editoru, i když endpoint neodpovídá.
+   */
   setLoading(): void {
     this.clear();
     this.panel.appendChild(this.paragraph(this.strings.loading, 'texyla-empty'));
@@ -130,6 +133,12 @@ export class PreviewView {
     this.updateButton();
   }
 
+  /** Zruší stav načítání bez změny obsahu panelu (návrat do editoru). */
+  cancelLoading(): void {
+    this.busy = false;
+    this.updateButton();
+  }
+
   /** Odstraní obsah panelu. */
   clear(): void {
     this.panel.replaceChildren();
@@ -143,11 +152,11 @@ export class PreviewView {
   }
 
   private updateButton(): void {
-    this.button.disabled = this.busy;
-    this.button.textContent = this.busy
-      ? this.strings.loading
-      : this.visible
-        ? this.strings.hide
-        : this.strings.show;
+    // Tlačítko se nikdy nezamyká: během načítání musí jít náhled opustit.
+    this.button.disabled = false;
+    this.button.textContent = this.visible
+      ? this.strings.hide
+      : this.strings.show;
+    this.button.setAttribute('aria-busy', this.busy ? 'true' : 'false');
   }
 }

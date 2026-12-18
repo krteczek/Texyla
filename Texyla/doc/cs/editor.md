@@ -181,7 +181,7 @@ Náhled je pod textareou a přepíná se tlačítkem `.texyla-preview-btn`.
 - Tlačítko přepne editor ↔ náhled; v režimu náhledu je textarea i toolbar skrytý.
 - Požadavek se posílá při každém přepnutí do náhledu, ne během psaní.
   Náhled se tedy sám neobnovuje — obnovení je vždy vyžádané.
-- Během načítání je tlačítko zamčené a panel ukazuje „Načítám…“.
+- Během načítání panel ukazuje „Načítám…“ a tlačítko zůstává aktivní, takže se lze kdykoli vrátit do editoru; návrat rozběhnutý požadavek zruší. Požadavek má timeout 15 sekund.
 - Prázdné HTML se zobrazí jako „Žádný obsah“.
 - Pod vykresleným HTML je rozbalovací „Zdrojové HTML“ (`.texyla-preview-source`), takže je vidět přesně to, co endpoint vrátil.
 - Chyba (HTTP, neplatný JSON, neplatný kontrakt, `success: false`)

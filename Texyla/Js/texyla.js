@@ -44,6 +44,7 @@
 
   // Texyla/Js/endpoint-client.ts
   var SUPPORTED_CONTRACT_VERSION = 1;
+  var ENDPOINT_TIMEOUT_MS = 15e3;
   var EndpointClientError = class extends Error {
     constructor(code, message) {
       super(message);
@@ -52,55 +53,87 @@
     }
   };
   async function requestPreview(endpoint, request, signal) {
-    let response;
+    const controller = new AbortController();
+    let timedOut = false;
+    const abortFromCaller = () => {
+      controller.abort(signal.reason);
+    };
+    if (signal.aborted) {
+      abortFromCaller();
+    } else {
+      signal.addEventListener("abort", abortFromCaller, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, ENDPOINT_TIMEOUT_MS);
     try {
-      response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": getEndpointRequestContentType() },
-        body: JSON.stringify({
-          version: SUPPORTED_CONTRACT_VERSION,
-          text: request.text,
-          texyConfig: request.texyConfig
-        }),
-        signal
-      });
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        throw err;
+      let response;
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": getEndpointRequestContentType() },
+          body: JSON.stringify({
+            version: SUPPORTED_CONTRACT_VERSION,
+            text: request.text,
+            texyConfig: request.texyConfig
+          }),
+          signal: controller.signal
+        });
+      } catch (err) {
+        if (timedOut) {
+          throw new EndpointClientError(
+            "ENDPOINT_TIMEOUT",
+            "The endpoint did not respond in time."
+          );
+        }
+        if (err instanceof DOMException && err.name === "AbortError") {
+          throw err;
+        }
+        throw new EndpointClientError(
+          "ENDPOINT_NETWORK_ERROR",
+          "Could not connect to the endpoint."
+        );
       }
-      throw new EndpointClientError(
-        "ENDPOINT_NETWORK_ERROR",
-        "Could not connect to the endpoint."
-      );
+      let data;
+      let parsed = true;
+      try {
+        data = await response.json();
+      } catch {
+        parsed = false;
+      }
+      if (!response.ok && response.status !== 422) {
+        if (parsed && isValidResponse(data) && !data.success) {
+          return data;
+        }
+        throw new EndpointClientError(
+          "ENDPOINT_HTTP_ERROR",
+          `The endpoint returned HTTP ${response.status}.`
+        );
+      }
+      if (!parsed) {
+        throw new EndpointClientError(
+          "ENDPOINT_INVALID_JSON",
+          "Invalid JSON in the endpoint response."
+        );
+      }
+      if (hasUnsupportedVersion(data)) {
+        throw new EndpointClientError(
+          "ENDPOINT_INVALID_CONTRACT",
+          `Unsupported contract version ${data.version}.`
+        );
+      }
+      if (!isValidResponse(data)) {
+        throw new EndpointClientError(
+          "ENDPOINT_INVALID_CONTRACT",
+          "The endpoint response does not follow the contract."
+        );
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abortFromCaller);
     }
-    if (!response.ok && response.status !== 422) {
-      throw new EndpointClientError(
-        "ENDPOINT_HTTP_ERROR",
-        `The endpoint returned HTTP ${response.status}.`
-      );
-    }
-    let data;
-    try {
-      data = await response.json();
-    } catch {
-      throw new EndpointClientError(
-        "ENDPOINT_INVALID_JSON",
-        "Invalid JSON in the endpoint response."
-      );
-    }
-    if (hasUnsupportedVersion(data)) {
-      throw new EndpointClientError(
-        "ENDPOINT_INVALID_CONTRACT",
-        `Unsupported contract version ${data.version}.`
-      );
-    }
-    if (!isValidResponse(data)) {
-      throw new EndpointClientError(
-        "ENDPOINT_INVALID_CONTRACT",
-        "The endpoint response does not follow the contract."
-      );
-    }
-    return data;
   }
   function hasUnsupportedVersion(value) {
     if (typeof value !== "object" || value === null) return false;
@@ -1418,6 +1451,7 @@
       "message.MISSING_ENDPOINT": "Chyb\xED atribut data-endpoint. N\xE1hled nelze aktualizovat.",
       "message.UNKNOWN_ERROR": "Nezn\xE1m\xE1 chyba p\u0159i aktualizaci n\xE1hledu.",
       "message.ENDPOINT_NETWORK_ERROR": "Nepoda\u0159ilo se p\u0159ipojit k endpointu.",
+      "message.ENDPOINT_TIMEOUT": "Endpoint neodpov\u011Bd\u011Bl v\u010Das.",
       "message.ENDPOINT_INVALID_JSON": "Neplatn\xFD JSON v odpov\u011Bdi endpointu.",
       "message.ENDPOINT_INVALID_CONTRACT": "Odpov\u011B\u010F endpointu nem\xE1 platn\xFD kontrakt.",
       "message.UNKNOWN_CONFIG_OPTION": "Nezn\xE1m\xE1 volba \u201E{option}\u201C byla ignorov\xE1na.",
@@ -1618,6 +1652,7 @@
       "message.MISSING_ENDPOINT": "The data-endpoint attribute is missing. The preview cannot be updated.",
       "message.UNKNOWN_ERROR": "Unknown error while updating the preview.",
       "message.ENDPOINT_NETWORK_ERROR": "Could not connect to the endpoint.",
+      "message.ENDPOINT_TIMEOUT": "The endpoint did not respond in time.",
       "message.ENDPOINT_INVALID_JSON": "Invalid JSON in the endpoint response.",
       "message.ENDPOINT_INVALID_CONTRACT": "The endpoint response does not follow the contract.",
       "message.UNKNOWN_CONFIG_OPTION": 'Unknown configuration option "{option}" was ignored.',
@@ -3015,7 +3050,10 @@
       this.panel.hidden = !visible;
       this.updateButton();
     }
-    /** Zobrazí stav načítání a zamkne tlačítko. */
+    /**
+     * Zobrazí stav načítání. Tlačítko zůstává aktivní, aby se uživatel
+     * mohl kdykoli vrátit do editoru, i když endpoint neodpovídá.
+     */
     setLoading() {
       this.clear();
       this.panel.appendChild(this.paragraph(this.strings.loading, "texyla-empty"));
@@ -3072,6 +3110,11 @@
       this.busy = false;
       this.updateButton();
     }
+    /** Zruší stav načítání bez změny obsahu panelu (návrat do editoru). */
+    cancelLoading() {
+      this.busy = false;
+      this.updateButton();
+    }
     /** Odstraní obsah panelu. */
     clear() {
       this.panel.replaceChildren();
@@ -3083,8 +3126,9 @@
       return element;
     }
     updateButton() {
-      this.button.disabled = this.busy;
-      this.button.textContent = this.busy ? this.strings.loading : this.visible ? this.strings.hide : this.strings.show;
+      this.button.disabled = false;
+      this.button.textContent = this.visible ? this.strings.hide : this.strings.show;
+      this.button.setAttribute("aria-busy", this.busy ? "true" : "false");
     }
   };
 
@@ -3398,6 +3442,8 @@
         return;
       }
       if (preview.isVisible()) {
+        this.abortController?.abort();
+        preview.cancelLoading();
         this.setPreviewVisible(false);
         return;
       }
@@ -3499,7 +3545,7 @@
           return;
         }
         if (err instanceof EndpointClientError) {
-          const source = err.code === "ENDPOINT_HTTP_ERROR" || err.code === "ENDPOINT_INVALID_JSON" || err.code === "ENDPOINT_INVALID_CONTRACT" || err.code === "ENDPOINT_NETWORK_ERROR" ? "endpoint" : "instance";
+          const source = err.code === "ENDPOINT_HTTP_ERROR" || err.code === "ENDPOINT_INVALID_JSON" || err.code === "ENDPOINT_INVALID_CONTRACT" || err.code === "ENDPOINT_NETWORK_ERROR" || err.code === "ENDPOINT_TIMEOUT" ? "endpoint" : "instance";
           this.addError(err.code, err.message, "error", source);
           preview.setError(
             strings.errorTitle,
@@ -3714,6 +3760,12 @@
       }
       if (params !== void 0) {
         error.params = params;
+      }
+      const duplicate = this.errors.some(
+        (existing) => existing.code === error.code && existing.message === error.message && existing.severity === error.severity && existing.source === error.source && existing.syntax === error.syntax && JSON.stringify(existing.params ?? null) === JSON.stringify(error.params ?? null)
+      );
+      if (duplicate) {
+        return;
       }
       this.errors.push(error);
       this.refreshErrorsButton();

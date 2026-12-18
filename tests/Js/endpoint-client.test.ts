@@ -146,6 +146,88 @@ describe('endpoint-client', () => {
     },
   );
 
+  it('HTTP chyba se strukturovanou odpovědí vrátí zprávy kontraktu', async () => {
+    const { requestPreview } = await import('../../Texyla/Js/endpoint-client.js');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        version: 1,
+        success: false,
+        html: null,
+        messages: {
+          error: [{
+            code: 'INVALID_REQUEST',
+            message: 'Field "text" must be a string.',
+            params: { reason: 'text_not_string' },
+          }],
+          warning: [],
+        },
+      }),
+    }) as any;
+
+    const result = await requestPreview(
+      'http://localhost/endpoint',
+      makeRequest(),
+      new AbortController().signal,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.messages.error[0]?.code).toBe('INVALID_REQUEST');
+    expect(result.messages.error[0]?.params).toEqual({ reason: 'text_not_string' });
+  });
+
+  it('HTTP chyba bez platné odpovědi kontraktu → ENDPOINT_HTTP_ERROR', async () => {
+    const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ foo: 'bar' }),
+    }) as any;
+
+    const error = await requestPreview(
+      'http://localhost/endpoint',
+      makeRequest(),
+      new AbortController().signal,
+    ).catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(EndpointClientError);
+    expect((error as InstanceType<typeof EndpointClientError>).code)
+      .toBe('ENDPOINT_HTTP_ERROR');
+  });
+
+  it('timeout endpointu → ENDPOINT_TIMEOUT', async () => {
+    vi.useFakeTimers();
+    try {
+      const { requestPreview, EndpointClientError, ENDPOINT_TIMEOUT_MS } =
+        await import('../../Texyla/Js/endpoint-client.js');
+
+      globalThis.fetch = vi.fn(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            });
+          }),
+      ) as any;
+
+      const promise = requestPreview(
+        'http://localhost/endpoint',
+        makeRequest(),
+        new AbortController().signal,
+      );
+      const assertion = expect(promise).rejects.toMatchObject({
+        code: 'ENDPOINT_TIMEOUT',
+      });
+
+      await vi.advanceTimersByTimeAsync(ENDPOINT_TIMEOUT_MS);
+      await assertion;
+      expect(EndpointClientError).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('network error → EndpointClientError', async () => {
     const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockRejectedValue(new Error('network')) as any;

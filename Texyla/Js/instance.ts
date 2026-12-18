@@ -388,6 +388,9 @@ export class Instance implements TexylaEditor {
     }
 
     if (preview.isVisible()) {
+      // Návrat do editoru ruší i rozběhnutý požadavek na náhled.
+      this.abortController?.abort();
+      preview.cancelLoading();
       this.setPreviewVisible(false);
       return;
     }
@@ -521,7 +524,8 @@ export class Instance implements TexylaEditor {
             err.code === 'ENDPOINT_HTTP_ERROR' ||
             err.code === 'ENDPOINT_INVALID_JSON' ||
             err.code === 'ENDPOINT_INVALID_CONTRACT' ||
-            err.code === 'ENDPOINT_NETWORK_ERROR'
+            err.code === 'ENDPOINT_NETWORK_ERROR' ||
+            err.code === 'ENDPOINT_TIMEOUT'
               ? 'endpoint'
               : 'instance';
 
@@ -800,6 +804,24 @@ export class Instance implements TexylaEditor {
     if (params !== undefined) {
       error.params = params;
     }
+
+    // Stejná zpráva se neopakuje: opakovaný náhled se stejným výsledkem
+    // nesmí seznam chyb nafukovat duplicitami.
+    const duplicate = this.errors.some(
+      (existing) =>
+        existing.code === error.code &&
+        existing.message === error.message &&
+        existing.severity === error.severity &&
+        existing.source === error.source &&
+        existing.syntax === error.syntax &&
+        JSON.stringify(existing.params ?? null) ===
+          JSON.stringify(error.params ?? null),
+    );
+
+    if (duplicate) {
+      return;
+    }
+
     this.errors.push(error);
     this.refreshErrorsButton();
   }

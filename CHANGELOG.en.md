@@ -30,6 +30,7 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] The preview no longer traps the user: endpoint requests time out after 15 seconds, the button returns to the editor while loading, repeated previews do not duplicate identical messages, and structured endpoint messages are shown for HTTP errors too.
 - [x] The client rejects endpoint responses with an unsupported JSON contract version; only version 1 is supported.
 - [x] Server `config` values are enforced even when the client omits the `config` block or sends it invalidly; previously, omitting the block bypassed the enforcement.
 - [x] Toolbar and dialog edits fire an `input` event and preserve the browser's native undo history.

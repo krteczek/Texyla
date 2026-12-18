@@ -190,7 +190,7 @@ The preview is below the textarea and is toggled with the `.texyla-preview-btn` 
 - The button switches between editor ↔ preview; in preview mode both the textarea and the toolbar are hidden.
 - A request is sent on every switch to the preview, not while typing.
   The preview therefore does not refresh itself — a refresh is always requested.
-- While loading, the button is locked and the panel shows “Loading…”.
+- While loading, the panel shows “Loading…” and the button stays enabled, so the user can return to the editor at any time; returning cancels the in-flight request. Requests time out after 15 seconds.
 - Empty HTML is displayed as “No content”.
 - Below the rendered HTML there is a collapsible “Source HTML” (`.texyla-preview-source`), so you can see exactly what the endpoint returned.
 - An error (HTTP, invalid JSON, invalid contract, `success: false`)

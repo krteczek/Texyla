@@ -326,3 +326,68 @@ describe('náhled – zobrazení', () => {
     expect(ta.hidden).toBe(true);
   });
 });
+
+describe('náhled – načítání a zprávy', () => {
+  it('během načítání jde tlačítkem zpět do editoru a požadavek se zruší', async () => {
+    const Texyla = await loadLibrary();
+    let fetchSignal: AbortSignal | undefined;
+
+    globalThis.fetch = vi.fn(
+      (_url: string, init: { signal: AbortSignal }) => {
+        fetchSignal = init.signal;
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+      },
+    ) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    Texyla.init(ta);
+    ta.value = 'text';
+
+    clickPreviewButton();
+
+    const button = document.querySelector('.texyla-preview-btn') as HTMLButtonElement;
+    expect(ta.hidden).toBe(true);
+    expect(button.disabled).toBe(false);
+
+    button.click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(fetchSignal?.aborted).toBe(true);
+    expect(ta.hidden).toBe(false);
+    const panel = document.querySelector('.texyla-preview') as HTMLElement;
+    expect(panel.hidden).toBe(true);
+  });
+
+  it('opakovaný náhled neduplikuje stejné zprávy endpointu', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: 1,
+        success: true,
+        html: '<p>hello</p>',
+        messages: {
+          error: [],
+          warning: [{ code: 'UNKNOWN_SYNTAX', message: 'x', params: { syntax: 'a/b' } }],
+        },
+      }),
+    }) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+
+    editor.refreshPreview();
+    await new Promise((r) => setTimeout(r, 10));
+    editor.refreshPreview();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const warnings = editor.getErrors()
+      .filter((e: any) => e.code === 'UNKNOWN_SYNTAX');
+    expect(warnings.length).toBe(1);
+  });
+});
