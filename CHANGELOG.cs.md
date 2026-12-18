@@ -30,6 +30,7 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] Publish už nezapisuje ani nemaže přes symlinky, nepřepisuje ani nemaže cizí `*.new` soubory a zapisuje atomicky, takže přerušení nenechá rozbitý soubor.
 - [x] Náhled už neuvězní uživatele: požadavek na endpoint má timeout 15 sekund, během načítání jde tlačítkem zpět do editoru, opakovaný náhled neduplikuje stejné zprávy a strukturované zprávy endpointu se zobrazují i při HTTP chybách.
 - [x] Klient odmítá odpovědi endpointu s nepodporovanou verzí JSON kontraktu; podporovaná je pouze verze 1.
 - [x] Serverové hodnoty `config` se vynucují i tehdy, když klient blok `config` vynechá nebo pošle neplatně; dřív šlo vynucení obejít vynecháním bloku.

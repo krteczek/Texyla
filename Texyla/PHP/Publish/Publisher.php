@@ -15,7 +15,13 @@ namespace Texyla\Publish;
  *  - jinak zůstane beze změny a nová verze se uloží vedle jako `*.new`
  *    (s `$force` se přepíše),
  *  - soubory, které knihovna už nedodává, se smažou jen když je uživatel
- *    neupravil.
+ *    neupravil,
+ *  - přes symlink se nezapisuje ani nemaže: cíl se nejdřív rozřeší na
+ *    skutečnou cestu a symlink uvnitř cíle publikaci zastaví,
+ *  - cizí `*.new` soubory se nepřepisují ani nemažou (vlastní `*.new`
+ *    si Publisher eviduje otiskem v manifestu),
+ *  - zápis je atomický (dočasný soubor + přejmenování), takže přerušení
+ *    nenechá rozbitý soubor.
  */
 final class Publisher
 {
@@ -53,8 +59,16 @@ final class Publisher
         bool $allIcons = false,
         array $extraIcons = [],
     ): PublishReport {
-        $target = self::normalize($targetDir);
+        $target = self::resolvePath(self::normalize($targetDir));
         $this->assertSafeTarget($target);
+
+        if (is_link($target . '/' . self::MANIFEST)) {
+            throw new \RuntimeException(sprintf(
+                'Refusing to publish through symlink "%s".',
+                $target . '/' . self::MANIFEST,
+            ));
+        }
+
         $report = new PublishReport();
         $desired = $this->desiredFiles($themes, $target, $allIcons, $extraIcons, $report);
         $previous = $this->readManifest($target);
@@ -63,13 +77,16 @@ final class Publisher
             $report->warnings[] = self::MANIFEST . ' is unreadable; every differing file is treated as modified.';
         }
 
-        $known = $previous ?? [];
+        $known = $previous['files'] ?? [];
+        $knownConflicts = $previous['conflicts'] ?? [];
         $manifest = $known;
+        $manifestConflicts = [];
         $writes = [];
 
         ksort($desired);
 
         foreach ($desired as $relative => $content) {
+            self::assertNoSymlinks($target, $relative);
             $path = $target . '/' . $relative;
             $hash = hash('sha256', $content);
 
@@ -102,7 +119,30 @@ final class Publisher
             }
 
             $report->conflicts[] = $relative;
-            $writes[$relative . '.new'] = $content;
+
+            $newRelative = $relative . '.new';
+            self::assertNoSymlinks($target, $newRelative);
+            $newPath = $target . '/' . $newRelative;
+
+            if (is_file($newPath)) {
+                $existingHash = hash('sha256', $this->read($newPath));
+
+                if (
+                    $existingHash !== $hash
+                    && ($knownConflicts[$relative] ?? null) !== $existingHash
+                ) {
+                    // Cizí nebo uživatelem upravený .new se nepřepisuje.
+                    $report->warnings[] = sprintf(
+                        '%s already exists and was not created by Texyla; it was left alone.',
+                        $newRelative,
+                    );
+
+                    continue;
+                }
+            }
+
+            $writes[$newRelative] = $content;
+            $manifestConflicts[$relative] = $hash;
         }
 
         $removals = [];
@@ -112,7 +152,20 @@ final class Publisher
                 continue;
             }
 
+            $directory = dirname($relative);
+
+            if ($directory !== '.') {
+                self::assertNoSymlinks($target, $directory);
+            }
+
             $path = $target . '/' . $relative;
+
+            if (is_link($path)) {
+                // Soubor nahradil symlink; cíl odkazu se nemaže ani nečte.
+                $report->kept[] = $relative;
+
+                continue;
+            }
 
             if (!is_file($path)) {
                 unset($manifest[$relative]);
@@ -132,7 +185,15 @@ final class Publisher
         }
 
         if (!$checkOnly) {
-            $this->apply($target, $writes, $removals, $manifest, $previous, $report);
+            $this->apply(
+                $target,
+                $writes,
+                $removals,
+                $manifest,
+                $manifestConflicts,
+                $previous,
+                $report,
+            );
         }
 
         return $report;
@@ -142,13 +203,15 @@ final class Publisher
      * @param array<string, string> $writes
      * @param list<string> $removals
      * @param array<string, string> $manifest
-     * @param array<string, string>|null $previous
+     * @param array<string, string> $manifestConflicts
+     * @param array{files: array<string, string>, conflicts: array<string, string>}|null $previous
      */
     private function apply(
         string $target,
         array $writes,
         array $removals,
         array $manifest,
+        array $manifestConflicts,
         ?array $previous,
         PublishReport $report,
     ): void {
@@ -157,33 +220,61 @@ final class Publisher
         }
 
         // `*.new` z minula, které už nemá smysl (soubor je zase v pořádku).
+        // Maže se jen vlastní .new: evidovaný otiskem v manifestu, případně
+        // (starší manifest bez evidence) shodný s aktuální verzí souboru.
+        // Cizí nebo upravený .new zůstává.
+        $knownConflicts = $previous['conflicts'] ?? [];
+
         foreach ([...$report->created, ...$report->updated, ...$report->unchanged] as $relative) {
             $stale = $target . '/' . $relative . '.new';
 
-            if (is_file($stale)) {
+            if (!is_file($stale) || is_link($stale)) {
+                continue;
+            }
+
+            $expected = $knownConflicts[$relative] ?? $manifest[$relative] ?? null;
+
+            if ($expected !== null && hash('sha256', $this->read($stale)) === $expected) {
                 unlink($stale);
+            } else {
+                $report->warnings[] = sprintf(
+                    '%s was not created by Texyla or was modified; it was left alone.',
+                    $relative . '.new',
+                );
             }
         }
 
         foreach ($removals as $relative) {
             $path = $target . '/' . $relative;
 
-            if (is_file($path)) {
+            if (is_file($path) && !is_link($path)) {
                 unlink($path);
             }
 
             $this->pruneEmptyDirectories(dirname($path), $target);
         }
 
-        $before = $previous ?? [];
-        ksort($before);
+        $before = $previous ?? ['files' => [], 'conflicts' => []];
+        ksort($before['files']);
+        ksort($before['conflicts']);
         ksort($manifest);
+        ksort($manifestConflicts);
 
-        if ($manifest !== $before || !is_file($target . '/' . self::MANIFEST)) {
+        $data = ['format' => 1, 'library' => $this->libraryVersion, 'files' => $manifest];
+
+        if ($manifestConflicts !== []) {
+            $data['conflicts'] = $manifestConflicts;
+        }
+
+        if (
+            $manifest !== $before['files']
+            || $manifestConflicts !== $before['conflicts']
+            || !is_file($target . '/' . self::MANIFEST)
+        ) {
             $this->write(
                 $target . '/' . self::MANIFEST,
                 json_encode(
-                    ['format' => 1, 'library' => $this->libraryVersion, 'files' => $manifest],
+                    $data,
                     JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
                 ) . "\n",
             );
@@ -309,6 +400,13 @@ final class Publisher
 
         $custom = $target . '/toolbar.json';
 
+        if (is_link($custom)) {
+            throw new \RuntimeException(sprintf(
+                'Refusing to publish through symlink "%s".',
+                $custom,
+            ));
+        }
+
         if (is_file($custom)) {
             foreach ($this->iconsFromToolbar($this->read($custom)) as $icon) {
                 $needed[$icon] = true;
@@ -357,8 +455,8 @@ final class Publisher
      */
     private function assertSafeTarget(string $target): void
     {
-        $vendor = self::normalize($this->vendorDir);
-        $library = self::normalize($this->libraryRoot);
+        $vendor = self::resolvePath(self::normalize($this->vendorDir));
+        $library = self::resolvePath(self::normalize($this->libraryRoot));
 
         foreach ([$vendor, $library] as $protected) {
             if (
@@ -377,7 +475,7 @@ final class Publisher
     private function endpoint(string $target): string
     {
         $stub = $this->read($this->libraryRoot . '/stubs/texyla-endpoint.php.stub');
-        $autoload = self::normalize($this->vendorDir) . '/autoload.php';
+        $autoload = self::resolvePath(self::normalize($this->vendorDir)) . '/autoload.php';
         $relative = self::relativePath($target, $autoload);
 
         $expression = $relative === $autoload
@@ -407,7 +505,8 @@ final class Publisher
     }
 
     /**
-     * @return array<string, string>|null otisky z minulé publikace, null = manifest chybí nebo je rozbitý
+     * @return array{files: array<string, string>, conflicts: array<string, string>}|null
+     *         otisky z minulé publikace, null = manifest chybí nebo je rozbitý
      */
     private function readManifest(string $target): ?array
     {
@@ -435,7 +534,17 @@ final class Publisher
             }
         }
 
-        return $files;
+        $conflicts = [];
+
+        if (isset($data['conflicts']) && is_array($data['conflicts'])) {
+            foreach ($data['conflicts'] as $relative => $hash) {
+                if (is_string($relative) && is_string($hash) && self::isSafeRelativePath($relative)) {
+                    $conflicts[$relative] = $hash;
+                }
+            }
+        }
+
+        return ['files' => $files, 'conflicts' => $conflicts];
     }
 
     private static function isSafeRelativePath(string $path): bool
@@ -474,6 +583,11 @@ final class Publisher
         return $content;
     }
 
+    /**
+     * Atomický zápis: obsah jde nejdřív do dočasného souboru ve stejném
+     * adresáři a teprve pak se přejmenuje na cíl. Přerušení tak nikdy
+     * nenechá rozbitý cílový soubor, nanejvýš osiřelý dočasný.
+     */
     private function write(string $path, string $content): void
     {
         $directory = dirname($path);
@@ -482,14 +596,100 @@ final class Publisher
             throw new \RuntimeException(sprintf('Cannot create directory "%s".', $directory));
         }
 
-        if (@file_put_contents($path, $content, LOCK_EX) === false) {
-            throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+        $temporary = $path . '.tmp-' . bin2hex(random_bytes(6));
+
+        try {
+            $written = @file_put_contents($temporary, $content, LOCK_EX);
+
+            if ($written !== strlen($content)) {
+                throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+            }
+
+            if (is_file($path)) {
+                $permissions = @fileperms($path);
+
+                if ($permissions !== false) {
+                    @chmod($temporary, $permissions & 0777);
+                }
+            }
+
+            if (!@rename($temporary, $path)) {
+                // Windows přejmenování přes existující soubor nemusí povolit.
+                if (is_file($path) && @unlink($path) && @rename($temporary, $path)) {
+                    return;
+                }
+
+                throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+            }
+        } catch (\Throwable $e) {
+            if (is_file($temporary)) {
+                @unlink($temporary);
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Skutečná cesta: existující část se rozřeší přes realpath (včetně
+     * symlinků), zbytek se připojí lexikálně. Cíl zadaný přes symlink
+     * tak míří na rozřešený adresář a kontroly platí pro něj.
+     */
+    private static function resolvePath(string $path): string
+    {
+        $suffix = [];
+        $current = $path;
+
+        while (true) {
+            $real = realpath($current);
+
+            if ($real !== false) {
+                $resolved = str_replace('\\', '/', $real);
+
+                return $suffix === []
+                    ? $resolved
+                    : rtrim($resolved, '/') . '/' . implode('/', array_reverse($suffix));
+            }
+
+            $parent = dirname($current);
+
+            if ($parent === $current) {
+                return $path;
+            }
+
+            $suffix[] = basename($current);
+            $current = $parent;
+        }
+    }
+
+    /**
+     * Žádná složka cesty uvnitř cíle (včetně cílového souboru) nesmí být
+     * symlink; jinak by zápis nebo mazání mohlo skončit mimo cíl.
+     */
+    private static function assertNoSymlinks(string $target, string $relative): void
+    {
+        $path = $target;
+
+        foreach (explode('/', $relative) as $part) {
+            $path .= '/' . $part;
+
+            if (is_link($path)) {
+                throw new \RuntimeException(sprintf(
+                    'Refusing to publish through symlink "%s".',
+                    $path,
+                ));
+            }
         }
     }
 
     private function pruneEmptyDirectories(string $directory, string $stopAt): void
     {
-        while ($directory !== $stopAt && str_starts_with($directory, $stopAt . '/') && is_dir($directory)) {
+        while (
+            $directory !== $stopAt
+            && str_starts_with($directory, $stopAt . '/')
+            && is_dir($directory)
+            && !is_link($directory)
+        ) {
             if ($this->listDirectory($directory) !== [] || !@rmdir($directory)) {
                 return;
             }

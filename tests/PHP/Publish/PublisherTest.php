@@ -381,4 +381,99 @@ final class PublisherTest extends PublishTestCase
         self::assertFileExists($this->target() . '/themes/classic/' . $this->firstToolbarIcon());
         self::assertSame(['toolbar.json'], $report->conflicts);
     }
+    private function symlink(string $target, string $link): void
+    {
+        if (!@symlink($target, $link)) {
+            self::markTestSkipped('Symlink nelze vytvořit (oprávnění).');
+        }
+    }
+
+    public function testTargetSymlinkIntoVendorIsRejected(): void
+    {
+        $this->symlink($this->vendorDir(), $this->project . '/public/link');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('must not contain or be inside');
+
+        $this->publisher()->publish($this->project . '/public/link/texyla');
+    }
+
+    public function testSymlinkedDirectoryInsideTargetStopsPublish(): void
+    {
+        $outside = $this->project . '/outside';
+        mkdir($outside, 0775, true);
+        mkdir($this->target(), 0775, true);
+        $this->symlink($outside, $this->target() . '/themes');
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Publikace přes symlink měla být odmítnuta.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('symlink', $e->getMessage());
+        }
+
+        self::assertSame([], array_diff(scandir($outside) ?: [], ['.', '..']));
+    }
+
+    public function testSymlinkedFileInsideTargetStopsPublish(): void
+    {
+        $outside = $this->project . '/outside.js';
+        file_put_contents($outside, "cizí obsah\n");
+        mkdir($this->target(), 0775, true);
+        $this->symlink($outside, $this->target() . '/texyla.js');
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Publikace přes symlink měla být odmítnuta.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('symlink', $e->getMessage());
+        }
+
+        self::assertSame("cizí obsah\n", file_get_contents($outside));
+    }
+
+    public function testForeignNewFileIsNotDeleted(): void
+    {
+        $this->publisher()->publish($this->target());
+        file_put_contents($this->target() . '/texyla.js.new', "cizí .new\n");
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame("cizí .new\n", $this->read('texyla.js.new'));
+        self::assertNotSame([], $report->warnings);
+    }
+
+    public function testForeignNewFileIsNotOverwrittenOnConflict(): void
+    {
+        $this->publisher()->publish($this->target());
+        file_put_contents($this->target() . '/texyla-endpoint.php', "<?php // vlastní\n");
+        file_put_contents($this->target() . '/texyla-endpoint.php.new', "cizí .new\n");
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['texyla-endpoint.php'], $report->conflicts);
+        self::assertSame("cizí .new\n", $this->read('texyla-endpoint.php.new'));
+        self::assertNotSame([], $report->warnings);
+    }
+
+    public function testPublishLeavesNoTemporaryFiles(): void
+    {
+        $this->publisher()->publish($this->target());
+        $this->publisher()->publish($this->target(), force: true);
+
+        $temporary = [];
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->target(), \FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($iterator as $file) {
+            if ($file instanceof \SplFileInfo && str_contains($file->getFilename(), '.tmp-')) {
+                $temporary[] = $file->getPathname();
+            }
+        }
+
+        self::assertSame([], $temporary);
+    }
+
 }

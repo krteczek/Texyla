@@ -57,7 +57,7 @@ Vlajky jazyků a obrázky motivu se publikují vždy. Díky tomu má běžná in
 
 Soubor se přepíše jen tehdy, když chybí, je shodný, nebo se od minulé publikace nezměnil (podle otisku v manifestu). Jinak zůstane beze změny a nová verze se uloží vedle jako `soubor.new`; příkaz to vypíše a skončí s kódem 0. Až změny sloučíte, `.new` zmizí při další publikaci. Soubory, které knihovna už nedodává (například smazaný motiv), se odstraní, jen pokud je neupravujete.
 
-Cílový adresář nesmí obsahovat ani být uvnitř `vendor/` nebo knihovny.
+Cílový adresář nesmí obsahovat ani být uvnitř `vendor/` nebo knihovny; posuzuje se skutečná cesta po rozřešení symlinků a přes symlink uvnitř cíle se nezapisuje ani nemaže. Cizí `*.new` soubory se nepřepisují ani nemažou. Zápis je atomický, takže přerušení nenechá rozbitý soubor.
 
 ## Aktualizace
 
