@@ -30,6 +30,7 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] Server `config` values are enforced even when the client omits the `config` block or sends it invalidly; previously, omitting the block bypassed the enforcement.
 - [x] Toolbar and dialog edits fire an `input` event and preserve the browser's native undo history.
 - [x] Block dialogs (code block, div, HTML, text, comment) replace the selected text instead of duplicating it in the document.
 - [x] `destroy()` with the preview open restores the textarea's original `hidden` state instead of leaving it hidden.

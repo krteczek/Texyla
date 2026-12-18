@@ -119,7 +119,7 @@ $effective = $result['config'];
 $messages = $result['messages']; // SERVER_* warnings
 ```
 
-Whatever the ceiling restricts is returned as a warning: `SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`. An invalid ceiling throws `\InvalidArgumentException`.
+Server `config` values are always enforced, even if the client omitted the `config` block or sent it invalidly. Whatever the ceiling restricts is returned as a warning: `SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`. An invalid ceiling throws `\InvalidArgumentException`.
 
 ### `toJson(array $config): string`
 

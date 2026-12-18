@@ -58,8 +58,8 @@ Rules:
 
 - the ceiling can only **narrow**, never widen (intersection, not merge),
 - what the ceiling does not mention remains up to the client,
-- a key the client did not send at all is not filled in by the ceiling,
-- for `config`, the server value overrides the client value,
+- an `allowedSyntax` or `htmlPolicy` key the client did not send at all is not filled in by the ceiling,
+- for `config`, the server value overrides the client value and is always enforced, even if the client omitted the `config` block or sent it invalidly,
 - every restriction is reported with a warning (`SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`),
 - an invalid ceiling is a deployment error: `InvalidArgumentException` → HTTP 500.
 

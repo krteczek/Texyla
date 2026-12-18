@@ -20,9 +20,11 @@ final class ServerCap
      *
      * Serverový strop má stejný tvar jako konfigurace instance. Texyla ho
      * nikdy nepoužije k rozšíření toho, co poslal klient – jen k zúžení.
-     * Co server nezmíní, zůstává na klientovi. Klíč, který klient vůbec
-     * neposlal, se stropem nedoplňuje (platí bezpečný výchozí stav
-     * z apply()).
+     * Co server nezmíní, zůstává na klientovi. Klíč allowedSyntax nebo
+     * htmlPolicy, který klient vůbec neposlal, se stropem nedoplňuje
+     * (platí bezpečný výchozí stav z apply()). Výjimkou je config:
+     * serverové hodnoty se vynucují vždy, i když klient blok config
+     * vynechal nebo poslal neplatně.
      *
      * @param array<string, mixed> $requested
      * @param array<string, mixed> $server
@@ -193,10 +195,25 @@ final class ServerCap
             self::assertServerConfigValue($key, $value);
         }
 
+        if ($server === []) {
+            return $requested;
+        }
+
+        // Serverové hodnoty config se vynucují vždy, i když klient blok
+        // config vůbec neposlal nebo ho poslal neplatně. Jinak by vynechání
+        // bloku obešlo vynucení, které při "config": {} platí. Neplatný
+        // tvar se ohlásí stejnou chybou, jakou by dal apply().
         $current = $requested['config'] ?? null;
 
-        if (!is_array($current) || (array_is_list($current) && $current !== [])) {
-            return $requested;
+        if (!array_key_exists('config', $requested)) {
+            $current = [];
+        } elseif (!is_array($current) || (array_is_list($current) && $current !== [])) {
+            ConfigMessages::addError(
+                $messages,
+                'INVALID_TEXY_CONFIG',
+                'config must be an object.',
+            );
+            $current = [];
         }
 
         foreach ($server as $key => $value) {

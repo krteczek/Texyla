@@ -574,6 +574,39 @@ final class ConfigTest extends TestCase
         );
     }
 
+    public function testConstrainForcesTexyOptionWhenClientOmitsConfig(): void
+    {
+        $result = Config::constrain(
+            [],
+            ['config' => ['typography' => true]],
+        );
+
+        self::assertSame(
+            ['config' => ['typography' => true]],
+            $result['config'],
+        );
+        self::assertSame([], $result['messages']['error']);
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainForcesTexyOptionWhenClientConfigInvalid(): void
+    {
+        $result = Config::constrain(
+            ['config' => 'bogus'],
+            ['config' => ['typography' => true]],
+        );
+
+        self::assertSame(
+            ['config' => ['typography' => true]],
+            $result['config'],
+        );
+        self::assertCount(1, $result['messages']['error']);
+        self::assertSame(
+            'INVALID_TEXY_CONFIG',
+            $result['messages']['error'][0]['code'],
+        );
+    }
+
     public function testConstrainDoesNotAddKeyClientOmitted(): void
     {
         $result = Config::constrain(

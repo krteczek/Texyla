@@ -102,9 +102,11 @@ final class Config
      *
      * Serverový strop má stejný tvar jako konfigurace instance. Texyla ho
      * nikdy nepoužije k rozšíření toho, co poslal klient – jen k zúžení.
-     * Co server nezmíní, zůstává na klientovi. Klíč, který klient vůbec
-     * neposlal, se stropem nedoplňuje (platí bezpečný výchozí stav
-     * z apply()).
+     * Co server nezmíní, zůstává na klientovi. Klíč allowedSyntax nebo
+     * htmlPolicy, který klient vůbec neposlal, se stropem nedoplňuje
+     * (platí bezpečný výchozí stav z apply()). Výjimkou je config:
+     * serverové hodnoty se vynucují vždy, i když klient blok config
+     * vynechal nebo poslal neplatně.
      *
      * @param array<string, mixed> $requested
      * @param array<string, mixed> $server

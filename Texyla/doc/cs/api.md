@@ -116,7 +116,7 @@ $result = Texyla\Config::constrain($clientConfig, $serverConfig);
 
 **Pravidla:**
 - `allowedSyntax` — průnik (klient může mít jen to, co server povoluje).
-- `config` — server přebije klienta.
+- `config` — server přebije klienta, i když klient blok `config` vynechal nebo poslal neplatně.
 - `htmlPolicy` — průnik.
 
 **Vrací:**
@@ -266,8 +266,8 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formáto
 **Pravidla:**
 - Strop může jen **zúžit**, nikdy rozšířit (průnik, ne sloučení).
 - Co strop nezmíní, zůstává na klientovi.
-- Klíč, který klient vůbec neposlal, se stropem nedoplňuje.
-- U `config` serverová hodnota přebíjí klientskou.
+- Klíč `allowedSyntax` nebo `htmlPolicy`, který klient vůbec neposlal, se stropem nedoplňuje.
+- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně.
 - Každé omezení se ohlásí varováním (`SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`).
 - Neplatný strop je chyba nasazení: `InvalidArgumentException` → HTTP 500.
 
