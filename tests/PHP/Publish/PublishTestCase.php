@@ -62,12 +62,13 @@ abstract class PublishTestCase extends TestCase
             $path = $directory . '/' . $item;
 
             if (is_link($path)) {
-                // Symlink na adresář se na Windows maže přes rmdir, ne unlink.
-                if (is_dir($path) && DIRECTORY_SEPARATOR === '\\') {
-                    rmdir($path);
-                } else {
-                    unlink($path);
+                // Symlink na adresář se na Windows maže přes rmdir, ne unlink
+                // (is_dir() na něm přitom vrací false).
+                if (DIRECTORY_SEPARATOR === '\\' && @rmdir($path)) {
+                    continue;
                 }
+
+                unlink($path);
             } elseif (is_dir($path)) {
                 $this->removeDirectory($path);
             } else {
