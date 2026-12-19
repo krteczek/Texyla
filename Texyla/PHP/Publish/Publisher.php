@@ -98,6 +98,12 @@ final class Publisher
             return null;
         }
 
+        // Kontrola nesmí cílový adresář měnit: když soubor zámku ještě
+        // neexistuje, nevytváří se a kontrola běží bez zámku.
+        if ($checkOnly && !is_file($target . '/' . self::LOCK_FILE)) {
+            return null;
+        }
+
         if (!is_dir($target) && !@mkdir($target, 0775, true) && !is_dir($target)) {
             throw new \RuntimeException(sprintf(
                 'Cannot create directory "%s".',
@@ -114,7 +120,7 @@ final class Publisher
             ));
         }
 
-        $lock = @fopen($lockPath, 'cb');
+        $lock = @fopen($lockPath, $checkOnly ? 'rb' : 'cb');
 
         if ($lock === false) {
             throw new \RuntimeException(sprintf(
@@ -752,13 +758,17 @@ final class Publisher
                 throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
             }
 
-            if (@rename($temporary, $path)) {
+            $moved = @rename($temporary, $path);
+
+            if ($moved) {
                 @unlink($backup);
 
                 return;
             }
 
-            if (@rename($backup, $path)) {
+            $restored = @rename($backup, $path);
+
+            if ($restored) {
                 throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
             }
 

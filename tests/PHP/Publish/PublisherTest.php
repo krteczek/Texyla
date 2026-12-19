@@ -2,9 +2,71 @@
 
 declare(strict_types=1);
 
+/**
+ * Přepisy funkcí v namespace Publisheru pro injekci skutečných selhání
+ * (zápis, přejmenování, obnova zálohy). Bez nastaveného hooku delegují
+ * na skutečné funkce.
+ */
+
+namespace Texyla\Publish;
+
+use Texyla\Tests\Publish\FaultInjection;
+
+/** @phpstan-impure */
+function rename(string $from, string $to): bool
+{
+    $hook = FaultInjection::$renameHook;
+
+    if ($hook !== null) {
+        $result = $hook($from, $to);
+
+        if ($result !== null) {
+            return $result;
+        }
+    }
+
+    return \rename($from, $to);
+}
+
+/**
+ * @param resource $handle
+ * @param int<0, max>|null $length
+ * @phpstan-impure
+ */
+function fwrite($handle, string $data, ?int $length = null): int|false
+{
+    $hook = FaultInjection::$fwriteHook;
+
+    if ($hook !== null) {
+        $result = $hook($handle, $data);
+
+        if ($result !== null) {
+            return $result;
+        }
+    }
+
+    return $length === null ? \fwrite($handle, $data) : \fwrite($handle, $data, $length);
+}
+
 namespace Texyla\Tests\Publish;
 
 use Texyla\Publish\Publisher;
+
+/** Hooky pro injekci selhání do Publisheru; null = skutečné chování. */
+final class FaultInjection
+{
+    /** @var (\Closure(string, string): ?bool)|null */
+    public static ?\Closure $renameHook = null;
+
+    /** @var (\Closure(resource, string): (int|false|null))|null */
+    public static ?\Closure $fwriteHook = null;
+
+    public static function reset(): void
+    {
+        self::$renameHook = null;
+        self::$fwriteHook = null;
+    }
+}
 
 final class PublisherTest extends PublishTestCase
 {
@@ -576,6 +638,160 @@ final class PublisherTest extends PublishTestCase
         $this->publisher()->publish($this->target());
 
         self::assertFileDoesNotExist($stale);
+    }
+
+    public function testCheckOnlyDoesNotCreateLockFile(): void
+    {
+        $this->publisher()->publish($this->target());
+        unlink($this->target() . '/' . Publisher::LOCK_FILE);
+        $manifestBefore = $this->read(Publisher::MANIFEST);
+
+        $report = $this->publisher()->publish($this->target(), checkOnly: true);
+
+        self::assertSame([], $report->conflicts);
+        self::assertFileDoesNotExist($this->target() . '/' . Publisher::LOCK_FILE);
+        self::assertSame($manifestBefore, $this->read(Publisher::MANIFEST));
+    }
+
+    /** Připraví aktualizaci texyla.js (starý obsah evidovaný v manifestu). */
+    private function prepareOutdatedJs(): string
+    {
+        $this->publisher()->publish($this->target());
+        $old = "starý obsah\n";
+        file_put_contents($this->target() . '/texyla.js', $old);
+        $this->setManifestHash('texyla.js', hash('sha256', $old));
+
+        return $old;
+    }
+
+    public function testWriteFailureKeepsOriginalAndCleansTemporary(): void
+    {
+        $old = $this->prepareOutdatedJs();
+        FaultInjection::$fwriteHook = static fn (): bool => false;
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Zápis měl selhat.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('Cannot write file', $e->getMessage());
+        } finally {
+            FaultInjection::reset();
+        }
+
+        self::assertSame($old, $this->read('texyla.js'));
+        self::assertSame([], self::globOrEmpty($this->target() . '/*.tmp-*'));
+    }
+
+    public function testRenameFailureRestoresOriginalFromBackup(): void
+    {
+        $old = $this->prepareOutdatedJs();
+
+        // Přejmenování dočasného souboru na cíl selže i po přesunu
+        // původního do zálohy; návrat zálohy projde.
+        FaultInjection::$renameHook = static function (string $from, string $to): ?bool {
+            return str_contains($from, '.tmp-') && str_ends_with($to, '/texyla.js')
+                ? false
+                : null;
+        };
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Publikace měla selhat na přejmenování.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('Cannot write file', $e->getMessage());
+        } finally {
+            FaultInjection::reset();
+        }
+
+        self::assertSame($old, $this->read('texyla.js'));
+        self::assertSame([], self::globOrEmpty($this->target() . '/*.tmp-*'));
+        self::assertSame([], self::globOrEmpty($this->target() . '/*.bak-*'));
+
+        // Další publikace aktualizaci dokončí.
+        $report = $this->publisher()->publish($this->target());
+        self::assertSame(['texyla.js'], $report->updated);
+    }
+
+    public function testBackupRestoreFailurePreservesBothVersions(): void
+    {
+        $old = $this->prepareOutdatedJs();
+
+        // Selže přejmenování dočasného souboru i návrat zálohy.
+        FaultInjection::$renameHook = static function (string $from, string $to): ?bool {
+            return str_ends_with($to, '/texyla.js') ? false : null;
+        };
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Publikace měla selhat na obnově zálohy.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('kept as', $e->getMessage());
+        } finally {
+            FaultInjection::reset();
+        }
+
+        self::assertFileDoesNotExist($this->target() . '/texyla.js');
+        $backups = self::globOrEmpty($this->target() . '/*.bak-*');
+        $temporaries = self::globOrEmpty($this->target() . '/*.tmp-*');
+        self::assertCount(1, $backups);
+        self::assertCount(1, $temporaries);
+        self::assertSame($old, file_get_contents($backups[0]));
+        self::assertStringNotContainsString(
+            'starý obsah',
+            (string) file_get_contents($temporaries[0]),
+        );
+
+        // Další publikace soubor vytvoří, zálohu nechá a ohlásí.
+        touch($temporaries[0], time() - 7200);
+        $report = $this->publisher()->publish($this->target());
+        self::assertContains('texyla.js', $report->created);
+        self::assertFileExists($backups[0]);
+        self::assertNotSame([], $report->warnings);
+    }
+
+    public function testManifestWriteFailureKeepsOldManifestAndRecovers(): void
+    {
+        $this->prepareOutdatedJs();
+        $manifestBefore = $this->read(Publisher::MANIFEST);
+
+        FaultInjection::$renameHook = static function (string $from, string $to): ?bool {
+            return str_contains($from, '.tmp-')
+                && str_ends_with($to, '/' . Publisher::MANIFEST)
+                ? false
+                : null;
+        };
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Zápis manifestu měl selhat.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('Cannot write file', $e->getMessage());
+        } finally {
+            FaultInjection::reset();
+        }
+
+        // Soubor už je aktualizovaný, manifest zůstal původní.
+        self::assertStringNotContainsString('starý obsah', $this->read('texyla.js'));
+        self::assertSame($manifestBefore, $this->read(Publisher::MANIFEST));
+
+        // Další publikace manifest srovná bez konfliktu.
+        $report = $this->publisher()->publish($this->target());
+        self::assertSame([], $report->conflicts);
+        $manifest = json_decode($this->read(Publisher::MANIFEST), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['files']);
+        self::assertSame(
+            hash('sha256', $this->read('texyla.js')),
+            $manifest['files']['texyla.js'],
+        );
+    }
+
+    /** @return list<string> */
+    private static function globOrEmpty(string $pattern): array
+    {
+        $result = glob($pattern);
+
+        return $result === false ? [] : $result;
     }
 
     private function symlink(string $target, string $link): void
