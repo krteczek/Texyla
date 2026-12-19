@@ -8,16 +8,13 @@
   stroke-width="2"
   stroke-linecap="round"
   stroke-linejoin="round"
-  class="icon icon-tabler icons-tabler-outline icon-tabler-list-roman"
 >
   <path stroke="none" d="M0 0h24v24H0z" fill="none" />
   <path d="M11 6h9" />
   <path d="M11 12h9" />
   <path d="M11 18h9" />
-  <path d="M5.5 4v4" />
-  <path d="M4 10v4" />
-  <path d="M7 10v4" />
-  <path d="M3 16v4" />
-  <path d="M5.5 16v4" />
-  <path d="M8 16v4" />
+  <!-- Číslice I/II/III: glyfy Noto Sans Light (OFL 1.1) převedené na křivky. -->
+  <g transform="translate(4.66 8.2) scale(0.00540 -0.00540)"><path d="M261 0H51V36L127 47V666L51 678V714H261V678L185 666V47L261 36Z" fill="currentColor" stroke="none"/></g>
+<g transform="translate(3.82 14.4) scale(0.00540 -0.00540)"><path d="M261 0H51V36L127 47V666L51 678V714H261V678L185 666V47L261 36Z" fill="currentColor" stroke="none"/></g><g transform="translate(5.50 14.4) scale(0.00540 -0.00540)"><path d="M261 0H51V36L127 47V666L51 678V714H261V678L185 666V47L261 36Z" fill="currentColor" stroke="none"/></g>
+<g transform="translate(2.98 20.0) scale(0.00540 -0.00540)"><path d="M261 0H51V36L127 47V666L51 678V714H261V678L185 666V47L261 36Z" fill="currentColor" stroke="none"/></g><g transform="translate(4.66 20.0) scale(0.00540 -0.00540)"><path d="M261 0H51V36L127 47V666L51 678V714H261V678L185 666V47L261 36Z" fill="currentColor" stroke="none"/></g><g transform="translate(6.34 20.0) scale(0.00540 -0.00540)"><path d="M261 0H51V36L127 47V666L51 678V714H261V678L185 666V47L261 36Z" fill="currentColor" stroke="none"/></g>
 </svg>

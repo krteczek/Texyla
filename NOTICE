@@ -39,7 +39,7 @@ License: Creative Commons Attribution 4.0
 
 Tabler Icons (SVG icons)
 ------------------------
-The SVG icons in Texyla/themes/light/icons-svg/ and
+Most SVG icons in Texyla/themes/light/icons-svg/ and
 Texyla/themes/modern/icons-svg/ are from Tabler Icons by Paweł Kuna:
 https://tabler.io/icons
 License: MIT
@@ -63,6 +63,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+List icons in light/modern themes
+---------------------------------
+The letters and numerals in the "Text list alpha" and "Text list roman"
+icons in Texyla/themes/light/icons-svg/ and Texyla/themes/modern/icons-svg/
+are glyph outlines of Noto Sans Light converted to paths.
+Noto Sans is a trademark of Google Inc.
+License: SIL Open Font License 1.1 (https://openfontlicense.org/)
 
 Notes
 -----
