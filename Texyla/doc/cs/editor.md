@@ -29,7 +29,7 @@ const editor = Texyla.init(document.querySelector('#novy-editor'));
 | `data-texyla-config` | JSON konfigurace Texy (výstup `Config::toJson()`). |
 | `data-texyla-toolbar` | Volitelná JSON mapa toolbaru. Když je přítomna, úplně nahradí mapu zabudovanou v JavaScriptu; bez atributu se použije zabudovaná mapa. |
 | `data-endpoint` | URL AJAX endpointu pro náhled. Chybějící atribut i prázdná hodnota `data-endpoint=""` znamenají chybějící endpoint a náhled nefunguje. |
-| `data-theme` | Název tématu. V balíčku jsou jen `classic`, `default` a `modern`; vlastní téma musí mít odpovídající adresář v publikovaných assetech (viz níže). |
+| `data-theme` | Název tématu. V balíčku jsou jen `classic` (výchozí), `light` a `modern`; vlastní téma musí mít odpovídající adresář v publikovaných assetech (viz níže). |
 | `data-assets-base` | Veřejná URL cesta k assetům (`themes/`, ikony, logo). Chybějící, prázdná nebo jen mezerová hodnota znamená výchozí `texyla`, tedy cestu relativní vůči URL stránky (přesněji vůči `document.baseURI`), nikoli vůči kořeni webu. |
 | `data-assets-version` | Volitelná verze assetů (`?v=…`) proti zastaralé cache. |
 | `data-lang` | Jazyk rozhraní editoru (`cs`, `en`). Bez atributu nebo při neznámé hodnotě v ručně psaném HTML se použije výchozí `cs`. Nesouvisí s typografickým `locale` Texy. |
@@ -399,7 +399,7 @@ další instance se stejným tématem a verzí nic nepřidají. Jiná verze
 `<link>` se vloží — na stránce tak může být víc verzí téhož tématu zároveň.
 Vložený odkaz nese atribut `data-texyla-theme="<název>"`.
 
-Ikony se načítají z `<assets-base>/themes/<název>/<cesta z mapy>`; classic používá `icons-svg/`.
+Ikony se načítají z `<assets-base>/themes/<název>/<cesta z mapy>`; všechna tři témata používají `icons-svg/`. Chybí-li nebo se nenačte `data-theme`, JavaScript použije `classic`.
 Logo v tlačítku „o aplikaci“ a v dialogu se načítá z `<assets-base>/texyla.png`,
 tedy mimo adresář tématu, a to ve všech tématech.
 
@@ -407,14 +407,13 @@ tedy mimo adresář tématu, a to ve všech tématech.
 
 | Téma | Tlačítka | Poznámka |
 |---|---|---|
-| `default` | znaky | jen `theme.css`, bez vlastních ikon; výchozí téma. Logo `texyla.png` se i tak načítá z assets base. |
-| `classic` | SVG ikony | vzhled původní Texyly od Jana Marka; znak slouží jako záloha |
-| `modern` | znaky | jen `theme.css`, bez vlastních ikon; světlý i tmavý režim (`prefers-color-scheme`). Logo `texyla.png` se i tak načítá z assets base. |
+| `classic` | SVG ikony | vzhled původní Texyly od Jana Marka; výchozí téma, znak slouží jako záloha |
+| `light` | SVG ikony | světlé téma; vlastní Tabler SVG ikony (MIT, viz `NOTICE`) a vlajky, znak jako záloha |
+| `modern` | SVG ikony | vlastní Tabler SVG ikony (MIT, viz `NOTICE`) a vlajky; světlý i tmavý režim (`prefers-color-scheme`), v tmavém režimu se ikony invertují, znak jako záloha |
 
-Témata `default` a `modern` tedy nejsou „bez assetů“: potřebují své
-`theme.css` v publikovaném adresáři a editor k nim vždy načítá i logo
-`texyla.png`. Bez ikon jsou jen jejich tlačítka, která kreslí znaky —
-ikony z mapy se do DOM vloží také, ale CSS je skrývá.
+Všechna témata potřebují své `theme.css` a ikony v publikovaném adresáři
+a editor k nim vždy načítá i logo `texyla.png` z assets base. Tlačítko,
+pro které téma ikonu nemá, kreslí znak (glyph) jako zálohu.
 
 Téma ovlivňuje pouze vzhled, nikdy funkčnost. Nové téma se nezakládá
 v balíčku, ale v publikovaném adresáři aplikace:
@@ -477,8 +476,8 @@ ikonu skryjí a znak zobrazí, pro tlačítka i pro položky podnabídky:
 ```
 
 Téma může použít vlastní ikony (a znaky skrýt), nebo nemít žádné ikony
-a nechat kreslit znaky — pak musí ikony skrýt plošně, jako to dělají
-`default` a `modern`.
+a nechat kreslit znaky — pak musí ikony skrýt plošně. Všechna tři témata
+v balíčku kreslí ikony a znak nechávají jen jako zálohu.
 
 ## Destroy a obnova
 

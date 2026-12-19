@@ -26,6 +26,16 @@ final class EditorTest extends TestCase
         self::assertSame('1', $attributes['data-texyla']);
     }
 
+    public function testDefaultThemeIsClassic(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+        );
+
+        self::assertSame('classic', $attributes['data-theme']);
+    }
+
     public function testGetAttributesContainsEscapedConfigJson(): void
     {
         $attributes = (new Editor())->getAttributes(

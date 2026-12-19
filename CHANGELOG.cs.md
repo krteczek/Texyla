@@ -15,7 +15,8 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 
 ### Změněno
 - [x] Seznam tlačítek toolbaru je nově v `toolbar.json` (místo `button-map.json`), věrněji podle původní Texyly; soubor se publikuje do cíle a hostitel ho může upravovat.
-- [x] Motiv `classic1` byl odstraněn; zůstávají motivy `classic`, `default` a `modern`.
+- [x] Motiv `classic1` byl odstraněn; zůstávají motivy `classic`, `light` a `modern`.
+- [x] Téma `default` se přejmenovalo na `light` a `classic` je nově výchozí téma; `light` a `modern` mají vlastní Tabler SVG ikony (MIT) a vlajky, `modern` v tmavém režimu ikony invertuje.
 - [x] Endpoint důsledně kontroluje metodu požadavku, typ obsahu, velikost těla a délku vstupního textu.
 - [x] Názvy HTML tagů a atributů se při omezení serverovým stropem porovnávají bez ohledu na velikost písmen.
 - [x] Odstraněny vstupní guardy `TEXYLA_ENTRY`; ochrana interních PHP souborů je založena na jejich umístění mimo veřejný webroot.

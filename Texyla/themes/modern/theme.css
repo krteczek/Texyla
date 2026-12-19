@@ -1,8 +1,8 @@
 /**
  * Texyla Modern
  *
- * Čisté téma bez obrázků. Tlačítka kreslí znaky z toolbar.json,
- * takže téma nepotřebuje žádné assety. Respektuje světlý i tmavý
+ * Moderní téma s ikonami Tabler Icons (MIT); tlačítka bez ikony
+ * kreslí znaky z toolbar.json. Respektuje světlý i tmavý
  * režim podle nastavení systému.
  */
 
@@ -122,14 +122,22 @@
     padding: 0 8px;
 }
 
-/* Znaky místo ikon */
+/* Ikony Tabler Icons; znaky jako záloha */
 
 .texyla-theme-modern .texyla-toolbar__icon {
-    display: none;
+    display: block;
+    width: 18px;
+    height: 18px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .texyla-theme-modern .texyla-toolbar__icon {
+        filter: invert(1);
+    }
 }
 
 .texyla-theme-modern .texyla-toolbar__glyph {
-    display: inline-block;
+    display: none;
     font-size: 14px;
     line-height: 1;
     font-variant-emoji: text;
@@ -442,7 +450,9 @@
 }
 
 .texyla-theme-modern .texyla-toolbar__menu-icon {
-    display: none;
+    display: block;
+    width: 16px;
+    height: 16px;
 }
 
 .texyla-theme-modern .texyla-toolbar__btn--menu {
@@ -658,4 +668,12 @@
 
 .texyla-theme-modern .texyla-errors__help {
     margin: 10px 0 0;
+}
+
+/* Vlajka v tlačítku jazyka – jemný rámeček, aby bílá část nezanikla. */
+.texyla-theme-modern .texyla-toolbar__flag {
+    width: 16px;
+    height: 11px;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    border-radius: 1px;
 }

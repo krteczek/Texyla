@@ -37,7 +37,7 @@ $attributes = (new Texyla\Editor())->getAttributes(
 | Option | Meaning |
 | --- | --- |
 | `--target=DIR` or `--target DIR` | target directory (default `public/texyla` next to `vendor/`) |
-| `--theme=NAME` | publish only this theme; repeatable (default all: `classic`, `default`, `modern`) |
+| `--theme=NAME` | publish only this theme; repeatable (default all: `classic`, `light`, `modern`) |
 | `--icon=NAME` | also publish this icon (e.g. `--icon=Cup`); repeatable |
 | `--all-icons` | publish every icon of the selected themes, not only those in use |
 | `--force` | also overwrite files you modified |
@@ -64,13 +64,13 @@ Language flags and theme images are always published (for the selected themes). 
 
 Validation differs by source:
 
-- An unknown `--theme` and an unknown `--icon` both exit with code 2. The available themes are `classic`, `default`, and `modern`.
-- `--icon` takes a bare name only and looks for the file `icons-svg/NAME.svg` in the published (selected) themes. So `--icon=Cup` finds `icons-svg/Cup.svg`, while `--icon=Cup.svg` looks for `icons-svg/Cup.svg.svg` and fails; so does an icon that exists only in an unselected theme (for example `--theme=default --icon=Cup`, because `default` has no `icons-svg/`).
+- An unknown `--theme` and an unknown `--icon` both exit with code 2. The available themes are `classic`, `light`, and `modern`.
+- `--icon` takes a bare name only and looks for the file `icons-svg/NAME.svg` in the published (selected) themes. So `--icon=Cup` finds `icons-svg/Cup.svg`, while `--icon=Cup.svg` looks for `icons-svg/Cup.svg.svg` and fails; so does an icon that exists only in an unselected theme (for example `--theme=light --icon=Cup`, because only `classic` has `Cup.svg`).
 - An icon listed in `toolbar.json`, by contrast, is **not validated**: a typo or a nonexistent icon raises no error and no warning; the file is simply not published and will be missing in the editor.
 
 ## Options are not remembered
 
-No option is stored anywhere — not even in the manifest. On every publish and every check you must repeat the same `--target`, `--theme`, `--icon`, and `--all-icons`. A narrower selection than last time removes previously published files that are no longer desired (unless you modified them): publishing without `--icon` deletes the previously added icon, `--theme=classic` after publishing all themes deletes `default` and `modern`, and publishing without `--all-icons` deletes the unused icons. A different `--target` is a different directory; the old target is left untouched.
+No option is stored anywhere — not even in the manifest. On every publish and every check you must repeat the same `--target`, `--theme`, `--icon`, and `--all-icons`. A narrower selection than last time removes previously published files that are no longer desired (unless you modified them): publishing without `--icon` deletes the previously added icon, `--theme=classic` after publishing all themes deletes `light` and `modern`, and publishing without `--all-icons` deletes the unused icons. A different `--target` is a different directory; the old target is left untouched.
 
 That is why a bare `publish --check` in CI is not enough if you published with options: without them, the check compares against a different set of files and reports differences (code 1) even though the target is exactly what you published. CI needs the same command including the options, with `--check` added.
 

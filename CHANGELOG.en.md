@@ -16,7 +16,8 @@ since the 1.0.1 release.
 
 ### Changed
 - [x] The toolbar button list now lives in `toolbar.json` (instead of `button-map.json`), closer to the original Texyla; the file is published into the target and the host can modify it.
-- [x] The `classic1` theme was removed; the remaining themes are `classic`, `default`, and `modern`.
+- [x] The `classic1` theme was removed; the remaining themes are `classic`, `light`, and `modern`.
+- [x] The `default` theme was renamed to `light` and `classic` is now the default theme; `light` and `modern` have their own Tabler SVG icons (MIT) and flags, and `modern` inverts the icons in dark mode.
 - [x] The endpoint consistently validates the request method, content type, body size, and input text length.
 - [x] HTML tag and attribute names are compared regardless of case when restricted by the server ceiling.
 - [x] The `TEXYLA_ENTRY` entry guards were removed; internal PHP files are protected by living outside the public webroot.

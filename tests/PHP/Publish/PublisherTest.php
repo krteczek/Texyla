@@ -82,12 +82,37 @@ final class PublisherTest extends PublishTestCase
         self::assertFileExists($this->target() . '/texyla.js');
         self::assertFileExists($this->target() . '/texyla.png');
         self::assertFileExists($this->target() . '/toolbar.json');
-        self::assertFileExists($this->target() . '/themes/default/theme.css');
+        self::assertFileExists($this->target() . '/themes/light/theme.css');
         self::assertFileExists($this->target() . '/texyla-endpoint.php');
         self::assertFileExists($this->target() . '/' . Publisher::MANIFEST);
         self::assertContains('texyla.js', $report->created);
         self::assertSame([], $report->updated);
         self::assertSame([], $report->conflicts);
+    }
+
+    public function testPublishIncludesAllThemesWithIcons(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        foreach (['classic', 'light', 'modern'] as $theme) {
+            self::assertFileExists(
+                $this->target() . '/themes/' . $theme . '/theme.css',
+            );
+            self::assertFileExists(
+                $this->target() . '/themes/' . $theme . '/icons-svg/Text bold.svg',
+            );
+            self::assertFileExists(
+                $this->target() . '/themes/' . $theme . '/icons-svg/Error.svg',
+            );
+            self::assertFileExists(
+                $this->target() . '/themes/' . $theme . '/flags/cs.svg',
+            );
+            self::assertFileExists(
+                $this->target() . '/themes/' . $theme . '/flags/en.svg',
+            );
+        }
+
+        self::assertDirectoryDoesNotExist($this->target() . '/themes/default');
     }
 
     public function testPublishedBundleHasNoSourceMapReference(): void
@@ -241,9 +266,9 @@ final class PublisherTest extends PublishTestCase
         $this->publisher()->publish($this->target());
         self::assertFileExists($this->target() . '/themes/classic/theme.css');
 
-        $report = $this->publisher()->publish($this->target(), ['default']);
+        $report = $this->publisher()->publish($this->target(), ['light']);
 
-        self::assertFileExists($this->target() . '/themes/default/theme.css');
+        self::assertFileExists($this->target() . '/themes/light/theme.css');
         self::assertFileDoesNotExist($this->target() . '/themes/classic/theme.css');
         self::assertContains('themes/classic/theme.css', $report->removed);
     }

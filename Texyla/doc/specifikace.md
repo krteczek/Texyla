@@ -159,10 +159,10 @@ Téma ovlivňuje pouze vzhled editoru. Nesmí měnit jeho funkčnost.
 Plánovaná témata:
 
 - **Classic** – výchozí téma distribuované s Texylou.
-- **Default** – stávající samostatné téma, nikoli automaticky přejmenované Classic.
-- **Modern** – budoucí modernější vzhled.
+- **Light** – světlé téma s Tabler SVG ikonami (MIT), volitelné.
+- **Modern** – moderní vzhled s Tabler SVG ikonami (MIT), světlý i tmavý režim, volitelné.
 
-Motiv `classic1` byl odstraněn; zůstávají `classic`, `default` a `modern`.
+Motivy `classic1` a `default` byly odstraněny (`default` se přejmenoval na `light`); zůstávají `classic` (výchozí), `light` a `modern`.
 
 Všechna témata používají společnou funkčnost, ale mohou mít vlastní podobu toolbaru, ikon, dropdownů a dialogů.
 

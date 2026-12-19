@@ -14,7 +14,7 @@ $editor = Texyla\editor();
 
 Prepares HTML attributes for `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null): array<string, string>`
 
 Returns a map of HTML attribute → value. The values are escaped for the HTML attribute context.
 
@@ -26,7 +26,7 @@ Returns a map of HTML attribute → value. The values are escaped for the HTML a
 $attributes = Texyla\editor()->getAttributes(
     $texy,                  // Texy\Texy instance
     'texyla-endpoint.php',  // AJAX endpoint URL
-    'default',              // theme
+    'classic',              // theme
     'assets',               // public URL path to assets
 );
 ```
@@ -45,7 +45,7 @@ Usage in a template:
 |---|---|---|
 | `$texy` | `Texy\Texy` | Texy instance from which the configuration is extracted |
 | `$endpoint` | `string` | URL of the AJAX endpoint (must be publicly accessible) |
-| `$theme` | `string` | Theme name (`default`, `classic`, `modern`) |
+| `$theme` | `string` | Theme name (`classic` by default, `light`, `modern`) |
 | `$assetsBaseUrl` | `string` | Public URL path to the assets (`themes/`, `texyla.js`, `texyla.png`) |
 | `$assetsVersion` | `?string` | Asset version for caching (`?v=…`); `null` and the empty string omit the attribute |
 | `$language` | `?string` | Editor UI language: any 2–3 letter code (e.g. `cs`, `en`), trimmed and lowercased; `null`, the empty string, and whitespace only omit the attribute and the library default is used. Any other shape throws `InvalidArgumentException` |

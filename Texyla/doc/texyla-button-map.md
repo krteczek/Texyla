@@ -538,17 +538,19 @@ Funkčnost editoru, akce, toolbar, dialogy a syntaktické chování jsou společ
 - Oddělovače 5 × 24 px.
 - Logo Texyla 60 × 24 px.
 
-### Default
+### Light
 
-Samostatné starší téma. Není automaticky totožné s novým tématem Classic.
+Světlé téma (přejmenované bývalé `default`) s Tabler SVG ikonami (MIT)
+a vlajkami; tlačítka bez ikony kreslí glyph.
 
 ### Modern
 
-Budoucí téma s modernějším vzhledem, většími tlačítky a případně UTF-8 symboly místo bitmapových ikon.
+Moderní vzhled s Tabler SVG ikonami (MIT) a vlajkami, světlý i tmavý
+režim; v tmavém režimu se ikony invertují. Tlačítka bez ikony kreslí glyph.
 
 ### classic1
 
-Odstraněn; zůstávají motivy `classic`, `default` a `modern`.
+Odstraněn; zůstávají motivy `classic` (výchozí), `light` a `modern`.
 
 ### Společné prvky
 

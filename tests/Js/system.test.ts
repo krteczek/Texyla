@@ -43,7 +43,7 @@ beforeEach(() => {
 
 function makeTextarea(
   warnings: typeof BASE_CONFIG.warnings,
-  theme: string = 'default',
+  theme: string = 'classic',
 ): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
   ta.setAttribute(

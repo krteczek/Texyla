@@ -78,7 +78,7 @@ if (is_file($toolbarFile)) {
 }
 
 // Téma se vybírá pro celou stránku, aby šla porovnat i vizuální stránka.
-$themes = ['default', 'classic', 'modern'];
+$themes = ['classic', 'light', 'modern'];
 $theme = 'modern';
 
 if (isset($_GET['theme']) && is_string($_GET['theme']) && in_array($_GET['theme'], $themes, true)) {

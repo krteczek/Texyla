@@ -37,7 +37,7 @@ $attributes = (new Texyla\Editor())->getAttributes(
 | Přepínač | Význam |
 | --- | --- |
 | `--target=DIR` nebo `--target DIR` | cílový adresář (výchozí `public/texyla` vedle `vendor/`) |
-| `--theme=NAME` | publikovat jen tento motiv; lze opakovat (výchozí všechny: `classic`, `default`, `modern`) |
+| `--theme=NAME` | publikovat jen tento motiv; lze opakovat (výchozí všechny: `classic`, `light`, `modern`) |
 | `--icon=NAME` | publikovat navíc tuto ikonu (např. `--icon=Cup`); lze opakovat |
 | `--all-icons` | publikovat všechny ikony vybraných motivů, ne jen používané |
 | `--force` | přepsat i soubory, které jste upravili |
@@ -64,13 +64,13 @@ Vlajky jazyků a obrázky motivu se publikují vždy (u vybraných motivů). Dí
 
 Validace se liší podle zdroje:
 
-- Neznámý `--theme` i neznámý `--icon` skončí s kódem 2. Dostupné motivy jsou `classic`, `default` a `modern`.
-- `--icon` bere jen holý název a hledá soubor `icons-svg/NAME.svg` v publikovaných (vybraných) motivech. `--icon=Cup` tedy najde `icons-svg/Cup.svg`, zatímco `--icon=Cup.svg` hledá `icons-svg/Cup.svg.svg` a selže; stejně tak ikona, která existuje jen v nevybraném motivu (např. `--theme=default --icon=Cup`, protože `default` žádné `icons-svg/` nemá).
+- Neznámý `--theme` i neznámý `--icon` skončí s kódem 2. Dostupné motivy jsou `classic`, `light` a `modern`.
+- `--icon` bere jen holý název a hledá soubor `icons-svg/NAME.svg` v publikovaných (vybraných) motivech. `--icon=Cup` tedy najde `icons-svg/Cup.svg`, zatímco `--icon=Cup.svg` hledá `icons-svg/Cup.svg.svg` a selže; stejně tak ikona, která existuje jen v nevybraném motivu (např. `--theme=light --icon=Cup`, protože `Cup.svg` má jen `classic`).
 - Ikona uvedená v `toolbar.json` se naopak **nevaliduje**: překlep nebo neexistující ikona žádnou chybu ani varování nevyvolá, soubor se prostě nepublikuje a v editoru bude chybět.
 
 ## Volby se nepamatují
 
-Žádná volba se neukládá — ani do manifestu. Při každé publikaci i kontrole musíte zopakovat stejné `--target`, `--theme`, `--icon` i `--all-icons`. Užší volba než minule odstraní dříve publikované soubory, které už nejsou žádané (pokud jste je neupravili): publikace bez `--icon` smaže dříve přidanou ikonu, `--theme=classic` po publikaci všech motivů smaže `default` a `modern` a publikace bez `--all-icons` smaže nepoužívané ikony. Jiný `--target` je jiný adresář; starý cíl zůstane nedotčený.
+Žádná volba se neukládá — ani do manifestu. Při každé publikaci i kontrole musíte zopakovat stejné `--target`, `--theme`, `--icon` i `--all-icons`. Užší volba než minule odstraní dříve publikované soubory, které už nejsou žádané (pokud jste je neupravili): publikace bez `--icon` smaže dříve přidanou ikonu, `--theme=classic` po publikaci všech motivů smaže `light` a `modern` a publikace bez `--all-icons` smaže nepoužívané ikony. Jiný `--target` je jiný adresář; starý cíl zůstane nedotčený.
 
 Proto v CI nestačí holé `publish --check`, pokud jste publikovali s volbami: kontrola bez nich porovnává proti jiné sadě souborů a ohlásí rozdíly (kód 1), i když je cíl přesně takový, jaký jste publikovali. Do CI patří tentýž příkaz včetně voleb, jen s `--check` navíc.
 

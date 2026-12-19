@@ -82,9 +82,9 @@ final class PublishCommandTest extends PublishTestCase
     {
         $target = $this->project . '/public/jinam';
 
-        self::assertSame(0, $this->runCommand(['publish', '--target', $target, '--theme', 'default']));
+        self::assertSame(0, $this->runCommand(['publish', '--target', $target, '--theme', 'light']));
 
-        self::assertFileExists($target . '/themes/default/theme.css');
+        self::assertFileExists($target . '/themes/light/theme.css');
         self::assertFileDoesNotExist($target . '/themes/classic/theme.css');
     }
 

@@ -69,7 +69,7 @@ $texy->allowedSyntax['phrase/em'] = true;
 $attributes = Texyla\editor()->getAttributes(
     $texy,
     'texyla-endpoint.php',  // URL endpointu
-    'default',              // téma
+    'classic',              // téma
     'assets',               // veřejná URL cesta k assetům
 );
 ?>

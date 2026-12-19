@@ -23,7 +23,7 @@ final class Editor
     public function getAttributes(
         Texy $texy,
         string $endpoint,
-        string $theme = 'default',
+        string $theme = 'classic',
         string $assetsBaseUrl = 'texyla',
         ?string $assetsVersion = null,
         ?string $language = null,

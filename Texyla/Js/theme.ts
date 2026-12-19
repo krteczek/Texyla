@@ -6,7 +6,7 @@
  * JavaScript je pouze aplikuje.
  */
 
-const DEFAULT_THEME = 'default';
+const DEFAULT_THEME = 'classic';
 const DEFAULT_ASSETS_BASE = 'texyla';
 
 /**

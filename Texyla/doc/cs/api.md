@@ -14,7 +14,7 @@ $editor = Texyla\editor();
 
 Připravuje HTML atributy pro `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null): array<string, string>`
 
 Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atributový kontext.
 
@@ -26,7 +26,7 @@ Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atribut
 $attributes = Texyla\editor()->getAttributes(
     $texy,                  // instance Texy\Texy
     'texyla-endpoint.php',  // URL AJAX endpointu
-    'default',              // téma
+    'classic',              // téma
     'assets',               // veřejná URL cesta k assetům
 );
 ```
@@ -45,7 +45,7 @@ Použití v šabloně:
 |---|---|---|
 | `$texy` | `Texy\Texy` | Instance Texy, ze které se extrahuje konfigurace |
 | `$endpoint` | `string` | URL AJAX endpointu (musí být veřejně dostupný) |
-| `$theme` | `string` | Název tématu (`default`, `classic`, `modern`) |
+| `$theme` | `string` | Název tématu (`classic` výchozí, `light`, `modern`) |
 | `$assetsBaseUrl` | `string` | Veřejná URL cesta k assetům (`themes/`, `texyla.js`, `texyla.png`) |
 | `$assetsVersion` | `?string` | Verze assetů pro cache (`?v=…`); `null` i prázdný řetězec atribut vynechá |
 | `$language` | `?string` | Jazyk rozhraní editoru: libovolný 2–3písmenný kód (např. `cs`, `en`), ořízne se a převede na malá písmena; `null`, prázdný řetězec i samotné bílé znaky atribut vynechají a použije se výchozí jazyk knihovny. Jiný tvar vyhodí `InvalidArgumentException` |

@@ -3183,7 +3183,7 @@
   };
 
   // Texyla/Js/theme.ts
-  var DEFAULT_THEME = "default";
+  var DEFAULT_THEME = "classic";
   var DEFAULT_ASSETS_BASE = "texyla";
   var THEME_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i;
   function normalizeThemeName(theme) {

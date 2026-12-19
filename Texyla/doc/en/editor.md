@@ -29,7 +29,7 @@ const editor = Texyla.init(document.querySelector('#new-editor'));
 | `data-texyla-config` | JSON configuration of Texy (output of `Config::toJson()`). |
 | `data-texyla-toolbar` | Optional JSON toolbar map. When present, it completely replaces the map bundled in the JavaScript; without the attribute, the bundled map is used. |
 | `data-endpoint` | URL of the AJAX endpoint for the preview. A missing attribute and an empty value (`data-endpoint=""`) both mean a missing endpoint, and the preview does not work. |
-| `data-theme` | Theme name. The package contains only `classic`, `default`, and `modern`; a custom theme must have a matching directory in the published assets (see below). |
+| `data-theme` | Theme name. The package contains only `classic` (the default), `light`, and `modern`; a custom theme must have a matching directory in the published assets (see below). |
 | `data-assets-base` | Public URL path to the assets (`themes/`, icons, logo). A missing, empty, or whitespace-only value means the default `texyla`, a path relative to the page URL (more precisely to `document.baseURI`), not to the web root. |
 | `data-assets-version` | Optional asset version (`?v=…`) to avoid a stale cache. |
 | `data-lang` | Editor UI language (`cs`, `en`). Without the attribute, or with an unknown value in hand-written HTML, the default `cs` is used. Unrelated to the Texy typographic `locale`. |
@@ -435,7 +435,7 @@ inserted — several versions of the same theme can thus be present on one
 page at the same time. The inserted link carries a
 `data-texyla-theme="<name>"` attribute.
 
-Icons are loaded from `<assets-base>/themes/<name>/<path from the map>`; classic uses `icons-svg/`.
+Icons are loaded from `<assets-base>/themes/<name>/<path from the map>`; all three themes use `icons-svg/`. If `data-theme` is missing or invalid, the JavaScript falls back to `classic`.
 The logo in the "about" button and in the dialog is loaded from
 `<assets-base>/texyla.png`, outside the theme directory, in every theme.
 
@@ -443,15 +443,14 @@ The logo in the "about" button and in the dialog is loaded from
 
 | Theme | Buttons | Note |
 |---|---|---|
-| `default` | glyphs | only `theme.css`, no icons of its own; the default theme. The `texyla.png` logo is still loaded from the assets base. |
-| `classic` | SVG icons | the look of the original Texyla by Jan Marek; the glyph serves as a fallback |
-| `modern` | glyphs | only `theme.css`, no icons of its own; light and dark mode (`prefers-color-scheme`). The `texyla.png` logo is still loaded from the assets base. |
+| `classic` | SVG icons | the look of the original Texyla by Jan Marek; the default theme, the glyph serves as a fallback |
+| `light` | SVG icons | a light theme; its own Tabler SVG icons (MIT, see `NOTICE`) and flags, the glyph as a fallback |
+| `modern` | SVG icons | its own Tabler SVG icons (MIT, see `NOTICE`) and flags; light and dark mode (`prefers-color-scheme`), icons are inverted in dark mode, the glyph as a fallback |
 
-The `default` and `modern` themes are therefore not "asset-free": they need
-their `theme.css` in the published directory, and the editor always loads
-the `texyla.png` logo with them as well. Only their buttons are icon-free,
-drawing glyphs instead — the icons from the map are still inserted into the
-DOM, but the CSS hides them.
+Every theme needs its `theme.css` and icons in the published directory,
+and the editor always loads the `texyla.png` logo from the assets base
+with them as well. A button for which the theme has no icon draws the
+glyph as a fallback.
 
 A theme only affects appearance, never functionality. A new theme is not
 created in the package, but in the application's published directory:
@@ -518,7 +517,8 @@ submenu items alike:
 
 A theme can use custom icons (and hide the glyphs), or have no icons at all
 and let the glyphs draw — in that case it must hide the icons across the
-board, as `default` and `modern` do.
+board. All three packaged themes draw icons and keep the glyph only as a
+fallback.
 
 ## Destroy and restoration
 

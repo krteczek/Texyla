@@ -89,6 +89,27 @@ describe('ikony tlačítek', () => {
     expect(existsSync(join(THEME_DIR, 'flags', 'en.svg'))).toBe(true);
   });
 
+  it.each(['classic', 'light', 'modern'])(
+    'téma %s má ikonu pro každé tlačítko, systémové ikony a vlajky',
+    (theme) => {
+      const dir = join(process.cwd(), 'Texyla', 'themes', theme);
+
+      for (const button of getButtons()) {
+        if (button.icon === null) continue;
+
+        expect(
+          existsSync(join(dir, button.icon)),
+          `${theme}/${button.id}: chybí ${button.icon}`,
+        ).toBe(true);
+      }
+
+      expect(existsSync(join(dir, 'icons-svg', 'Error.svg'))).toBe(true);
+      expect(existsSync(join(dir, 'flags', 'cs.svg'))).toBe(true);
+      expect(existsSync(join(dir, 'flags', 'en.svg'))).toBe(true);
+      expect(existsSync(join(dir, 'theme.css'))).toBe(true);
+    },
+  );
+
   it('hlavičky h1–h6 mají SVG ikonu', () => {
     for (let level = 1; level <= 6; level++) {
       expect(
