@@ -656,6 +656,23 @@ final class PublisherTest extends PublishTestCase
         ));
     }
 
+    public function testCheckOnlyCreatesNoDirectories(): void
+    {
+        // Cíl ani jeho rodiče neexistují; kontrola nesmí vytvořit
+        // ani prázdné adresáře.
+        $nested = $this->target() . '/a/b';
+        $report = $this->publisher()->publish($nested, checkOnly: true);
+
+        self::assertNotSame([], $report->created);
+        self::assertDirectoryDoesNotExist($this->target());
+
+        // Existující cíl s chybějícími podadresáři zůstane beze změny.
+        $this->publisher()->publish($this->target());
+        $before = $this->snapshot($this->target());
+        $this->publisher()->publish($this->target(), checkOnly: true);
+        self::assertSame($before, $this->snapshot($this->target()));
+    }
+
     public function testCheckOnlyWaitsForFirstPublishLock(): void
     {
         // Cíl ještě neexistuje a zámek v něm nikdy nebyl; kontrola se

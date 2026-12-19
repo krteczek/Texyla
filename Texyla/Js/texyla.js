@@ -99,7 +99,16 @@
       let parsed = true;
       try {
         data = await response.json();
-      } catch {
+      } catch (err) {
+        if (timedOut) {
+          throw new EndpointClientError(
+            "ENDPOINT_TIMEOUT",
+            "The endpoint did not respond in time."
+          );
+        }
+        if (err instanceof DOMException && err.name === "AbortError") {
+          throw err;
+        }
         parsed = false;
       }
       if (!response.ok && response.status !== 422) {
@@ -2950,7 +2959,7 @@
         }
         if (field.type === "number" && control.value.trim() !== "") {
           const value = Number(control.value);
-          if (Number.isNaN(value) || field.min !== void 0 && value < field.min) {
+          if (Number.isNaN(value) || field.min !== void 0 && value < field.min || field.max !== void 0 && value > field.max) {
             control.setAttribute("aria-invalid", "true");
             return control;
           }

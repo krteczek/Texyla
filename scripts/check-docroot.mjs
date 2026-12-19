@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 /**
@@ -21,7 +21,11 @@ async function files(root, base = root) {
   for (const entry of await readdir(root, { withFileTypes: true })) {
     const full = join(root, entry.name);
 
-    if (entry.isDirectory()) {
+    if (entry.isSymbolicLink()) {
+      failures.push(
+        `v docrootu je symbolický odkaz: ${relative(base, full).replaceAll('\\', '/')}`,
+      );
+    } else if (entry.isDirectory()) {
       out.push(...(await files(full, base)));
     } else {
       out.push(relative(base, full).replaceAll('\\', '/'));
@@ -32,6 +36,10 @@ async function files(root, base = root) {
 }
 
 try {
+  if ((await lstat('public')).isSymbolicLink()) {
+    failures.push('public/ je symbolický odkaz');
+  }
+
   const top = (await readdir('public')).sort();
 
   for (const name of top) {

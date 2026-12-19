@@ -201,8 +201,8 @@ Behaviour:
 - Validation is deliberately narrow, and the form has `novalidate`, so the
   browser performs no validation of its own. Only two things are checked:
   that a required field is not empty (after trimming whitespace) and that a
-  number is not `NaN` and not below `min`. **`max` is not checked** (it is
-  only set as an input attribute) and **the URL format is not checked** —
+  number is not `NaN` and not outside the `min`–`max` range. **The URL
+  format is not checked** —
   any non-empty text passes in a `url` field. A required `checkbox` is
   exempt from validation: `required: true` on it enforces nothing, and it
   does not even get `aria-required`.

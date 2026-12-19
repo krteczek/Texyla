@@ -187,9 +187,8 @@ Chování:
   dialogu (modální chování).
 - Validace je záměrně úzká a formulář má `novalidate`, takže prohlížeč
   vlastní kontrolu neprovádí. Kontroluje se jen to, že povinné pole není
-  prázdné (po oříznutí mezer) a že číslo není `NaN` ani pod `min`.
-  **`max` se nekontroluje** (jen se nastaví jako atribut inputu) a
-  **formát URL se nekontroluje** — do pole `url` projde libovolný neprázdný
+  prázdné (po oříznutí mezer) a že číslo není `NaN` ani mimo rozsah
+  `min`–`max`. **Formát URL se nekontroluje** — do pole `url` projde libovolný neprázdný
   text. Povinný `checkbox` je z validace vyjmutý: `required: true` u něj nic
   nevynutí a ani nedostane `aria-required`.
 - Validace se zastaví u prvního neplatného pole: jen to dostane

@@ -228,6 +228,42 @@ describe('endpoint-client', () => {
     }
   });
 
+  it('timeout při čtení těla odpovědi → ENDPOINT_TIMEOUT, ne neplatný JSON', async () => {
+    vi.useFakeTimers();
+    try {
+      const { requestPreview, ENDPOINT_TIMEOUT_MS } =
+        await import('../../Texyla/Js/endpoint-client.js');
+
+      globalThis.fetch = vi.fn(
+        (_url: string, init: { signal: AbortSignal }) =>
+          Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () =>
+              new Promise((_resolve, reject) => {
+                init.signal.addEventListener('abort', () => {
+                  reject(new DOMException('Aborted', 'AbortError'));
+                });
+              }),
+          }),
+      ) as any;
+
+      const promise = requestPreview(
+        'http://localhost/endpoint',
+        makeRequest(),
+        new AbortController().signal,
+      );
+      const assertion = expect(promise).rejects.toMatchObject({
+        code: 'ENDPOINT_TIMEOUT',
+      });
+
+      await vi.advanceTimersByTimeAsync(ENDPOINT_TIMEOUT_MS);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('network error → EndpointClientError', async () => {
     const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockRejectedValue(new Error('network')) as any;

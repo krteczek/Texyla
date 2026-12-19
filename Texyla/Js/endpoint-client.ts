@@ -102,7 +102,18 @@ export async function requestPreview(
 
     try {
       data = await response.json();
-    } catch {
+    } catch (err) {
+      // Timeout i zrušení od volajícího mohou přijít až při čtení těla
+      // odpovědi; nesmí se zaměnit za neplatný JSON.
+      if (timedOut) {
+        throw new EndpointClientError(
+          'ENDPOINT_TIMEOUT',
+          'The endpoint did not respond in time.',
+        );
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
       parsed = false;
     }
 

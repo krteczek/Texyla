@@ -479,7 +479,11 @@ export class DialogManager {
       if (field.type === 'number' && control.value.trim() !== '') {
         const value = Number(control.value);
 
-        if (Number.isNaN(value) || (field.min !== undefined && value < field.min)) {
+        if (
+          Number.isNaN(value)
+          || (field.min !== undefined && value < field.min)
+          || (field.max !== undefined && value > field.max)
+        ) {
           control.setAttribute('aria-invalid', 'true');
           return control;
         }

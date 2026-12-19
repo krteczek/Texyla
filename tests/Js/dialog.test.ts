@@ -385,3 +385,32 @@ describe('dialog – focus trap', () => {
     expect(document.querySelector('.texyla-dialog')).toBeNull();
   });
 });
+
+describe('validace číselných polí dialogu', () => {
+  it('hodnota nad max dialog neodešle a označí pole', async () => {
+    const { DialogManager } = await import('../../Texyla/Js/dialog.js');
+    const manager = new DialogManager(document.body);
+    const result = manager.open({
+      title: 'Test',
+      fields: [
+        { name: 'count', type: 'number', label: 'Počet', min: 1, max: 5 },
+      ] as any,
+      labels: { submit: 'OK', cancel: 'Zrušit', required: 'Vyplňte' },
+      translate: () => undefined,
+    } as any);
+
+    const input = document.querySelector(
+      '.texyla-dialog__input',
+    ) as HTMLInputElement;
+    input.value = '6';
+    submit();
+    await flush();
+
+    expect(dialog()).not.toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+
+    input.value = '5';
+    submit();
+    await expect(result).resolves.toEqual({ count: '5' });
+  });
+});
