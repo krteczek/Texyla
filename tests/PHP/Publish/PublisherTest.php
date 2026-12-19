@@ -433,6 +433,151 @@ final class PublisherTest extends PublishTestCase
         self::assertNotSame([], $report->warnings);
     }
 
+    public function testConcurrentPublishIsRejectedByLock(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        $lock = fopen($this->target() . '/' . Publisher::LOCK_FILE, 'cb');
+        self::assertNotFalse($lock);
+        self::assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Souběžná publikace měla být odmítnuta zámkem.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('already running', $e->getMessage());
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+
+        // Po uvolnění zámku publikace zase projde.
+        $report = $this->publisher()->publish($this->target());
+        self::assertSame([], $report->conflicts);
+    }
+
+    public function testInterruptedDuringWritesRecoversOnNextPublish(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        // Přerušení uprostřed zápisů: jeden soubor už je nový (obsah
+        // shodný s nabízeným), druhý je pořád starý a manifest o tom
+        // nic neví (záznamy odpovídají starému obsahu).
+        $old = "starý obsah\n";
+        file_put_contents($this->target() . '/texyla.png', $old);
+        $this->setManifestHash('texyla.png', hash('sha256', $old));
+        $path = $this->target() . '/' . Publisher::MANIFEST;
+        $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['files']);
+        unset($manifest['files']['texyla.js']);
+        file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame([], $report->conflicts);
+        self::assertSame(['texyla.png'], $report->updated);
+        $restored = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($restored);
+        self::assertIsArray($restored['files']);
+        self::assertArrayHasKey('texyla.js', $restored['files']);
+        self::assertSame(
+            hash('sha256', $this->read('texyla.png')),
+            $restored['files']['texyla.png'],
+        );
+    }
+
+    public function testMissingManifestAfterWritesIsRecreated(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        // Přerušení těsně před zápisem manifestu.
+        unlink($this->target() . '/' . Publisher::MANIFEST);
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame([], $report->conflicts);
+        self::assertFileExists($this->target() . '/' . Publisher::MANIFEST);
+    }
+
+    public function testInterruptedRemovalRecoversManifest(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        // Soubor už je smazaný, manifest ho pořád eviduje a knihovna
+        // ho nedodává (záznam navíc).
+        $this->setManifestHash('themes/zaniklé/theme.css', hash('sha256', 'a'));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame([], $report->conflicts);
+        $path = $this->target() . '/' . Publisher::MANIFEST;
+        $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['files']);
+        self::assertArrayNotHasKey('themes/zaniklé/theme.css', $manifest['files']);
+    }
+
+    public function testConflictNewWithoutManifestEvidenceRecovers(): void
+    {
+        $this->publisher()->publish($this->target());
+        file_put_contents($this->target() . '/texyla.js', "uživatel\n");
+        $this->publisher()->publish($this->target());
+        self::assertFileExists($this->target() . '/texyla.js.new');
+
+        // Přerušení po zápisu .new, před evidencí v manifestu.
+        $path = $this->target() . '/' . Publisher::MANIFEST;
+        $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        unset($manifest['conflicts']);
+        file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['texyla.js'], $report->conflicts);
+        self::assertSame([], $report->warnings);
+        $restored = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($restored);
+        self::assertIsArray($restored['conflicts']);
+        self::assertArrayHasKey('texyla.js', $restored['conflicts']);
+    }
+
+    public function testFailedBackupRestoreStateRecoversOnNextPublish(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        // Stav po selhání návratu zálohy: cílový soubor chybí, původní
+        // obsah je v .bak-*, nový v .tmp-*.
+        unlink($this->target() . '/texyla.js');
+        $backup = $this->target() . '/texyla.js.bak-0123456789ab';
+        $temporary = $this->target() . '/texyla.js.tmp-0123456789ab';
+        file_put_contents($backup, "původní obsah\n");
+        file_put_contents($temporary, "nový obsah\n");
+        touch($temporary, time() - 7200);
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertContains('texyla.js', $report->created);
+        self::assertFileExists($this->target() . '/texyla.js');
+        // Záloha se nemaže, jen se ohlásí; starý tmp se uklidí.
+        self::assertFileExists($backup);
+        self::assertNotSame([], $report->warnings);
+        self::assertFileDoesNotExist($temporary);
+    }
+
+    public function testOldTemporaryFileInSubdirectoryIsCleaned(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        $stale = $this->target() . '/themes/classic/theme.css.tmp-0123456789ab';
+        file_put_contents($stale, 'část');
+        touch($stale, time() - 7200);
+
+        $this->publisher()->publish($this->target());
+
+        self::assertFileDoesNotExist($stale);
+    }
+
     private function symlink(string $target, string $link): void
     {
         if (!@symlink($target, $link)) {

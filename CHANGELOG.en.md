@@ -30,6 +30,8 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] The endpoint rejects a `texyConfig` written as a JSON array (`[]`, `["…"]`) with a 400 error; the contract requires an object.
+- [x] The Publisher holds an exclusive lock (`.texyla-publish.lock` in the target) for the whole publish; a concurrent publish to the same target fails immediately instead of overwriting each other.
 - [x] Integration test of the complete localized-message flow (a shared fixture for the PHP endpoint and the editor) and JavaScript API documentation including `destroy()` in `api.md`.
 - [x] A security configuration written as a JSON array (`[]`, `"serverConfig": []`) no longer merges with an empty object and is rejected as invalid instead of silently meaning "no ceiling".
 - [x] Publisher: when renaming over an existing file fails on Windows, the original is moved to a backup and restored if the next step fails, so it cannot be lost; temporary files from an interrupted publish are cleaned up after an hour and backups are reported as warnings.

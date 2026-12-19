@@ -30,6 +30,8 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] Endpoint odmítne `texyConfig` zapsané jako JSON pole (`[]`, `["…"]`) chybou 400; kontrakt vyžaduje objekt.
+- [x] Publisher drží po celou publikaci výhradní zámek (`.texyla-publish.lock` v cíli); souběžná publikace do téhož cíle selže hned místo vzájemného přepisování.
 - [x] Integrační test celého toku lokalizované zprávy (společná fixtura pro PHP endpoint i editor) a dokumentace JavaScriptového API včetně `destroy()` v `api.md`.
 - [x] Konfigurace zabezpečení zapsaná jako JSON pole (`[]`, `"serverConfig": []`) se už neslije s prázdným objektem a je odmítnuta jako neplatná, místo aby tiše znamenala „žádný strop".
 - [x] Publisher: při selhání přejmenování na Windows se původní soubor přesouvá do zálohy a při dalším selhání se vrací zpět, takže nemůže zmizet; dočasné soubory po přerušené publikaci se po hodině uklízejí a zálohy se hlásí varováním.

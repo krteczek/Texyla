@@ -195,14 +195,18 @@ final class Endpoint
         }
 
         try {
-            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+            // Bez asociativního dekódování: JSON pole se nesmí slít
+            // s objektem ("[]" není "{}"), kontrakt vyžaduje objekt.
+            $decoded = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new EndpointException('INVALID_JSON', 'Invalid JSON.');
         }
 
-        if (!is_array($data) || array_is_list($data)) {
+        if (!$decoded instanceof \stdClass) {
             throw new EndpointException('INVALID_REQUEST', 'Request must be a JSON object.', params: ['reason' => 'not_object']);
         }
+
+        $data = get_object_vars($decoded);
 
         $version = $data['version'] ?? null;
         if ($version !== self::CONTRACT_VERSION) {
@@ -218,12 +222,14 @@ final class Endpoint
         }
 
         $texyConfigRaw = $data['texyConfig'] ?? null;
-        if (!is_array($texyConfigRaw)) {
+        if (!$texyConfigRaw instanceof \stdClass) {
             throw new EndpointException('INVALID_REQUEST', 'Field "texyConfig" must be an object.', params: ['reason' => 'texy_config_not_object']);
         }
 
-        /** @var array<string, mixed> $texyConfigRaw */
-        return new EndpointRequest($text, $texyConfigRaw);
+        /** @var array<string, mixed> $texyConfig */
+        $texyConfig = ConfigLoader::objectToArray($texyConfigRaw);
+
+        return new EndpointRequest($text, $texyConfig);
     }
 
     /**

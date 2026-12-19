@@ -29,6 +29,9 @@ final class Publisher
 
     public const ENDPOINT_FILE = 'texyla-endpoint.php';
 
+    /** Zámek proti souběžné publikaci do stejného cíle. */
+    public const LOCK_FILE = '.texyla-publish.lock';
+
     private const SOURCE_MAP_COMMENT = '/\n\/\/# sourceMappingURL=[^\n]*\n?$/';
 
     /**
@@ -61,6 +64,91 @@ final class Publisher
     ): PublishReport {
         $target = self::resolvePath(self::normalize($targetDir));
         $this->assertSafeTarget($target);
+
+        $lock = $this->acquireLock($target, $checkOnly);
+
+        try {
+            return $this->publishLocked(
+                $target,
+                $themes,
+                $force,
+                $checkOnly,
+                $allIcons,
+                $extraIcons,
+            );
+        } finally {
+            if ($lock !== null) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+    }
+
+    /**
+     * Výhradní zámek celé publikace. Druhá souběžná publikace do téhož
+     * cíle selže hned, místo aby si s první přepisovala soubory a
+     * manifest. Kontrola (--check) bere sdílený zámek a počká.
+     * Soubor zámku v cíli zůstává; jeho mazání by otevřelo závod.
+     *
+     * @return resource|null
+     */
+    private function acquireLock(string $target, bool $checkOnly)
+    {
+        if ($checkOnly && !is_dir($target)) {
+            return null;
+        }
+
+        if (!is_dir($target) && !@mkdir($target, 0775, true) && !is_dir($target)) {
+            throw new \RuntimeException(sprintf(
+                'Cannot create directory "%s".',
+                $target,
+            ));
+        }
+
+        $lockPath = $target . '/' . self::LOCK_FILE;
+
+        if (is_link($lockPath)) {
+            throw new \RuntimeException(sprintf(
+                'Refusing to publish through symlink "%s".',
+                $lockPath,
+            ));
+        }
+
+        $lock = @fopen($lockPath, 'cb');
+
+        if ($lock === false) {
+            throw new \RuntimeException(sprintf(
+                'Cannot open lock file "%s".',
+                $lockPath,
+            ));
+        }
+
+        $operation = $checkOnly ? LOCK_SH : LOCK_EX | LOCK_NB;
+
+        if (!flock($lock, $operation)) {
+            fclose($lock);
+
+            throw new \RuntimeException(sprintf(
+                'Another publish is already running for "%s".',
+                $target,
+            ));
+        }
+
+        return $lock;
+    }
+
+    /**
+     * @param list<string> $themes
+     * @param list<string> $extraIcons
+     */
+    private function publishLocked(
+        string $target,
+        array $themes,
+        bool $force,
+        bool $checkOnly,
+        bool $allIcons,
+        array $extraIcons,
+    ): PublishReport {
 
         if (is_link($target . '/' . self::MANIFEST)) {
             throw new \RuntimeException(sprintf(

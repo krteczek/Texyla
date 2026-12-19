@@ -221,7 +221,7 @@ final class EndpointTest extends TestCase
         $output = $this->runEndpoint([
             'version' => 1,
             'text' => 'Testovací text',
-            'texyConfig' => [],
+            'texyConfig' => (object) [],
         ]);
 
         self::assertSame(200, $output->statusCode);
@@ -233,6 +233,33 @@ final class EndpointTest extends TestCase
         self::assertStringContainsString(
             'Testovací text',
             $response['html'],
+        );
+    }
+
+    public function testTexyConfigAsJsonArrayIsRejected(): void
+    {
+        // Kontrakt vyžaduje objekt; "[]" není "{}".
+        $output = $this->runEndpointWithRawBody(
+            '{"version":1,"text":"x","texyConfig":[]}',
+        );
+
+        self::assertSame(400, $output->statusCode);
+        $this->assertErrorCode(
+            $this->decodeResponse($output),
+            'INVALID_REQUEST',
+        );
+    }
+
+    public function testTexyConfigAsJsonListIsRejected(): void
+    {
+        $output = $this->runEndpointWithRawBody(
+            '{"version":1,"text":"x","texyConfig":["phrase/strong"]}',
+        );
+
+        self::assertSame(400, $output->statusCode);
+        $this->assertErrorCode(
+            $this->decodeResponse($output),
+            'INVALID_REQUEST',
         );
     }
 
@@ -732,7 +759,7 @@ final class EndpointTest extends TestCase
     public function testRejectsGetMethod(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
             'GET',
         );
 
@@ -744,7 +771,7 @@ final class EndpointTest extends TestCase
     public function testRejectsWrongContentType(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
             'POST',
             'application/json',
         );
@@ -757,7 +784,7 @@ final class EndpointTest extends TestCase
     public function testRejectsTextPlainContentType(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
             'POST',
             'text/plain',
         );
@@ -768,7 +795,7 @@ final class EndpointTest extends TestCase
     public function testAcceptsExactJsonContentType(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
             'POST',
             'application/json; charset=utf-8',
         );
@@ -779,7 +806,7 @@ final class EndpointTest extends TestCase
     public function testResponseHeaders(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => []],
+            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
         );
 
         self::assertSame(200, $output->statusCode);

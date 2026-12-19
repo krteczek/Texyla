@@ -319,7 +319,7 @@ final class ConfigLoader
     }
 
     /** Převede dekódovaný JSON objekt na pole (rekurzivně). */
-    private static function objectToArray(mixed $value): mixed
+    public static function objectToArray(mixed $value): mixed
     {
         if ($value instanceof \stdClass) {
             $result = [];
