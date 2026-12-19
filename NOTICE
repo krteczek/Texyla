@@ -67,8 +67,8 @@ SOFTWARE.
 List icons in light/modern themes
 ---------------------------------
 The letters and numerals in the "Text list alpha" and "Text list roman"
-icons in Texyla/themes/light/icons-svg/ and Texyla/themes/modern/icons-svg/
-are glyph outlines of Noto Sans Light converted to paths.
+icons in Texyla/themes/classic/icons-svg/, Texyla/themes/light/icons-svg/
+and Texyla/themes/modern/icons-svg/ are glyph outlines of Noto Sans Light converted to paths.
 Noto Sans is a trademark of Google Inc.
 License: SIL Open Font License 1.1 (https://openfontlicense.org/)
 
