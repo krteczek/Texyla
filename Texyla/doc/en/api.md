@@ -136,3 +136,22 @@ Loads the registry of valid syntaxes from `Texyla/config/valid-syntax-keys.json`
 ### `loadServerConfig(?string $configDir = null): array`
 
 Loads the server ceiling. It looks for the `texyla-security.json` file first in `$configDir`, then in the directory from the `TEXYLA_CONFIG_DIR` constant, and if it is not there, it uses the bundled `Texyla/config/texyla-security.json`. Returns an array in the shape of the instance configuration, or an empty array when there is no ceiling. An invalid file throws `\RuntimeException` (a deployment error) – it does not silently fall back to the bundled file.
+
+## JavaScript API (`window.Texyla`)
+
+After loading `texyla.js`, a global `window.Texyla` object is available:
+
+| Method | Meaning |
+|---|---|
+| `version` | Library version. |
+| `init(textarea, options?)` | Initializes an editor over one textarea, returns the instance. |
+| `initAll(root?, options?)` | Initializes all editors under the root (default `document`), returns an array of instances. |
+| `getInstance(textarea)` | The instance for a textarea, or `null`. |
+| `getInstances()` | All active instances. |
+| `destroy(textarea)` | Terminates the instance over a textarea and restores its original state. Idempotent. |
+| `destroyAll()` | Terminates all active instances. |
+| `getGlobalErrors()` / `clearGlobalErrors()` | Global library errors (e.g. from `initAll()`). |
+
+An editor instance (`TexylaEditor`) has the methods `getValue()`, `setValue(text)`, `focus()`, `refreshPreview()`, `getElement()`, `getErrors()`, `addError(...)`, `clearErrors()`, `getLanguage()`, `setLanguage(language)`, and `destroy()`.
+
+`destroy()` is meant for dynamically generated textareas in interactive UIs: it closes dialogs and the preview, cancels in-flight requests, removes its own DOM, and returns the textarea to its original place with its content preserved, so it can be initialized again. The detailed lifecycle contract is described in `lifecycle.md`.

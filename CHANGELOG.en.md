@@ -30,6 +30,7 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] Integration test of the complete localized-message flow (a shared fixture for the PHP endpoint and the editor) and JavaScript API documentation including `destroy()` in `api.md`.
 - [x] A security configuration written as a JSON array (`[]`, `"serverConfig": []`) no longer merges with an empty object and is rejected as invalid instead of silently meaning "no ceiling".
 - [x] Publisher: when renaming over an existing file fails on Windows, the original is moved to a backup and restored if the next step fails, so it cannot be lost; temporary files from an interrupted publish are cleaned up after an hour and backups are reported as warnings.
 - [x] Invalid server ceiling values are no longer silently ignored: boolean `config` options must be booleans (not 0/1), `config.locale` must exist in Texy, and `htmlPolicy` is always validated even when the client omits it. An invalid ceiling is a deployment error (HTTP 500), as documented.
@@ -58,7 +59,6 @@ replaced with the current changelog from the Texyla repository.
 - [x] Generated files in `public/assets` are no longer committed to Git.
 
 ### Planned
-- [ ] Add an integration test covering the complete localized-message flow, from PHP configuration and the endpoint through to display in the editor.
 - [ ] Update distribution-package generation to include the public files in this structure:
   - `/public/texyla/endpoints.php`
   - `/public/texyla/index.php` (demo)

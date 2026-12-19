@@ -525,6 +525,48 @@ final class EndpointTest extends TestCase
         self::assertContains('SERVER_RESTRICTED_SYNTAX', $codes);
     }
 
+    /**
+     * Integrační tok lokalizované zprávy, PHP polovina: endpoint pro
+     * fixturu vrátí přesně zprávu, kterou JS polovina testu zobrazí.
+     */
+    public function testLocalizedMessageFlowFixture(): void
+    {
+        $fixture = json_decode(
+            (string) file_get_contents(
+                dirname(__DIR__) . '/fixtures/localized-message-flow.json',
+            ),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        self::assertIsArray($fixture);
+        self::assertIsArray($fixture['request']);
+        self::assertIsArray($fixture['serverConfig']);
+
+        /** @var array<string, mixed> $request */
+        $request = $fixture['request'];
+        self::assertIsArray($request['texyConfig']);
+        $request['texyConfig'] = (object) $request['texyConfig'];
+
+        /** @var array<string, mixed> $serverConfig */
+        $serverConfig = $fixture['serverConfig'];
+
+        $output = $this->runEndpoint(
+            request: $request,
+            serverConfig: $serverConfig,
+        );
+
+        self::assertSame(200, $output->statusCode);
+
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+
+        self::assertContains(
+            $fixture['expectedMessage'],
+            $response['messages']['warning'],
+        );
+    }
+
     public function testServerConfigDoesNotWidenSyntax(): void
     {
         $output = $this->runEndpoint(

@@ -287,3 +287,22 @@ $html = (new Texyla\Endpoint(serverConfig: $jinyStrop))->render($text, $config);
 
 **Pozn.:** `handle()` je pro HTTP, `render()` pro programové volání. Oba používají `getServerConfig()` (pokud není `serverConfig` zadán v konstruktoru, načte se z `texyla-security.json`).
 ```
+
+## JavaScriptové API (`window.Texyla`)
+
+Po načtení `texyla.js` je k dispozici globální objekt `window.Texyla`:
+
+| Metoda | Význam |
+|---|---|
+| `version` | Verze knihovny. |
+| `init(textarea, options?)` | Inicializuje editor nad jednou textareou, vrací instanci. |
+| `initAll(root?, options?)` | Inicializuje všechny editory v kořeni (výchozí `document`), vrací pole instancí. |
+| `getInstance(textarea)` | Instance pro textareu, nebo `null`. |
+| `getInstances()` | Všechny aktivní instance. |
+| `destroy(textarea)` | Ukončí instanci nad textareou a obnoví její původní stav. Idempotentní. |
+| `destroyAll()` | Ukončí všechny aktivní instance. |
+| `getGlobalErrors()` / `clearGlobalErrors()` | Globální chyby knihovny (např. z `initAll()`). |
+
+Instance editoru (`TexylaEditor`) má metody `getValue()`, `setValue(text)`, `focus()`, `refreshPreview()`, `getElement()`, `getErrors()`, `addError(...)`, `clearErrors()`, `getLanguage()`, `setLanguage(language)` a `destroy()`.
+
+`destroy()` se hodí pro dynamicky generované textarey v interaktivních rozhraních: zavře dialogy i náhled, zruší probíhající požadavky, odstraní vlastní DOM a vrátí textareu na původní místo se zachovaným obsahem, takže ji lze znovu inicializovat. Podrobný kontrakt životního cyklu popisuje `lifecycle.md`.

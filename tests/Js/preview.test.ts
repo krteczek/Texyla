@@ -391,3 +391,46 @@ describe('náhled – načítání a zprávy', () => {
     expect(warnings.length).toBe(1);
   });
 });
+
+describe('integrační tok lokalizované zprávy', () => {
+  it('zpráva z endpointu (fixtura) se zobrazí lokalizovaně cs i en', async () => {
+    const fixture = (await import('../fixtures/localized-message-flow.json')).default;
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: 1,
+        success: true,
+        html: '<p>tucne</p>',
+        messages: { error: [], warning: [fixture.expectedMessage] },
+      }),
+    }) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+    editor.setValue(fixture.request.text);
+    editor.refreshPreview();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const errorsButton = document.querySelector(
+      '[data-action="errors"]',
+    ) as HTMLButtonElement;
+    expect(errorsButton.hidden).toBe(false);
+
+    errorsButton.click();
+    let items = document.querySelectorAll('.texyla-errors__item');
+    expect(items.length).toBe(1);
+    expect(items[0]!.textContent).toContain(fixture.expectedDisplay.cs);
+
+    // Zavřít dialog a přepnout jazyk; tatáž zpráva se zobrazí anglicky.
+    (document.querySelector('.texyla-dialog__button--submit') as HTMLButtonElement).click();
+    editor.setLanguage('en');
+    (document.querySelector('[data-action="errors"]') as HTMLButtonElement).click();
+    items = document.querySelectorAll('.texyla-errors__item');
+    expect(items.length).toBe(1);
+    expect(items[0]!.textContent).toContain(fixture.expectedDisplay.en);
+
+    editor.destroy();
+  });
+});

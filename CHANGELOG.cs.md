@@ -30,6 +30,7 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] Integrační test celého toku lokalizované zprávy (společná fixtura pro PHP endpoint i editor) a dokumentace JavaScriptového API včetně `destroy()` v `api.md`.
 - [x] Konfigurace zabezpečení zapsaná jako JSON pole (`[]`, `"serverConfig": []`) se už neslije s prázdným objektem a je odmítnuta jako neplatná, místo aby tiše znamenala „žádný strop".
 - [x] Publisher: při selhání přejmenování na Windows se původní soubor přesouvá do zálohy a při dalším selhání se vrací zpět, takže nemůže zmizet; dočasné soubory po přerušené publikaci se po hodině uklízejí a zálohy se hlásí varováním.
 - [x] Neplatné hodnoty serverového stropu se už tiše neignorují: booleovské položky `config` musí být boolean (ne 0/1), `config.locale` musí existovat v Texy a `htmlPolicy` se validuje vždy, i když ji klient neposlal. Neplatný strop je chyba nasazení (HTTP 500), jak slibuje dokumentace.
@@ -58,7 +59,6 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Generované soubory v `public/assets` se neukládají do Gitu.
 
 ### Plánováno
-- [ ] Doplnit integrační test celého toku lokalizované zprávy od PHP konfigurace a endpointu až po její zobrazení v editoru.
 - [ ] Upravit generování distribučního balíčku tak, aby obsahoval veřejné soubory v této struktuře:
   - `/public/texyla/endpoints.php`
   - `/public/texyla/index.php` (demo)
