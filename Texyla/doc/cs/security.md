@@ -16,15 +16,17 @@ Texyla je editor a náhled pro Texy 4. **Není bezpečnostní filtr** — bezpe�
 
 ## Bezpečnostní konfigurace
 
-Endpoint používá tyto konstanty (musí být definované před použitím):
+Endpoint používá tyto konstanty. **Všechny tři jsou povinné** a musí být definované před použitím:
 
-| Konstanta | Typ | Význam |
+| Konstanta | Typ a rozsah | Význam |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max. velikost celého HTTP těla v bajtech. |
-| `TEXYLA_MAX_INPUT_LENGTH` | `int` | Max. délka textu v počtu znaků. |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= hodnota < PHP_INT_MAX` | Max. velikost celého HTTP těla v bajtech. |
+| `TEXYLA_MAX_INPUT_LENGTH` | `int`, `hodnota >= 1` | Max. délka textu v Unicode code pointech (ne grafémech). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat chyby přes `error_log()`. |
 
-**Pozn.:** Pokud konstanty nejsou definované, Endpoint vrátí HTTP 500. To je záměr — bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
+Chybějící konstanta, špatný typ nebo hodnota mimo rozsah znamenají HTTP 500. To je záměr — bezpečnostní politika se nikdy nesmí tiše změnit na jinou. Selhání načtení bezpečnostní konfigurace se loguje **vždy**, i když je `TEXYLA_LOG_ERRORS` `false` nebo vůbec není definované.
+
+Konstanty se kontrolují jako první, ještě před metodou a Content-Type: chybějící konstanta spolu s požadavkem GET tedy vrátí 500, ne 405.
 
 **Příklad definice** (v `texyla-endpoint.php` nebo vstupním skriptu):
 
@@ -38,11 +40,19 @@ define('TEXYLA_LOG_ERRORS', false);
 
 Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Server ale musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve stejném tvaru, jako má konfigurace instance.
 
-Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`. Hledá v tomto pořadí:
+Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`. Není to kaskáda, která by zkoušela všechny zdroje: použije se **jeden** adresář aplikace — buď `$configDir` předaný jako argument, nebo, jen když je argument `null`, adresář z konstanty `TEXYLA_CONFIG_DIR`. Prázdný řetězec `''` jako `$configDir` konstantu potlačí a žádný adresář aplikace se nepoužije. `Endpoint` argument nepředává, takže pro `new Endpoint()` rozhoduje konstanta.
 
-1. `$configDir/texyla-security.json` – adresář předaný jako argument funkce. `Endpoint` ho nepředává, takže pro `new Endpoint()` tento krok neplatí.
-2. `TEXYLA_CONFIG_DIR/texyla-security.json` – konstanta definovaná hostitelskou aplikací.
-3. `Texyla/config/texyla-security.json` – soubor dodávaný s knihovnou.
+V zvoleném adresáři se hledá `texyla-security.json`:
+
+- Když soubor **existuje**, použije se. Když je rozbitý (neplatný JSON nebo struktura), Endpoint vrátí HTTP 500 – bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
+- Když soubor **neexistuje** (nebo žádný adresář aplikace není určen), použije se soubor dodávaný s knihovnou, `Texyla/config/texyla-security.json`. Chybějící soubor tedy neznamená „žádný strop", ale dodávaný výchozí strop.
+
+Adresář aplikace definuje hostitelská aplikace ve vstupním skriptu:
+
+```php
+define('TEXYLA_CONFIG_DIR', __DIR__ . '/config');
+// Texyla pak hledá {TEXYLA_CONFIG_DIR}/texyla-security.json
+```
 
 Chceš-li pro konkrétní endpoint použít jiný adresář než `TEXYLA_CONFIG_DIR`, načti strop sám a předej ho přes `serverConfig`:
 
@@ -54,7 +64,9 @@ Chceš-li pro konkrétní endpoint použít jiný adresář než `TEXYLA_CONFIG_
 
 Pozor: takto se soubor čte už při vytvoření `Endpoint`, mimo `handle()`. Rozbitý soubor tedy vyhodí `RuntimeException` dřív, než ho `handle()` stihne zachytit a vrátit jako JSON chybu 500. Konstanta `TEXYLA_CONFIG_DIR` se čte až uvnitř `handle()`, a proto je pro běžné použití vhodnější.
 
-Soubor v adresáři aplikace se použije, jen když existuje. Když neexistuje, sáhne se po dodávaném. Když existuje a je rozbitý (neplatný JSON nebo struktura), Endpoint vrátí HTTP 500 – bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
+**Tvar souboru:** kořen musí být JSON objekt. `{}` znamená „žádný strop", stejně jako chybějící `serverConfig`, `"serverConfig": null` nebo `"serverConfig": {}`. Naproti tomu `[]` jako kořen i `"serverConfig": []` jsou neplatné a neznámý klíč na nejvyšší úrovni je chyba. Strukturální chyby souboru (neplatný JSON, špatný tvar) vyhazují `RuntimeException`, sémanticky neplatné hodnoty stropu `InvalidArgumentException`; v `handle()` obojí končí jako HTTP 500.
+
+Načtený strop se v rámci procesu cachuje podle cesty souboru (stejně registr platných syntaxí a Content-Type endpointu). V dlouho běžících workerech se proto změna souboru projeví až po restartu procesu.
 
 **Příklad `texyla-security.json`:**
 
@@ -71,14 +83,14 @@ Soubor v adresáři aplikace se použije, jen když existuje. Když neexistuje, 
 }
 ```
 
-Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formátování, odkazy, seznamy, tabulky, obrázky a bloky kódu ano; raw HTML (`html/tag`, `block/html`) a `script` ne.
+Soubor dodávaný s Texylou obsahuje rozumný výchozí strop. Povolené jsou běžné bloky (kód, komentář, div, pre, text, texysource, blockquote, fenced-code, figure, nadpisy, horizontální čára), seznamy, tabulky, obrázky, odkazy, emotikony a fráze včetně `phrase/span` a `phrase/notexy`. Raw HTML (`html/tag`, `block/html`, `html/comment`, `html/entity`) ani `script` povolené nejsou a `htmlPolicy` má `allowedTags`, `allowedClasses` i `allowedStyles` nastavené na `false`.
 
 **Pravidla:**
 - Strop může jen **zúžit**, nikdy rozšířit (průnik, ne sloučení).
 - Co strop nezmíní, zůstává na klientovi.
-- Klíč `allowedSyntax` nebo `htmlPolicy`, který klient vůbec neposlal, se stropem nedoplňuje.
+- Klíč `allowedSyntax` nebo `htmlPolicy`, který klient vůbec neposlal, se stropem nedoplňuje; stejně tak se nedoplňují chybějící podklíče `htmlPolicy`.
 - U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně.
-- Každé omezení se ohlásí varováním (`SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`).
+- Omezení se hlásí varováním, ale ne každé: `SERVER_RESTRICTED_SYNTAX` vznikne za každou odebranou syntaxi a `SERVER_RESTRICTED_HTML_POLICY` za každý skutečně zúžený podklíč, zatímco `SERVER_FORCED_CONFIG` jen tehdy, když klient klíč poslal a jeho hodnota se lišila. Vynechaný blok nebo klíč se vynutí tiše, bez varování.
 - Neplatný strop je chyba nasazení: `InvalidArgumentException` → HTTP 500.
 
 **Konstruktor má přednost před souborem:**
@@ -105,7 +117,7 @@ Bezpečnost HTML výstupu zajišťuje **Texy** prostřednictvím `htmlPolicy`. T
 - `allowedClasses` — povolené CSS třídy.
 - `allowedStyles` — povolené inline styly.
 
-**Doporučený výchozí stav:** `allowedTags: false`, `allowedClasses: false`, `allowedStyles: false` (žádné HTML).
+**Doporučený výchozí stav:** `allowedTags: false`, `allowedClasses: false`, `allowedStyles: false` (žádné HTML). Dodávaný strop to tak už má nastavené.
 
 **Pozn.:** Pokud hostitel povolí `allowedTags: true`, povolí **všechny** HTML tagy (včetně `<script>`). To je **nebezpečné** — hostitel by měl explicitně uvést povolené tagy.
 
@@ -117,8 +129,6 @@ Bezpečnost HTML výstupu zajišťuje **Texy** prostřednictvím `htmlPolicy`. T
 
 **Pokud hostitel povolí HTML**, musí zajistit, že povolené tagy jsou bezpečné (žádné `<script>`, `onclick`, atd.).
 
-**Doporučení:** Do dodávaného stropu přidat `htmlPolicy.allowedTags: false` (nebo explicitně zakázat `html/tag`, `block/html`, `script`).
-
 **Pozn.:** Náhled v `innerHTML` je **self-XSS** — útočník může podstrčit HTML sám sobě. Reálné riziko nastává, pokud se náhled zobrazuje **jinému uživateli** (např. moderace). V takovém případě musí hostitel zajistit, že HTML je bezpečné (přes `htmlPolicy` nebo serverový strop).
 
 ## Content-Type a metoda
@@ -127,6 +137,8 @@ Endpoint vyžaduje:
 
 - **Metodu:** `POST` (jinak `405`).
 - **Content-Type:** `application/json; charset=utf-8` (přesně, jinak `415`).
+
+Bezpečnostní konstanty se přitom kontrolují ještě před obojím (viz výše).
 
 **Hlavičky odpovědi:**
 - `Content-Type: application/json; charset=utf-8`
@@ -138,7 +150,8 @@ Endpoint vyžaduje:
 - Chyby se logují přes `error_log()` s prefixem `[TEXYLA][ERROR]`.
 - Logování lze vypnout pomocí `TEXYLA_LOG_ERRORS`.
 - **Klient nikdy nedostane interní podrobnosti** (text výjimky, cesty, stack trace).
-- Pokud je `securityConfig` nedostupný (např. chybí konstanty), loguje se vždy.
+- Když selže načtení bezpečnostní konfigurace (chybějící nebo neplatné konstanty), loguje se vždy, bez ohledu na `TEXYLA_LOG_ERRORS`.
+- Běžné odmítnutí požadavku (400, 405, 413, 415) se neloguje. Loguje se interní chyba (500) a interní detail chyby Texy, pokud je `TEXYLA_LOG_ERRORS` `true`.
 - Varování z `Config::apply()` se **nelogují** — jdou do `messages.warning` v odpovědi.
 
 ## Omezení vstupu
@@ -146,7 +159,7 @@ Endpoint vyžaduje:
 Endpoint používá dva nezávislé limity:
 
 - `TEXYLA_MAX_REQUEST_SIZE` — max. velikost celého HTTP těla v bajtech.
-- `TEXYLA_MAX_INPUT_LENGTH` — max. délka textu v počtu znaků.
+- `TEXYLA_MAX_INPUT_LENGTH` — max. délka textu v Unicode code pointech (ne grafémech; například emoji složené z více code pointů se počítá za víc znaků).
 
 **Pozn.:** Čtení vstupu je omezené — `PhpInputStream::read()` čte jen `maxRequestSize + 1` bajtů. Pokud je vstup větší, Endpoint vrátí `413` bez načtení celého těla.
 
@@ -183,5 +196,3 @@ Následující body byly auditovány a jsou vyřešeny:
 | 6 | Opakované odesílání náhledu (deaktivace tlačítka) | ✅ Vyřešeno — JS deaktivuje tlačítko během požadavku. |
 | 7 | DoS / DDoS (rozdělení odpovědností) | ✅ Vyřešeno — viz tabulka výše. |
 | 8 | HTTP statusy a odpovědi Endpointu | ✅ Vyřešeno — viz `json-contract.md`. |
-```
-

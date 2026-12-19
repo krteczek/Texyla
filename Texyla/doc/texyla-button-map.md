@@ -548,9 +548,7 @@ Budoucí téma s modernějším vzhledem, většími tlačítky a případně UT
 
 ### classic1
 
-Záložní kopie pro uživatele.
-
-**Do `classic1` se nesmí zasahovat.**
+Odstraněn; zůstávají motivy `classic`, `default` a `modern`.
 
 ### Společné prvky
 

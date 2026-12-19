@@ -1,6 +1,6 @@
 # Public API
 
-Texyla provides three classes and one factory function.
+The main public API consists of the `Texyla\Editor`, `Texyla\Config`, and `Texyla\Endpoint` classes and the `Texyla\editor()` factory function. Also public are the helper types `Texyla\EndpointRequest`, `Texyla\EndpointException`, and `Texyla\SecurityConfiguration`, and the interfaces and implementations in the `Texyla\Http` namespace (`RequestBodyReader`, `ResponseEmitter`, `RequestContext` and their PHP implementations), which let you replace the endpoint's inputs and outputs. The internal classes marked `@internal` (`ConfigLoader`, `ConfigExtractor`, `ConfigApplier`, `ServerCap`, `ConfigMessages`, `TexyConfigRules`) are not part of the stable API.
 
 ## `Texyla\editor(): Editor`
 
@@ -14,11 +14,11 @@ $editor = Texyla\editor();
 
 Prepares HTML attributes for `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'default', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null): array<string, string>`
 
 Returns a map of HTML attribute → value. The values are escaped for the HTML attribute context.
 
-`$assetsVersion` is an optional asset version: it is appended as `?v=…` to the theme CSS as well as to the icons, so that after a theme is modified the browser does not use an old cached copy. In practice, the file modification time (`filemtime`) is passed.
+`$assetsVersion` is an optional asset version: it is appended as `?v=…` to the theme CSS as well as to the icons, so that after a theme is modified the browser does not use an old cached copy. In practice, the file modification time (`filemtime`) is passed. An empty string is omitted just like `null`, and no `data-assets-version` attribute is produced.
 
 `$assetsBaseUrl` is a **public URL path** where the host application serves the assets — not a path on disk. It must match the location of `texyla.js`, `themes/`, and `texyla.png` in the document root (for example `assets`).
 
@@ -45,12 +45,14 @@ Usage in a template:
 |---|---|---|
 | `$texy` | `Texy\Texy` | Texy instance from which the configuration is extracted |
 | `$endpoint` | `string` | URL of the AJAX endpoint (must be publicly accessible) |
-| `$theme` | `string` | Theme name (`default`, `classic`, …) |
+| `$theme` | `string` | Theme name (`default`, `classic`, `modern`) |
 | `$assetsBaseUrl` | `string` | Public URL path to the assets (`themes/`, `texyla.js`, `texyla.png`) |
-| `$language` | `?string` | Editor UI language (`cs`, `en`); `null` = the library default. An invalid code throws `InvalidArgumentException` |
-| `$languageSwitch` | `bool` | Show a language switch button in the toolbar |
+| `$assetsVersion` | `?string` | Asset version for caching (`?v=…`); `null` and the empty string omit the attribute |
+| `$language` | `?string` | Editor UI language: any 2–3 letter code (e.g. `cs`, `en`), trimmed and lowercased; `null`, the empty string, and whitespace only omit the attribute and the library default is used. Any other shape throws `InvalidArgumentException` |
+| `$languageSwitch` | `bool` | Show a language switch button in the toolbar (only `true` adds the attribute) |
+| `$toolbar` | `?array` | Optional toolbar map from the published `toolbar.json`; `null` omits the attribute |
 
-**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` and, depending on the parameters, `data-assets-version`, `data-lang`, `data-lang-switch`.
+**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` and, depending on the parameters, `data-texyla-toolbar`, `data-assets-version`, `data-lang`, `data-lang-switch`.
 
 ## `Texyla\Config`
 
@@ -74,7 +76,7 @@ Returns:
     'warnings' => [
         [
             'code' => 'unknown-syntax',
-            'message' => 'Syntax "blog/mention" is enabled in your Texy settings, but Texyla does not know it. It was ignored for security reasons.',
+            'message' => 'Syntax "blog/mention" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.',
             'syntax' => 'blog/mention',
         ],
     ],
@@ -83,11 +85,11 @@ Returns:
 ]
 ```
 
-**Note:** `allowedSyntax` contains **only syntaxes from `valid-syntax-keys.json`**. Other enabled syntaxes (user-defined) are moved to `warnings`.
+**Note:** `allowedSyntax` contains **only syntaxes from `valid-syntax-keys.json`**. Other enabled syntaxes (user-defined) are moved to `warnings`. Messages are always in English; the client translates them by code and parameters.
 
 ### `apply(Texy $texy, array $config): array`
 
-Applies the configuration to a Texy instance. **Default state: everything disabled.** Only what is in `$config` is enabled.
+Applies the configuration to a Texy instance. **Default state: syntaxes and the HTML policy are disabled** (all of `allowedSyntax` is `false`, all of `htmlPolicy` is `false`) and only what is in `$config` is enabled. The `config` block is not reset this way: keys missing from `$config['config']` keep the values from the passed Texy instance (with a reused instance, the values from the previous call).
 
 ```php
 $messages = Texyla\Config::apply($texy, $config);
@@ -106,24 +108,42 @@ $messages = Texyla\Config::apply($texy, $config);
 ]
 ```
 
-**Invalid items are not raised as an exception** — they are moved to `error` or `warning` and processing continues. Valid items are applied.
+**Invalid items are not raised as an exception** — they are moved to `error` or `warning` and processing continues. Valid items are applied. An unknown syntax always ends up as an `UNKNOWN_SYNTAX` warning in `warning`.
 
 ### `constrain(array $requested, array $server): array`
 
 Intersects the client configuration with the server ceiling. The ceiling has the same shape as the instance configuration and can only **narrow** it, never widen it. Its purpose is to let the host application determine what is permissible on its server without Texyla making that decision on its behalf.
 
 ```php
-$result = Texyla\Config::constrain($texyConfig, $serverConfig);
-
-$effective = $result['config'];
-$messages = $result['messages']; // SERVER_* warnings
+$result = Texyla\Config::constrain($clientConfig, $serverConfig);
+// $result['config'] = the narrowed configuration
+// $result['messages'] = restriction messages
 ```
 
-Server `config` values are always enforced, even if the client omitted the `config` block or sent it invalidly. Whatever the ceiling restricts is returned as a warning: `SERVER_RESTRICTED_SYNTAX`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_FORCED_CONFIG`. An invalid ceiling throws `\InvalidArgumentException`.
+**Rules:**
+- `allowedSyntax` — intersection (the client may only have what the server allows). A key the client did not send at all is not added from the ceiling.
+- `config` — the server overrides the client, even if the client omitted the `config` block or sent it invalidly. An invalid shape of the client's `config` block is reported as an `INVALID_TEXY_CONFIG` error in `messages.error`.
+- `htmlPolicy` — intersection per key. A subkey the client did not send is neither added nor warned about.
+
+**Warnings:** Not every restriction is reported. A removed syntax produces a `SERVER_RESTRICTED_SYNTAX` warning and a changed `htmlPolicy` value a `SERVER_RESTRICTED_HTML_POLICY` warning. `SERVER_FORCED_CONFIG`, however, is only produced when the client sent that `config` key and its value differed from the server's; an omitted key or block is enforced silently.
+
+An invalid ceiling throws `\InvalidArgumentException`.
+
+**Returns:**
+
+```php
+[
+    'config' => [...],  // the narrowed configuration
+    'messages' => [
+        'error' => [...],    // e.g. INVALID_TEXY_CONFIG
+        'warning' => [...],  // SERVER_RESTRICTED_SYNTAX, SERVER_FORCED_CONFIG, ...
+    ],
+]
+```
 
 ### `toJson(array $config): string`
 
-Serializes the configuration to JSON. HTML-sensitive characters are encoded using `JSON_HEX_*`. When inserting the result into an HTML attribute, it is still necessary to perform HTML escaping with `htmlspecialchars()`.
+Serializes the configuration to JSON with the flags `JSON_THROW_ON_ERROR`, `JSON_UNESCAPED_SLASHES`, `JSON_UNESCAPED_UNICODE`, and `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT` for HTML-sensitive characters. Invalid UTF-8 in the input throws a `JsonException`. When inserting the result into an HTML attribute, it is still necessary to perform HTML escaping with `htmlspecialchars()`.
 
 ```php
 $json = Texyla\Config::toJson($config);
@@ -131,11 +151,150 @@ $json = Texyla\Config::toJson($config);
 
 ### `loadValidSyntaxKeys(): array`
 
-Loads the registry of valid syntaxes from `Texyla/config/valid-syntax-keys.json`. Returns `list<string>`. It serves as the single source of truth for syntax validation.
+Loads the registry of valid syntaxes from `Texyla/config/valid-syntax-keys.json`. Returns `list<string>`. It serves as the single source of truth for syntax validation. A load error or an invalid file structure throws `\RuntimeException`.
 
 ### `loadServerConfig(?string $configDir = null): array`
 
-Loads the server ceiling. It looks for the `texyla-security.json` file first in `$configDir`, then in the directory from the `TEXYLA_CONFIG_DIR` constant, and if it is not there, it uses the bundled `Texyla/config/texyla-security.json`. Returns an array in the shape of the instance configuration, or an empty array when there is no ceiling. An invalid file throws `\RuntimeException` (a deployment error) – it does not silently fall back to the bundled file.
+Loads the server ceiling from `texyla-security.json`. **This is not a cascade through all three sources** — at most one application directory is used:
+
+- If `$configDir` is given (even as an empty string), the `TEXYLA_CONFIG_DIR` constant is not consulted at all. If `$configDir/texyla-security.json` exists, it is used; otherwise (including the empty string) the file bundled with the library is used.
+- If `$configDir` is `null` and the `TEXYLA_CONFIG_DIR` constant is defined, it must be a non-empty string (otherwise `\RuntimeException`). If `texyla-security.json` exists in it, it is used; otherwise the bundled file.
+- With neither argument nor constant, the bundled `Texyla/config/texyla-security.json` is used. It contains a ceiling, so returning `[]` ("no ceiling") only happens when the file actually used defines no ceiling.
+
+**File shape:** The root must be a JSON object. `{}` means no ceiling, as do `{"serverConfig": null}` and `{"serverConfig": {}}`. A top-level array `[]` is invalid, `"serverConfig": []` is invalid, and an unknown top-level key is an error — an empty array never merges with an empty object.
+
+**Exceptions:** Structural errors (unreadable file, invalid JSON, the wrong shape described above) throw `\RuntimeException` and never silently fall back to another file. Semantic validation of the ceiling values happens later in `constrain()`, which throws `\InvalidArgumentException` for invalid values. In the endpoint, both mean HTTP 500.
+
+**Returns:** `array<string, mixed>` – the server ceiling, or `[]` for no ceiling.
+
+### `loadEndpointContentType(): array`
+
+Loads the Content-Type headers from `Texyla/config/endpoint-content-type.json`. A load error or an invalid structure throws `\RuntimeException`; the loader only checks that the `request` and `response` keys are present and are strings — it does not enforce the exact value.
+
+**Returns:**
+
+```php
+[
+    'request' => 'application/json; charset=utf-8',
+    'response' => 'application/json; charset=utf-8',
+]
+```
+
+## `Texyla\Endpoint`
+
+HTTP endpoint for the AJAX preview and programmatic rendering.
+
+### `__construct(RequestBodyReader $input = new PhpInputStream(), ResponseEmitter $output = new PhpResponseEmitter(), RequestContext $context = new PhpRequestContext(), ?array $serverConfig = null)`
+
+The parameter types are from the `Texyla\Http` namespace.
+
+**Parameters:**
+
+| Parameter | Type | Meaning |
+|---|---|---|
+| `$input` | `Texyla\Http\RequestBodyReader` | Reads the input (default `Texyla\Http\PhpInputStream`). |
+| `$output` | `Texyla\Http\ResponseEmitter` | Sends the response (default `Texyla\Http\PhpResponseEmitter`). |
+| `$context` | `Texyla\Http\RequestContext` | HTTP context (default `Texyla\Http\PhpRequestContext`). |
+| `$serverConfig` | `?array` | Server ceiling (default `null` → loaded from `texyla-security.json`). |
+
+**Note:** `$serverConfig` takes precedence over the file. `[]` means "no ceiling".
+
+### `handle(): void`
+
+Processes an **HTTP request** and sends a JSON response. Call it **only from an HTTP script** (e.g. the generated `texyla-endpoint.php`, which first loads the autoloader and defines the security constants — a bare `(new Texyla\Endpoint())->handle();` without them does not work).
+
+**Behavior:**
+1. Checks the security constants (see below) → `500` when one is missing or invalid, before the method check.
+2. Checks the method (POST) → `405` for any other.
+3. Checks the Content-Type against the `request` value from `endpoint-content-type.json` → `415` for any other.
+4. Reads the input (max `TEXYLA_MAX_REQUEST_SIZE` bytes) → `413` when exceeded.
+5. Parses the JSON → `400` on error.
+6. Checks `text` (max `TEXYLA_MAX_INPUT_LENGTH` characters) → `413` when exceeded.
+7. Renders the text through Texy 4 and sends the JSON response (see `json-contract.md`); a non-empty `messages.error` means HTTP `422`, warnings alone `200`.
+
+**Note:** `handle()` reads `php://input`, checks `$_SERVER`, and sends headers. **Do not call it from a PHP application** — use `render()` for that.
+
+### `render(string $text, array $texyConfig, ?array $serverConfig = null): string`
+
+Public method for **server-side rendering** with the same configuration the preview uses. Call it from a **PHP application** (outside the HTTP context).
+
+```php
+// PHP application
+$html = (new Texyla\Endpoint())->render($text, $config);
+$html = (new Texyla\Endpoint())->render($text, $config, []);           // no ceiling
+$html = (new Texyla\Endpoint())->render($text, $config, $otherCeiling); // custom ceiling for this call only
+```
+
+**Notes:**
+- `render()` does not use HTTP — it takes text and configuration and returns HTML.
+- The third parameter `$serverConfig` takes precedence over the constructor and the file: `[]` disables the ceiling for this call, `null` uses the ceiling from the constructor, or from the file.
+- It does not check the security constants or the input size limits — those apply only to `handle()`.
+- It discards the messages from ceiling restriction and configuration application; it returns only the HTML. Exceptions (invalid ceiling, broken ceiling file, Texy error) propagate to the caller.
+- Empty text (including whitespace only) returns empty HTML without running Texy.
+
+## File placement
+
+The PHP files in `Texyla/PHP/` contain only class definitions and no code that would run on direct loading. The protection is placement: the library is loaded through `vendor/autoload.php` outside the webroot, and only the entry scripts (`public/texyla/texyla-endpoint.php`) and static assets are public. Older versions required the `TEXYLA_ENTRY` constant; it is no longer checked and an existing `define('TEXYLA_ENTRY', true)` can be removed.
+
+## Security configuration
+
+The endpoint uses these constants. **All three are required** and must be defined before `handle()` is used:
+
+| Constant | Type | Meaning |
+|---|---|---|
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max size of the whole HTTP body in bytes, `1 <= value < PHP_INT_MAX`. |
+| `TEXYLA_MAX_INPUT_LENGTH` | `int` | Max text length in characters, at least `1`. |
+| `TEXYLA_LOG_ERRORS` | `bool` | Whether to log internal errors through `error_log()`. |
+
+**Note:** The constants are checked first, before the method and the Content-Type: a missing or invalid constant (including `TEXYLA_LOG_ERRORS`) means HTTP 500, even for a non-POST request. A failure to load the security configuration is always logged, regardless of `TEXYLA_LOG_ERRORS`; other internal errors are logged only when `TEXYLA_LOG_ERRORS = true`.
+
+## Server ceiling (optional)
+
+The instance configuration is sent by the client, because the endpoint does not know the host application's context. The server must still be able to determine what is permissible on it. That is what the **server ceiling** is for: an array in the same shape as the instance configuration.
+
+The ceiling is loaded by `Texyla\Config::loadServerConfig(?string $configDir = null)`; the exact rules for file selection, the `{}` vs. `[]` shape, and exceptions are described in the `loadServerConfig()` section above. In short: the application directory is determined either by the argument or by the `TEXYLA_CONFIG_DIR` constant (not by both in sequence); if the file is missing there, the bundled one is used; if it exists and is broken, the endpoint returns HTTP 500 — the security policy must never silently change into a different one.
+
+**Example `texyla-security.json`:**
+
+```json
+{
+    "serverConfig": {
+        "allowedSyntax": [
+            "phrase/strong",
+            "phrase/em",
+            "heading/surrounded",
+            "heading/underlined"
+        ]
+    }
+}
+```
+
+The file bundled with Texyla contains a sensible default ceiling: common formatting, links, lists, tables, images, and code blocks yes; raw HTML (`html/tag`, `block/html`) and `script` no.
+
+**Rules:**
+- The ceiling can only **narrow**, never widen (intersection, not merge).
+- Whatever the ceiling does not mention stays up to the client.
+- An `allowedSyntax` key or an `htmlPolicy` subkey the client did not send at all is neither added from the ceiling nor warned about.
+- For `config`, the server value overrides the client's and is always enforced, even if the client omitted the `config` block or sent it invalidly.
+- Warnings are produced only for actually removed syntaxes and changed values; enforcing an omitted `config` key is silent (see the `constrain()` section for details).
+- An invalid ceiling is a deployment error: a structural file error is a `RuntimeException`, invalid values an `InvalidArgumentException` from `constrain()` — both mean HTTP 500 in the endpoint.
+
+**The constructor takes precedence over the file:**
+
+```php
+// HTTP endpoint (texyla-endpoint.php)
+(new Texyla\Endpoint())->handle();                           // ceiling from texyla-security.json
+(new Texyla\Endpoint(serverConfig: []))->handle();           // no ceiling
+(new Texyla\Endpoint(serverConfig: $otherCeiling))->handle(); // custom ceiling
+
+// Programmatic call (PHP application)
+$html = (new Texyla\Endpoint())->render($text, $config);                           // ceiling from texyla-security.json
+$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);           // no ceiling
+$html = (new Texyla\Endpoint(serverConfig: $otherCeiling))->render($text, $config); // custom ceiling
+$html = (new Texyla\Endpoint())->render($text, $config, []);                       // no ceiling for this call only
+```
+
+**Note:** `handle()` is for HTTP, `render()` for programmatic calls.
 
 ## JavaScript API (`window.Texyla`)
 

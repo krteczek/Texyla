@@ -39,9 +39,11 @@ Texyla passes the Texy 4 configuration as JSON. The JSON contains **only seriali
 "allowedSyntax": ["phrase/strong", "phrase/em", "heading/surrounded"]
 ```
 
-**Validation:** Every syntax must be in `Texyla/config/valid-syntax-keys.json`. If it is not, PHP filters it out and in `extract()` it ends up in `warnings`. In `apply()` it ends up in `messages.error` (or `messages.warning`).
+**Validation:** Every syntax must be in `Texyla/config/valid-syntax-keys.json`. If it is not:
+- In `Config::extract()` it is moved to `warnings` (code `unknown-syntax`).
+- In `Config::apply()` it is moved to `messages.warning` (code `UNKNOWN_SYNTAX`).
 
-**Important:** The default state after `Config::apply()` is **everything disabled**. You must explicitly enable what you want.
+**Important:** The default state after `Config::apply()` is **disabled syntaxes and HTML policy**. You must explicitly enable what you want. The `config` block is not reset — missing keys keep the values from the passed Texy instance.
 
 **Note:** The `valid-syntax-keys.json` registry is the single source of truth for both PHP and TypeScript. It contains all native Texy 4 syntaxes. User-defined syntaxes (outside the registry) are not supported in Texyla — they are ignored with a warning.
 
@@ -84,13 +86,13 @@ Security rules for the HTML output.
 
 | Property | Type | Meaning |
 |---|---|---|
-| `allowedTags` | `bool\|object` | Allowed HTML tags and attributes. `false` = none. |
-| `allowedClasses` | `bool\|array` | Allowed CSS classes. `false` = none. |
-| `allowedStyles` | `bool\|array` | Allowed inline styles. `false` = none. |
+| `allowedTags` | `bool\|object` | Allowed HTML tags and attributes. `false` = none, `true` = all tags and attributes. |
+| `allowedClasses` | `bool\|list` | Allowed CSS classes. `false` = none, `true` = all. |
+| `allowedStyles` | `bool\|list` | Allowed inline styles. `false` = none, `true` = all. |
 
 ### `allowedTags`
 
-Either `false` (no tags), or an object:
+Either `false` (no tags), `true` (all tags and attributes), or an object:
 
 ```json
 {
@@ -112,7 +114,9 @@ The server ceiling reads the values the same way and the result is always the in
 
 Tag and attribute names are compared regardless of case, as in Texy and HTML (`A` and `a` are the same tag). The result keeps the spelling the client sent. Class and style names in `allowedClasses` and `allowedStyles`, on the other hand, are compared exactly.
 
-**Note:** An empty array `[]` is serialized in PHP as `[]`, but in TS it is interpreted as an empty object `{}`. This is a special case — an empty `allowedTags` means "no tags".
+For `allowedClasses` and `allowedStyles` the client sends `false`, `true`, or a list of strings; an associative array from the client is accepted and its values are taken. The server ceiling is stricter: there it must be a list, and an associative array is an invalid ceiling (`InvalidArgumentException`).
+
+**Note:** An empty `allowedTags` means "no tags". The output of `Config::extract()` serializes it as an empty object `{}`; a client's `[]` is accepted the same as `{}`.
 
 ## What JSON does not support
 
@@ -130,7 +134,7 @@ To ensure consistency, use `Config::extract()` (from your Texy instance) and `Co
 
 ```php
 // In the application
-$texy = new Texy();
+$texy = new Texy\Texy();
 $texy->allowedSyntax['phrase/strong'] = true;
 // ... other settings
 
@@ -154,3 +158,22 @@ Registry of valid Texy 4 syntaxes. It contains a **flat list of strings** – al
 - TS: `getValidSyntaxKeys()` (in `syntax-registry.ts`)
 
 **Maintenance:** When Texy 4 adds a new syntax, add it to the registry. Otherwise Texyla will reject it (in `apply()`) or filter it out with a warning (in `extract()`).
+
+## `endpoint-content-type.json`
+
+Defines the Content-Type headers for the HTTP communication between the JS client and the PHP endpoint.
+
+**Path:** `Texyla/config/endpoint-content-type.json`
+
+```json
+{
+    "request": "application/json; charset=utf-8",
+    "response": "application/json; charset=utf-8"
+}
+```
+
+**Usage:**
+- PHP: `Config::loadEndpointContentType()`
+- TS: `getEndpointRequestContentType()` / `getEndpointResponseContentType()` (in `endpoint-content-type.ts`)
+
+**Important:** The bundled value is `application/json; charset=utf-8` and the JS client sends it. The endpoint compares the request Content-Type against the `request` value from this file and rejects any other (HTTP 415); the loader does not enforce the exact value, though — it only checks that the keys are present and are strings, otherwise it throws a `RuntimeException`.

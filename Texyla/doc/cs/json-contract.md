@@ -18,19 +18,25 @@ Komunikace mezi JavaScriptovou částí Texyly a PHP Endpointem probíhá přes 
 
 | Pole | Typ | Význam |
 |---|---|---|
-| `version` | `int` | Verze kontraktu. Aktuálně `1`. |
+| `version` | `int` | Verze kontraktu. Aktuálně `1`. Musí to být celé číslo `1`; `"1"`, `1.0` ani `true` se nepřijímají. |
 | `text` | `string` | Zdrojový text z textarea. Chybějící nebo prázdný text se považuje za prázdný řetězec. `null` je chyba. |
-| `texyConfig` | `object` | Konfigurace Texy pro konkrétní editor (viz `configuration.md`). |
+| `texyConfig` | `object` | Konfigurace Texy pro konkrétní editor (viz `configuration.md`). Musí to být JSON objekt. |
 
 **Pozn.:** `texyConfig` odpovídá konfiguraci předané konkrétní instanci editoru prostřednictvím `data-texyla-config` (výstup `Config::toJson()`). Každý editor může mít vlastní konfiguraci.
 
 **Pozn.:** `warnings` nejsou součástí requestu — jsou jen výstup `Config::extract()` pro inicializaci editoru.
 
+**Pozn.:** Nadbytečná pole na nejvyšší úrovni požadavku se tiše ignorují.
+
 **Chyby:** Chybějící `texyConfig`, chybný JSON, neplatný základní formát požadavku nebo nepodporovaná verze kontraktu znamenají HTTP 400. Chybějící `text` samo o sobě chybou není (bere se jako prázdný řetězec). Explicitní `text: null` je chyba (HTTP 400).
+
+`texyConfig` musí být objekt: `[]`, `null`, řetězec ani chybějící pole se odmítnou s HTTP 400, kódem `INVALID_REQUEST` a `params.reason` rovným `texy_config_not_object`. Vnořené `"config": []` a `"htmlPolicy": []` se naproti tomu přijímají jako prázdný objekt.
 
 **Content-Type:** Požadavek musí mít `Content-Type: application/json; charset=utf-8` (přesně). Jiný Content-Type → HTTP 415.
 
 **Metoda:** Jen `POST`. Jiná metoda → HTTP 405.
+
+Bezpečnostní konstanty endpointu se kontrolují ještě před metodou a Content-Type; chybějící nebo neplatná konstanta znamená HTTP 500 i pro požadavek, který by jinak skončil 405 nebo 415 (viz `security.md`).
 
 ## Odpověď (PHP → JS)
 
@@ -57,6 +63,21 @@ V kompletní odpovědi je tato struktura v poli `messages`. Každá zpráva obsa
 - `message` je anglický záložní text, který se zobrazí, když klient překlad nezná.
 - `params` je **volitelné** pole s proměnnými částmi zprávy (řetězce nebo čísla). Chybí, když zpráva žádnou proměnnou část nemá. Klient hodnoty dosazuje do překladu místo `{název}`. Položka `reason` rozlišuje varianty téhož kódu, například `INVALID_TEXY_CONFIG_VALUE` má `reason` rovno `boolean`, `string`, `locale`, `max_length` nebo `range`.
 
+Parametry jednotlivých kódů:
+
+| Kód | `params` |
+|---|---|
+| `INVALID_REQUEST` | `reason`: `empty_body`, `not_object`, `text_not_string` nebo `texy_config_not_object` |
+| `UNKNOWN_CONFIG_OPTION`, `UNKNOWN_TEXY_CONFIG_OPTION`, `UNKNOWN_HTML_POLICY_OPTION` | `option` — název neznámého klíče |
+| `UNKNOWN_SYNTAX`, `SERVER_RESTRICTED_SYNTAX` | `syntax` — název syntaxe |
+| `INVALID_TEXY_CONFIG_VALUE` | `reason` (`boolean`, `string`, `locale`, `max_length`, `range`); podle varianty dále `option`, u `locale` seznam `locales`, u `max_length` hodnota `max`, u `range` hodnoty `min` a `max` |
+| `INVALID_HTML_POLICY_VALUE` | `reason`: `allowed_tags` nebo `bool_or_array` (u druhého i `option`) |
+| `INVALID_HTML_POLICY_TAG`, `INVALID_HTML_POLICY_TAG_VALUE`, `INVALID_HTML_POLICY_ATTRIBUTE` | `tag` — název tagu |
+| `INVALID_HTML_POLICY_ITEM` | `path` — cesta k položce, např. `htmlPolicy.allowedClasses` |
+| `SERVER_FORCED_CONFIG`, `SERVER_RESTRICTED_HTML_POLICY` | `option` — název klíče |
+
+Ostatní kódy `params` nemají.
+
 ### Úspěšné zpracování – HTTP 200
 
 ```json
@@ -71,6 +92,8 @@ V kompletní odpovědi je tato struktura v poli `messages`. Každá zpráva obsa
 }
 ```
 
+Samotná varování (`messages.warning`) status nemění: odpověď jen s varováními má HTTP 200. HTTP 422 vznikne, jen když je neprázdné `messages.error`.
+
 ### Zpracování s chybami konfigurace – HTTP 422
 
 ```json
@@ -81,8 +104,9 @@ V kompletní odpovědi je tato struktura v poli `messages`. Každá zpráva obsa
     "messages": {
         "error": [
             {
-                "code": "INVALID_CONFIG_ITEM",
-                "message": "Nepodporovaná položka konfigurace byla vynechána."
+                "code": "INVALID_TEXY_CONFIG_VALUE",
+                "message": "config.headingTop must be an integer between 1 and 6.",
+                "params": { "reason": "range", "option": "headingTop", "min": 1, "max": 6 }
             }
         ],
         "warning": []
@@ -103,7 +127,7 @@ V kompletní odpovědi je tato struktura v poli `messages`. Každá zpráva obsa
         "error": [
             {
                 "code": "INVALID_JSON",
-                "message": "Požadavek neobsahuje platný JSON."
+                "message": "Invalid JSON."
             }
         ],
         "warning": []
@@ -129,13 +153,13 @@ Při chybě, která zabrání vytvoření HTML, je `success` nastavena na `false
 
 | HTTP | Význam | Chování |
 |---|---|---|
-| 200 | OK | Požadavek i konfigurace jsou zpracovány. HTML je k dispozici. |
+| 200 | OK | Požadavek i konfigurace jsou zpracovány. HTML je k dispozici. Samotná varování status nemění. |
 | 400 | Bad Request | Chybný JSON, chybný základní požadavek, chybějící konfigurace, nepodporovaná verze, `null` v `text`, nebo chyba Texy. Další zpracování neproběhne. |
 | 405 | Method Not Allowed | Jiná metoda než POST. |
 | 413 | Content Too Large | Překročen limit celého HTTP požadavku nebo limit délky textu. Text se nezkracuje; požadavek se odmítne a HTML je `null`. |
 | 415 | Unsupported Media Type | Jiný Content-Type než `application/json; charset=utf-8`. |
-| 422 | Unprocessable Content | Některé položky konfigurace jsou neplatné nebo nepodporované. Neplatné položky se vyřadí, zpracování pokračuje a HTML může být k dispozici. |
-| 500 | Internal Server Error | Neočekávaná interní chyba. HTML je `null`; klient nedostane interní podrobnosti ani výpis výjimky. |
+| 422 | Unprocessable Content | Některé položky konfigurace jsou neplatné. Neplatné položky se vyřadí, zpracování pokračuje a HTML může být k dispozici. |
+| 500 | Internal Server Error | Neočekávaná interní chyba, včetně chybějící nebo neplatné bezpečnostní konfigurace a rozbitého serverového stropu. HTML je `null`; klient nedostane interní podrobnosti ani výpis výjimky. |
 
 ## Hlavičky odpovědi
 
@@ -151,14 +175,14 @@ Endpoint posílá tyto hlavičky:
 
 Prázdný nebo chybějící `text` se považuje za prázdný řetězec. Endpoint v takovém případě **Texy nespouští** a vrací HTTP 200, `success: true` a `html: ""`.
 
-**Pozn.:** Prázdný text (i jen bílé znaky) **přeskočí validaci konfigurace** — `Config::apply()` se nezavolá.
+**Pozn.:** Prázdný text (i jen bílé znaky) **přeskočí validaci konfigurace** — `Config::apply()` se nezavolá. Předtím ale proběhnou všechny ostatní kontroly: bezpečnostní konstanty, metoda, Content-Type, limity, parsování požadavku i načtení serverového stropu. Whitespace delší než limit délky textu tedy skončí HTTP 413 a rozbitý soubor stropu HTTP 500 i pro prázdný text.
 
 ## Překročení limitů
 
 Endpoint používá dva nezávislé limity:
 
 - `TEXYLA_MAX_REQUEST_SIZE` omezuje velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace.
-- `TEXYLA_MAX_INPUT_LENGTH` omezuje délku samotného textu v počtu znaků.
+- `TEXYLA_MAX_INPUT_LENGTH` omezuje délku samotného textu v Unicode code pointech (ne grafémech).
 
 Při překročení kteréhokoli limitu se požadavek odmítne s HTTP 413. Text se nikdy tiše neořezává a Texy se nespouští.
 
@@ -172,7 +196,7 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 |---|---|
 | `INVALID_REQUEST` | Chybí nebo má nesprávný typ povinná část základního požadavku. Variantu určuje `params.reason`: `empty_body`, `not_object`, `text_not_string`, `texy_config_not_object`. |
 | `INVALID_JSON` | Tělo požadavku není platný JSON. |
-| `UNSUPPORTED_VERSION` | Nepodporovaná nebo chybějící verze kontraktu. |
+| `UNSUPPORTED_VERSION` | Nepodporovaná nebo chybějící verze kontraktu. Verze musí být celé číslo `1`. |
 
 ### Chyby metody a Content-Type (HTTP 405, 415)
 
@@ -188,7 +212,7 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 | `TEXY_INVALID_INPUT` | Texy odmítl vstup (např. neplatný UTF-8). |
 | `TEXY_ERROR` | Obecná chyba při zpracování Texy. |
 
-**Pozn.:** Klient dostane **obecnou zprávu** (`Invalid input text.` / `Text processing failed.`), ne interní detail výjimky. Detail se loguje přes `error_log()` (pokud `TEXYLA_LOG_ERRORS` je `true`).
+**Pozn.:** Klient dostane **obecnou zprávu** (`Invalid input text.` / `Text processing failed.`), ne interní detail výjimky. Detail se loguje přes `error_log()` (pokud `TEXYLA_LOG_ERRORS` je `true`). Běžné odmítnutí požadavku (400, 405, 413, 415) se neloguje.
 
 ### Chyby limitu (HTTP 413)
 
@@ -198,6 +222,8 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 | `INPUT_TOO_LARGE` | Text překročil povolenou délku. |
 
 ### Chyby konfigurace (HTTP 422)
+
+Tyto kódy jdou do `messages.error`; odpověď má HTTP 422, HTML může být k dispozici.
 
 | Kód | Význam |
 |---|---|
@@ -211,24 +237,26 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 | `INVALID_HTML_POLICY_TAG_VALUE` | Neplatná hodnota v `allowedTags`. |
 | `INVALID_HTML_POLICY_ATTRIBUTE` | Neplatný atribut v `allowedTags`. |
 | `INVALID_HTML_POLICY_ITEM` | Neplatná položka v `allowedClasses`/`allowedStyles`. |
-| `UNKNOWN_CONFIG_OPTION` | Neznámý klíč na top-level. |
-| `UNKNOWN_TEXY_CONFIG_OPTION` | Neznámý klíč v `config`. |
-| `UNKNOWN_HTML_POLICY_OPTION` | Neznámý klíč v `htmlPolicy`. |
-| `UNKNOWN_SYNTAX` | Neznámá syntaxe v `allowedSyntax`. |
 
-### Chyby serverového stropu (HTTP 422)
+### Varování konfigurace a serverového stropu (HTTP 200)
+
+Tyto kódy jdou do `messages.warning`. Samotná varování status nemění — odpověď má HTTP 200, pokud zároveň nevznikla žádná chyba z předchozího oddílu.
 
 | Kód | Význam |
 |---|---|
+| `UNKNOWN_CONFIG_OPTION` | Neznámý klíč na top-level konfigurace; ignorován. |
+| `UNKNOWN_TEXY_CONFIG_OPTION` | Neznámý klíč v `config`; ignorován. |
+| `UNKNOWN_HTML_POLICY_OPTION` | Neznámý klíč v `htmlPolicy`; ignorován. |
+| `UNKNOWN_SYNTAX` | Neznámá syntaxe v `allowedSyntax`; ignorována. |
 | `SERVER_RESTRICTED_SYNTAX` | Syntaxe byla odebrána serverovým stropem. |
 | `SERVER_RESTRICTED_HTML_POLICY` | HTML policy byla zúžena serverovým stropem. |
-| `SERVER_FORCED_CONFIG` | Konfigurace byla přebita serverovým stropem. |
+| `SERVER_FORCED_CONFIG` | Hodnota `config` od klienta byla přebita serverovým stropem. Vznikne jen, když klient klíč poslal a hodnota se lišila; vynechaný klíč se vynutí tiše. |
 
 ### Interní chyby (HTTP 500)
 
 | Kód | Význam |
 |---|---|
-| `INTERNAL_ERROR` | Neočekávaná interní chyba Endpointu. |
+| `INTERNAL_ERROR` | Neočekávaná interní chyba Endpointu, včetně chybějící nebo neplatné bezpečnostní konfigurace a rozbitého serverového stropu. |
 
 **Pozn.:** Zprávy určené klientovi nesmějí obsahovat interní podrobnosti, text výjimky, cesty na serveru ani stack trace.
 
@@ -238,4 +266,3 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 - Aktuální verze kontraktu je `1`.
 - Při nekompatibilní změně kontraktu se verze zvýší.
 - Nepodporovaná verze požadavku se odmítne s HTTP 400 a kódem `UNSUPPORTED_VERSION`.
-```

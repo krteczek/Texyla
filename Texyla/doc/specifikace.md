@@ -162,7 +162,7 @@ Plánovaná témata:
 - **Default** – stávající samostatné téma, nikoli automaticky přejmenované Classic.
 - **Modern** – budoucí modernější vzhled.
 
-`classic1` je záložní kopie a nesmí se měnit.
+Motiv `classic1` byl odstraněn; zůstávají `classic`, `default` a `modern`.
 
 Všechna témata používají společnou funkčnost, ale mohou mít vlastní podobu toolbaru, ikon, dropdownů a dialogů.
 

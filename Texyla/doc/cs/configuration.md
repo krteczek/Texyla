@@ -43,7 +43,7 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
 - V `Config::extract()` se přesune do `warnings` (kód `unknown-syntax`).
 - V `Config::apply()` se přesune do `messages.warning` (kód `UNKNOWN_SYNTAX`).
 
-**Důležité:** Výchozí stav po `Config::apply()` je **vše zakázáno**. Musíte explicitně povolit to, co chcete.
+**Důležité:** Výchozí stav po `Config::apply()` je **zakázaná syntaxe i HTML politika**. Musíte explicitně povolit to, co chcete. Blok `config` se neresetuje — chybějící klíče si ponechají hodnoty z předané Texy instance.
 
 **Pozn.:** Registr `valid-syntax-keys.json` je jediný zdroj pravdy pro PHP i TypeScript. Obsahuje všechny nativní syntaxe Texy 4. Uživatelské syntaxe (mimo registr) se v Texyle nepodporují – jsou ignorovány s varováním.
 
@@ -55,7 +55,7 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
 "warnings": [
     {
         "code": "unknown-syntax",
-        "message": "Syntaxe \"blog/mention\" je povolena ve vašem nastavení Texy, ale Texyla ji nezná. Z důvodu bezpečnosti byla ignorována.",
+        "message": "Syntax \"blog/mention\" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.",
         "syntax": "blog/mention"
     }
 ]
@@ -86,13 +86,13 @@ Bezpečnostní pravidla pro HTML výstup.
 
 | Vlastnost | Typ | Význam |
 |---|---|---|
-| `allowedTags` | `bool\|object` | Povolené HTML tagy a atributy. `false` = žádné. |
-| `allowedClasses` | `bool\|array` | Povolené CSS třídy. `false` = žádné. |
-| `allowedStyles` | `bool\|array` | Povolené inline styly. `false` = žádné. |
+| `allowedTags` | `bool\|object` | Povolené HTML tagy a atributy. `false` = žádné, `true` = všechny tagy i atributy. |
+| `allowedClasses` | `bool\|list` | Povolené CSS třídy. `false` = žádné, `true` = všechny. |
+| `allowedStyles` | `bool\|list` | Povolené inline styly. `false` = žádné, `true` = všechny. |
 
 ### `allowedTags`
 
-Buď `false` (žádné tagy), nebo objekt:
+Buď `false` (žádné tagy), `true` (všechny tagy i atributy), nebo objekt:
 
 ```json
 {
@@ -114,7 +114,9 @@ Serverový strop hodnoty čte stejně a výsledkem je vždy průnik. Prázdný �
 
 Názvy tagů a atributů se porovnávají bez ohledu na velikost písmen, stejně jako v Texy a v HTML (`A` a `a` je tentýž tag). Ve výsledku zůstává zápis, který poslal klient. Názvy tříd a stylů v `allowedClasses` a `allowedStyles` se naopak porovnávají přesně.
 
-**Pozn.:** Prázdné pole `[]` se v PHP serializuje jako `[]`, ale v TS se interpretuje jako prázdný objekt `{}`. To je speciální případ — prázdné `allowedTags` znamená „žádné tagy“.
+U `allowedClasses` a `allowedStyles` klient posílá `false`, `true`, nebo seznam řetězců; asociativní pole se u klienta přijme a vezmou se jeho hodnoty. Serverový strop je přísnější: tam musí být seznam, asociativní pole je neplatný strop (`InvalidArgumentException`).
+
+**Pozn.:** Prázdné `allowedTags` znamená „žádné tagy“. Výstup `Config::extract()` ho serializuje jako prázdný objekt `{}`; klientské `[]` se přijme stejně jako `{}`.
 
 ## Co JSON nepodporuje
 
@@ -132,7 +134,7 @@ Pro zajištění shody použijte `Config::extract()` (z vaší Texy instance) a 
 
 ```php
 // V aplikaci
-$texy = new Texy();
+$texy = new Texy\Texy();
 $texy->allowedSyntax['phrase/strong'] = true;
 // ... další nastavení
 
@@ -174,6 +176,5 @@ Definuje Content-Type hlavičky pro HTTP komunikaci mezi JS a PHP endpointem.
 - PHP: `Config::loadEndpointContentType()`
 - TS: `getEndpointRequestContentType()` / `getEndpointResponseContentType()` (v `endpoint-content-type.ts`)
 
-**Důležité:** Hodnota musí být **přesně** `application/json; charset=utf-8`. Endpoint odmítne jiný Content-Type (HTTP 415).
-```
+**Důležité:** Dodávaná hodnota je `application/json; charset=utf-8` a JS klient ji posílá. Endpoint porovnává Content-Type požadavku s hodnotou `request` z tohoto souboru a jiný odmítne (HTTP 415); loader ale přesnou hodnotu nevynucuje — kontroluje jen přítomnost klíčů a to, že jsou řetězce, jinak vyhodí `RuntimeException`.
 
