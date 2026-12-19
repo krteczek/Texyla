@@ -499,7 +499,7 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        $lock = fopen($this->target() . '/' . Publisher::LOCK_FILE, 'cb');
+        $lock = fopen(Publisher::lockPath($this->target()), 'cb');
         self::assertNotFalse($lock);
         self::assertTrue(flock($lock, LOCK_EX | LOCK_NB));
 
@@ -640,17 +640,104 @@ final class PublisherTest extends PublishTestCase
         self::assertFileDoesNotExist($stale);
     }
 
-    public function testCheckOnlyDoesNotCreateLockFile(): void
+    public function testCheckOnlyDoesNotModifyTargetDirectory(): void
     {
         $this->publisher()->publish($this->target());
-        unlink($this->target() . '/' . Publisher::LOCK_FILE);
-        $manifestBefore = $this->read(Publisher::MANIFEST);
+        $before = $this->snapshot($this->target());
 
         $report = $this->publisher()->publish($this->target(), checkOnly: true);
 
         self::assertSame([], $report->conflicts);
-        self::assertFileDoesNotExist($this->target() . '/' . Publisher::LOCK_FILE);
-        self::assertSame($manifestBefore, $this->read(Publisher::MANIFEST));
+        self::assertSame($before, $this->snapshot($this->target()));
+        // Zámek leží mimo cílový adresář.
+        self::assertFalse(str_starts_with(
+            Publisher::lockPath($this->target()),
+            $this->target() . '/',
+        ));
+    }
+
+    public function testCheckOnlyWaitsForFirstPublishLock(): void
+    {
+        // Cíl ještě neexistuje a zámek v něm nikdy nebyl; kontrola se
+        // přesto synchronizuje na stejném zámku jako první publikace.
+        self::assertDirectoryDoesNotExist($this->target());
+
+        $lock = fopen(Publisher::lockPath($this->target()), 'cb');
+        self::assertNotFalse($lock);
+        self::assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+
+        $script = $this->project . '/check.php';
+        file_put_contents($script, sprintf(
+            "<?php\nrequire %s;\nrequire %s;\n"
+            . "(new Texyla\\Publish\\Publisher(%s, %s, 'test'))"
+            . "->publish(%s, checkOnly: true);\necho 'done';\n",
+            var_export($this->libraryRoot() . '/PHP/Publish/PublishReport.php', true),
+            var_export($this->libraryRoot() . '/PHP/Publish/Publisher.php', true),
+            var_export($this->libraryRoot(), true),
+            var_export($this->vendorDir(), true),
+            var_export($this->target(), true),
+        ));
+
+        $process = proc_open(
+            [PHP_BINARY, $script],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+
+        try {
+            usleep(500_000);
+            $status = proc_get_status($process);
+            self::assertTrue(
+                $status['running'],
+                'Kontrola měla čekat na sdílený zámek.',
+            );
+
+            flock($lock, LOCK_UN);
+            fclose($lock);
+            $lock = null;
+
+            $output = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $exitCode = proc_close($process);
+            $process = null;
+
+            self::assertSame(0, $exitCode);
+            self::assertSame('done', $output);
+            // Kontrola v cíli nic nevytvořila.
+            self::assertDirectoryDoesNotExist($this->target());
+        } finally {
+            if ($lock !== null) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+
+            if ($process !== null) {
+                proc_terminate($process);
+                proc_close($process);
+            }
+        }
+    }
+
+    /** @return array<string, string> relativní cesta => otisk obsahu */
+    private function snapshot(string $directory): array
+    {
+        $result = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($iterator as $file) {
+            if ($file instanceof \SplFileInfo && $file->isFile()) {
+                $result[substr($file->getPathname(), strlen($directory))] =
+                    hash('sha256', (string) file_get_contents($file->getPathname()));
+            }
+        }
+
+        ksort($result);
+
+        return $result;
     }
 
     /** Připraví aktualizaci texyla.js (starý obsah evidovaný v manifestu). */

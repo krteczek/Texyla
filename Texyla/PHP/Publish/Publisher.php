@@ -29,8 +29,6 @@ final class Publisher
 
     public const ENDPOINT_FILE = 'texyla-endpoint.php';
 
-    /** Zámek proti souběžné publikaci do stejného cíle. */
-    public const LOCK_FILE = '.texyla-publish.lock';
 
     private const SOURCE_MAP_COMMENT = '/\n\/\/# sourceMappingURL=[^\n]*\n?$/';
 
@@ -77,50 +75,53 @@ final class Publisher
                 $extraIcons,
             );
         } finally {
-            if ($lock !== null) {
-                flock($lock, LOCK_UN);
-                fclose($lock);
-            }
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
     }
 
     /**
-     * Výhradní zámek celé publikace. Druhá souběžná publikace do téhož
-     * cíle selže hned, místo aby si s první přepisovala soubory a
-     * manifest. Kontrola (--check) bere sdílený zámek a počká.
-     * Soubor zámku v cíli zůstává; jeho mazání by otevřelo závod.
+     * Cesta k souboru zámku pro daný cíl. Zámek leží mimo cílový
+     * adresář (v systémovém dočasném adresáři), aby režim --check
+     * nemusel v cíli nic vytvářet ani měnit. Název je deterministický
+     * otisk rozřešené cesty cíle, takže publikace i kontrola vždy
+     * používají tentýž zámek, včetně první publikace.
+     */
+    public static function lockPath(string $targetDir): string
+    {
+        $target = self::resolvePath(self::normalize($targetDir));
+
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $target = strtolower($target);
+        }
+
+        return rtrim(sys_get_temp_dir(), '/\\')
+            . DIRECTORY_SEPARATOR
+            . 'texyla-publish-'
+            . hash('sha256', $target)
+            . '.lock';
+    }
+
+    /**
+     * Zámek celé publikace: běžná publikace výhradní (souběžná selže
+     * hned), kontrola (--check) sdílený (počká na běžící publikaci).
+     * Při chybě vytvoření, otevření nebo zamykání se nepokračuje bez
+     * synchronizace. Soubor zámku se nemaže; mazání by otevřelo závod.
      *
-     * @return resource|null
+     * @return resource
      */
     private function acquireLock(string $target, bool $checkOnly)
     {
-        if ($checkOnly && !is_dir($target)) {
-            return null;
-        }
-
-        // Kontrola nesmí cílový adresář měnit: když soubor zámku ještě
-        // neexistuje, nevytváří se a kontrola běží bez zámku.
-        if ($checkOnly && !is_file($target . '/' . self::LOCK_FILE)) {
-            return null;
-        }
-
-        if (!is_dir($target) && !@mkdir($target, 0775, true) && !is_dir($target)) {
-            throw new \RuntimeException(sprintf(
-                'Cannot create directory "%s".',
-                $target,
-            ));
-        }
-
-        $lockPath = $target . '/' . self::LOCK_FILE;
+        $lockPath = self::lockPath($target);
 
         if (is_link($lockPath)) {
             throw new \RuntimeException(sprintf(
-                'Refusing to publish through symlink "%s".',
+                'Refusing to use lock file through symlink "%s".',
                 $lockPath,
             ));
         }
 
-        $lock = @fopen($lockPath, $checkOnly ? 'rb' : 'cb');
+        $lock = @fopen($lockPath, 'cb');
 
         if ($lock === false) {
             throw new \RuntimeException(sprintf(

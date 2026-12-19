@@ -30,6 +30,7 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] Zámek publikace se přesunul mimo cílový adresář (deterministický název v systémovém dočasném adresáři); `publish --check` tak používá stejný zámek jako publikace, ale v cíli nic nevytváří ani nemění, a to i při první publikaci.
 - [x] Endpoint odmítne `texyConfig` zapsané jako JSON pole (`[]`, `["…"]`) chybou 400; kontrakt vyžaduje objekt.
 - [x] Publisher drží po celou publikaci výhradní zámek (`.texyla-publish.lock` v cíli); souběžná publikace do téhož cíle selže hned místo vzájemného přepisování.
 - [x] Integrační test celého toku lokalizované zprávy (společná fixtura pro PHP endpoint i editor) a dokumentace JavaScriptového API včetně `destroy()` v `api.md`.
