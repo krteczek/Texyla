@@ -215,6 +215,8 @@ final class Publisher
         ?array $previous,
         PublishReport $report,
     ): void {
+        $this->cleanOrphanedTemporaryFiles($target, $report);
+
         foreach ($writes as $relative => $content) {
             $this->write($target . '/' . $relative, $content);
         }
@@ -592,6 +594,10 @@ final class Publisher
      * Atomický zápis: obsah jde nejdřív do dočasného souboru ve stejném
      * adresáři a teprve pak se přejmenuje na cíl. Přerušení tak nikdy
      * nenechá rozbitý cílový soubor, nanejvýš osiřelý dočasný.
+     *
+     * Když přejmenování přes existující soubor selže (Windows), původní
+     * soubor se nejdřív přesune do zálohy a při dalším selhání se vrátí
+     * zpět – původní obsah se nikdy nemaže před úspěšným nahrazením.
      */
     private function write(string $path, string $content): void
     {
@@ -602,12 +608,37 @@ final class Publisher
         }
 
         $temporary = $path . '.tmp-' . bin2hex(random_bytes(6));
+        $preserveTemporary = false;
 
         try {
-            $written = @file_put_contents($temporary, $content, LOCK_EX);
+            $handle = @fopen($temporary, 'wb');
 
-            if ($written !== strlen($content)) {
+            if ($handle === false) {
                 throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+            }
+
+            try {
+                flock($handle, LOCK_EX);
+                $written = 0;
+                $length = strlen($content);
+
+                while ($written < $length) {
+                    $chunk = @fwrite($handle, substr($content, $written));
+
+                    if ($chunk === false || $chunk === 0) {
+                        throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+                    }
+
+                    $written += $chunk;
+                }
+
+                fflush($handle);
+
+                if (function_exists('fsync')) {
+                    @fsync($handle);
+                }
+            } finally {
+                fclose($handle);
             }
 
             if (is_file($path)) {
@@ -618,20 +649,94 @@ final class Publisher
                 }
             }
 
-            if (!@rename($temporary, $path)) {
-                // Windows přejmenování přes existující soubor nemusí povolit.
-                if (is_file($path) && @unlink($path) && @rename($temporary, $path)) {
-                    return;
-                }
+            if (@rename($temporary, $path)) {
+                return;
+            }
 
+            if (!is_file($path)) {
                 throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
             }
+
+            // Windows přejmenování přes existující soubor nemusí povolit.
+            $backup = $path . '.bak-' . bin2hex(random_bytes(6));
+
+            if (!@rename($path, $backup)) {
+                throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+            }
+
+            if (@rename($temporary, $path)) {
+                @unlink($backup);
+
+                return;
+            }
+
+            if (@rename($backup, $path)) {
+                throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
+            }
+
+            // Ani návrat zálohy nevyšel: oba soubory zůstávají na disku,
+            // aby se žádný obsah neztratil.
+            $preserveTemporary = true;
+
+            throw new \RuntimeException(sprintf(
+                'Cannot write file "%s"; the original was kept as "%s" and the new version as "%s".',
+                $path,
+                $backup,
+                $temporary,
+            ));
         } catch (\Throwable $e) {
-            if (is_file($temporary)) {
+            if (!$preserveTemporary && is_file($temporary)) {
                 @unlink($temporary);
             }
 
             throw $e;
+        }
+    }
+
+    /**
+     * Uklidí dočasné soubory po přerušené publikaci. Mažou se jen starší
+     * než hodinu, aby se nesahalo na soubor právě běžící publikace.
+     * Zálohy (*.bak-*) se nikdy nemažou automaticky – můžou být jedinou
+     * kopií původního obsahu; jen se na ně upozorní.
+     */
+    private function cleanOrphanedTemporaryFiles(string $target, PublishReport $report): void
+    {
+        if (!is_dir($target)) {
+            return;
+        }
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveCallbackFilterIterator(
+                new \RecursiveDirectoryIterator(
+                    $target,
+                    \FilesystemIterator::SKIP_DOTS,
+                ),
+                static fn (\SplFileInfo $file): bool => !$file->isLink(),
+            ),
+        );
+
+        foreach ($iterator as $file) {
+            if (!$file instanceof \SplFileInfo || !$file->isFile()) {
+                continue;
+            }
+
+            $name = $file->getFilename();
+
+            if (preg_match('/\.bak-[0-9a-f]{12}$/', $name) === 1) {
+                $report->warnings[] = sprintf(
+                    'Backup file "%s" from an interrupted publish was left alone.',
+                    $file->getPathname(),
+                );
+
+                continue;
+            }
+
+            if (
+                preg_match('/\.tmp-[0-9a-f]{12}$/', $name) === 1
+                && $file->getMTime() < time() - 3600
+            ) {
+                @unlink($file->getPathname());
+            }
         }
     }
 

@@ -30,6 +30,8 @@ replaced with the current changelog from the Texyla repository.
 - [x] The client processes message parameters for localization while preserving compatibility with the legacy `syntax` field.
 
 ### Fixed
+- [x] A security configuration written as a JSON array (`[]`, `"serverConfig": []`) no longer merges with an empty object and is rejected as invalid instead of silently meaning "no ceiling".
+- [x] Publisher: when renaming over an existing file fails on Windows, the original is moved to a backup and restored if the next step fails, so it cannot be lost; temporary files from an interrupted publish are cleaned up after an hour and backups are reported as warnings.
 - [x] Invalid server ceiling values are no longer silently ignored: boolean `config` options must be booleans (not 0/1), `config.locale` must exist in Texy, and `htmlPolicy` is always validated even when the client omits it. An invalid ceiling is a deployment error (HTTP 500), as documented.
 - [x] Modal dialogs keep focus inside (Tab cycles only through the dialog's controls) and Escape closes them even if focus has escaped.
 - [x] Publish no longer writes or deletes through symlinks, neither overwrites nor deletes foreign `*.new` files, and writes atomically so an interruption never leaves a broken file.

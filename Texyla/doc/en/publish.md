@@ -57,7 +57,7 @@ Language flags and theme images are always published. A typical installation the
 
 A file is overwritten only when it is missing, identical, or unchanged since the last publish (by the fingerprint in the manifest). Otherwise it is left as it is and the new version is saved next to it as `file.new`; the command reports it and exits with 0. When you have merged the changes, the `.new` file disappears on the next publish. Files the library no longer ships (for example a removed theme) are deleted only when you have not modified them.
 
-The target must not contain, or be inside, `vendor/` or the library; this is judged on the real path after resolving symlinks, and nothing is written or deleted through a symlink inside the target. Foreign `*.new` files are neither overwritten nor deleted. Writes are atomic, so an interruption never leaves a broken file.
+The target must not contain, or be inside, `vendor/` or the library; this is judged on the real path after resolving symlinks, and nothing is written or deleted through a symlink inside the target. Foreign `*.new` files are neither overwritten nor deleted. Writes are atomic, so an interruption never leaves a broken file; the manifest is written last and the next publish reconciles it. Temporary files left by an interruption are cleaned up after an hour, and any `*.bak-*` backup is kept and reported as a warning.
 
 ## Updating
 

@@ -92,6 +92,44 @@ final class ConfigTest extends TestCase
         }
     }
 
+    public function testLoadServerConfigRejectsJsonArrayInsteadOfObject(): void
+    {
+        // "[]" není "{}": prázdné pole nesmí tiše znamenat "žádný strop".
+        $dir = $this->makeTempConfigDir('[]');
+
+        try {
+            $this->expectException(\RuntimeException::class);
+
+            Config::loadServerConfig($dir);
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    public function testLoadServerConfigRejectsServerConfigAsJsonArray(): void
+    {
+        $dir = $this->makeTempConfigDir('{"serverConfig":[]}');
+
+        try {
+            $this->expectException(\RuntimeException::class);
+
+            Config::loadServerConfig($dir);
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    public function testLoadServerConfigAcceptsEmptyJsonObject(): void
+    {
+        $dir = $this->makeTempConfigDir('{}');
+
+        try {
+            self::assertSame([], Config::loadServerConfig($dir));
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
     #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
     #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
     public function testLoadServerConfigUsesConfigDirConstant(): void

@@ -381,6 +381,58 @@ final class PublisherTest extends PublishTestCase
         self::assertFileExists($this->target() . '/themes/classic/' . $this->firstToolbarIcon());
         self::assertSame(['toolbar.json'], $report->conflicts);
     }
+    public function testPublishRecoversManifestAfterInterruptedWrite(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        // Přerušení po zápisu souboru, před zápisem manifestu:
+        // záznam v manifestu chybí, soubor už je nový.
+        $path = $this->target() . '/' . Publisher::MANIFEST;
+        $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['files']);
+        unset($manifest['files']['texyla.js']);
+        file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame([], $report->conflicts);
+        $restored = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($restored);
+        self::assertIsArray($restored['files']);
+        self::assertArrayHasKey('texyla.js', $restored['files']);
+    }
+
+    public function testOldOrphanedTemporaryFileIsCleanedFreshOneKept(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        $old = $this->target() . '/texyla.js.tmp-0123456789ab';
+        $fresh = $this->target() . '/texyla.png.tmp-0123456789ab';
+        file_put_contents($old, 'část');
+        file_put_contents($fresh, 'část');
+        touch($old, time() - 7200);
+
+        $this->publisher()->publish($this->target());
+
+        self::assertFileDoesNotExist($old);
+        self::assertFileExists($fresh);
+    }
+
+    public function testBackupFromInterruptedPublishIsKeptAndReported(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        $backup = $this->target() . '/texyla.js.bak-0123456789ab';
+        file_put_contents($backup, "původní obsah\n");
+        touch($backup, time() - 7200);
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertFileExists($backup);
+        self::assertNotSame([], $report->warnings);
+    }
+
     private function symlink(string $target, string $link): void
     {
         if (!@symlink($target, $link)) {

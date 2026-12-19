@@ -30,6 +30,8 @@ aktuálním changelogem z repozitáře Texyla.
 - [x] Klient zpracovává parametry zpráv a používá je při lokalizaci; zachována kompatibilita se starším polem `syntax`.
 
 ### Opraveno
+- [x] Konfigurace zabezpečení zapsaná jako JSON pole (`[]`, `"serverConfig": []`) se už neslije s prázdným objektem a je odmítnuta jako neplatná, místo aby tiše znamenala „žádný strop".
+- [x] Publisher: při selhání přejmenování na Windows se původní soubor přesouvá do zálohy a při dalším selhání se vrací zpět, takže nemůže zmizet; dočasné soubory po přerušené publikaci se po hodině uklízejí a zálohy se hlásí varováním.
 - [x] Neplatné hodnoty serverového stropu se už tiše neignorují: booleovské položky `config` musí být boolean (ne 0/1), `config.locale` musí existovat v Texy a `htmlPolicy` se validuje vždy, i když ji klient neposlal. Neplatný strop je chyba nasazení (HTTP 500), jak slibuje dokumentace.
 - [x] Modální dialogy drží fokus uvnitř (Tab cyklí jen mezi prvky dialogu) a Escape je zavře, i když fokus uteče ven.
 - [x] Publish už nezapisuje ani nemaže přes symlinky, nepřepisuje ani nemaže cizí `*.new` soubory a zapisuje atomicky, takže přerušení nenechá rozbitý soubor.

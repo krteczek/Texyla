@@ -67,7 +67,8 @@ final class ConfigLoader
         }
 
         try {
-            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+            // Bez asociativního dekódování: "{}" a "[]" se nesmí slít.
+            $data = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new \RuntimeException(
                 sprintf('Neplatný JSON v registru syntaxí: %s', $e->getMessage()),
@@ -151,7 +152,7 @@ final class ConfigLoader
         }
 
         try {
-            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+            $decoded = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new \RuntimeException(
                 sprintf('Neplatný JSON v content-type: %s', $e->getMessage()),
@@ -160,11 +161,13 @@ final class ConfigLoader
             );
         }
 
-        if (!is_array($data)) {
+        if (!$decoded instanceof \stdClass) {
             throw new \RuntimeException(
                 'content-type.json musí být objekt.',
             );
         }
+
+        $data = get_object_vars($decoded);
 
         if (!isset($data['request'], $data['response'])) {
             throw new \RuntimeException(
@@ -249,7 +252,9 @@ final class ConfigLoader
         }
 
         try {
-            $data = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+            // Bez asociativního dekódování: "[]" se nesmí slít s "{}".
+            // Prázdné pole by jinak tiše znamenalo "žádný strop".
+            $decoded = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new \RuntimeException(
                 sprintf(
@@ -262,23 +267,19 @@ final class ConfigLoader
             );
         }
 
-        if (!is_array($data)) {
+        if (!$decoded instanceof \stdClass) {
             throw new \RuntimeException(
                 sprintf('Konfigurace zabezpečení musí být objekt: %s', $path),
             );
         }
+
+        $data = get_object_vars($decoded);
 
         // Prázdný objekt znamená "žádný strop".
         if ($data === []) {
             self::$serverConfigCache[$path] = [];
 
             return [];
-        }
-
-        if (array_is_list($data)) {
-            throw new \RuntimeException(
-                sprintf('Konfigurace zabezpečení musí být objekt: %s', $path),
-            );
         }
 
         foreach ($data as $key => $_value) {
@@ -301,7 +302,7 @@ final class ConfigLoader
             return [];
         }
 
-        if (!is_array($serverConfig)) {
+        if (!$serverConfig instanceof \stdClass) {
             throw new \RuntimeException(
                 sprintf(
                     '"serverConfig" v konfiguraci zabezpečení musí být objekt nebo null: %s',
@@ -310,9 +311,30 @@ final class ConfigLoader
             );
         }
 
-        /** @var array<string, mixed> $serverConfig */
-        self::$serverConfigCache[$path] = $serverConfig;
+        /** @var array<string, mixed> $converted */
+        $converted = self::objectToArray($serverConfig);
+        self::$serverConfigCache[$path] = $converted;
 
-        return $serverConfig;
+        return $converted;
+    }
+
+    /** Převede dekódovaný JSON objekt na pole (rekurzivně). */
+    private static function objectToArray(mixed $value): mixed
+    {
+        if ($value instanceof \stdClass) {
+            $result = [];
+
+            foreach (get_object_vars($value) as $key => $item) {
+                $result[$key] = self::objectToArray($item);
+            }
+
+            return $result;
+        }
+
+        if (is_array($value)) {
+            return array_map(self::objectToArray(...), $value);
+        }
+
+        return $value;
     }
 }
