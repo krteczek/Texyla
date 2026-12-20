@@ -60,7 +60,7 @@ Shoda náhledu se skutečným renderem platí **v rozsahu přenositelné konfigu
 
 Příklad `htmlOutput` je zkrácený; `Config::extract()` vždy vypíše všechny přenášené klíče všech bloků. Jednotlivé bloky a klíče, které v konfiguraci pro `Config::apply()` chybí, se nedoplňují z výchozí konfigurace Texyly: `allowedSyntax` a `htmlPolicy` se resetují na zakázané (viz níže) a chybějící klíče `config`, `urlPolicy` a `htmlOutput` si ponechají hodnoty předané instance Texy (na endpointu tedy výchozí hodnoty čerstvé instance Texy).
 
-Validace je jen **strukturální**: kontrolují se typy a tvary hodnot a meze, bez nichž by Texy při renderu selhala (například `headingTop` 1–6). Texyla nad přenášenou konfigurací neuplatňuje žádné vlastní policy limity – velikost map a řetězců omezuje jen limit těla požadavku na endpointu (viz [JSON kontrakt](json-contract.md)). Jedinou výjimkou je délka regexu v `urlPolicy`, který se na serveru spouští na každou URL (viz `urlPolicy` níže). Neplatná položka se vyřadí, ohlásí se jako chyba konfigurace (`messages.error`, na endpointu HTTP 422) a platné položky se použijí dál; neznámý klíč se ignoruje s varováním.
+Validace je jen **strukturální**: kontrolují se typy a tvary hodnot a meze, bez nichž by Texy při renderu selhala (například `headingTop` 1–6). Texyla nad přenášenou konfigurací neuplatňuje žádné vlastní policy limity – velikost map a řetězců omezuje jen limit těla požadavku na endpointu (viz [JSON kontrakt](json-contract.md)). Výjimkami jsou jen meze chránící server před klientskou hodnotou, která by při renderu selhala nebo alokovala obří paměť: délka regexu v `urlPolicy`, `hyphenationWordLimit` nejvýše 65535 (limit PCRE2 kvantifikátoru) a `baseIndent` nejvýše 100 (MaxIndent Texy). Neplatná položka se vyřadí, ohlásí se jako chyba konfigurace (`messages.error`, na endpointu HTTP 422) a platné položky se použijí dál; neznámý klíč se ignoruje s varováním.
 
 ## `allowedSyntax`
 
@@ -104,7 +104,7 @@ Nastavení chování Texy 4 (`$texy->config`). Přenášejí se všechny seriali
 | `locale` | `string` | Typografický jazyk Texy (`cs`, `en`, …). Musí být klíčem účinné mapy `locales`, jinak chyba `INVALID_TEXY_CONFIG_VALUE`. Nesouvisí s jazykem rozhraní editoru (`data-lang`). |
 | `locales` | `object` | Mapa locale → `{quotes: [4 řetězce], oneLetterWords?: string}`. `quotes` jsou otevírací a zavírací dvojité, pak jednoduché uvozovky; `oneLetterWords` jsou jednopísmenná slova, která nesmějí zůstat na konci řádku. Mapa musí obsahovat účinné `locale`. |
 | `hyphenation` | `bool` | Dělení dlouhých slov |
-| `hyphenationWordLimit` | `int` | Limit pro dělení slov, nezáporné celé číslo |
+| `hyphenationWordLimit` | `int` | Limit pro dělení slov, celé číslo 0–65535 (horní mez je limit PCRE2 kvantifikátoru, ze kterého Texy skládá vzor) |
 | `headingTop` | `int` | Nevyšší úroveň nadpisu (1–6) |
 | `headingIds` | `bool` | Generovat `id` pro nadpisy |
 | `headingIdPrefix` | `string` | Prefix pro `id` nadpisů |
@@ -113,7 +113,7 @@ Nastavení chování Texy 4 (`$texy->config`). Přenášejí se všechny seriali
 | `mergeLines` | `bool` | Slučovat řádky do odstavců; `false` dělá z každého konce řádku zalomení |
 | `emoticons` | `object` | Mapa emotikon → náhrada (emoji nebo obrázek), například `{":-)": "🙂"}`; klíče i hodnoty jsou řetězce |
 
-**Validace:** `headingTop` musí být 1–6, `hyphenationWordLimit` nezáporné a `headingBalancing` jen `"dynamic"` nebo `"fixed"`. `locales` se aplikuje před validací `locale` bez ohledu na pořadí klíčů v JSON; mapa bez účinného `locale` se neaplikuje a ohlásí se jako chyba. Ostatní hodnoty musí odpovídat typu.
+**Validace:** `headingTop` musí být 1–6, `hyphenationWordLimit` 0–65535 a `headingBalancing` jen `"dynamic"` nebo `"fixed"`. Klíče `emoticons` nesmějí být čistě číselné – v PHP poli by se změnily na int a Texy by při renderu selhala. `locales` se aplikuje před validací `locale` bez ohledu na pořadí klíčů v JSON; mapa bez účinného `locale` se neaplikuje a ohlásí se jako chyba. Ostatní hodnoty musí odpovídat typu.
 
 Closure vlastnosti `config` (`linkResolver`, `directiveHandler`, `delimitedBlockHandler`) se nepřenášejí – viz „Co se nepřenáší“ níže.
 
@@ -166,7 +166,7 @@ Politika URL schémat (`$texy->urlPolicy`) jako samostatný top-level blok:
 
 Relativní URL (bez schématu) projdou vždy, bez ohledu na vzor – tak se chová samotná Texy.
 
-Vzor je jediná položka kontraktu s délkovým limitem: nejvýše 1024 bajtů a musí být kompilovatelný, protože se na serveru spouští na každou URL. Neplatný vzor (špatný typ, příliš dlouhý, nekompilovatelný) se neaplikuje a ohlásí se jako chyba konfigurace v `messages.error`; na endpointu to znamená HTTP 422 a HTML může být k dispozici (stejný model jako ostatní chyby konfigurace, viz [JSON kontrakt](json-contract.md)).
+Vzor má délkový limit: nejvýše 1024 bajtů a musí být kompilovatelný, protože se na serveru spouští na každou URL. Neplatný vzor (špatný typ, příliš dlouhý, nekompilovatelný) se neaplikuje a ohlásí se jako chyba konfigurace v `messages.error`; na endpointu to znamená HTTP 422 a HTML může být k dispozici (stejný model jako ostatní chyby konfigurace, viz [JSON kontrakt](json-contract.md)).
 
 `urlPolicy` **není součástí serverového stropu** a strop ji nemůže vynutit ani omezit (viz „Konfigurace aplikace vs. serverový strop“ níže). Je to součást konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice endpointu.
 
@@ -178,7 +178,7 @@ Nastavení HTML výstupu (`$texy->htmlOutput`). Přenášejí se všechny vlastn
 |---|---|---|
 | `indent` | `bool` | Odsazovat HTML kód |
 | `preserveSpaces` | `list<string>` | Tagy, jejichž obsah si ponechá bílé znaky doslova |
-| `baseIndent` | `int` | Základní úroveň odsazení, nezáporné celé číslo |
+| `baseIndent` | `int` | Základní úroveň odsazení, celé číslo 0–100 (horní mez je MaxIndent Texy; chrání endpoint před alokací obřího řetězce tabulátorů z klientské hodnoty) |
 | `lineWrap` | `int` | Šířka zalomení řádků HTML (bez odsazení) |
 | `textAlignClasses` | `object` | Mapa `left`/`right`/`center`/`justify` → `?string`: třídy místo `style="text-align"`; `null` ponechá styl |
 | `verticalAlignClasses` | `object` | Mapa `top`/`middle`/`bottom` → `?string`: třídy místo `style="vertical-align"`; `null` ponechá styl |
@@ -196,7 +196,7 @@ Nastavení HTML výstupu (`$texy->htmlOutput`). Přenášejí se všechny vlastn
 | `linkBaseUrl` | `?string` | Základní URL předřazená relativním URL odkazů |
 | `phraseTags` | `object` | Mapa typ fráze → HTML tag, plus `code` pro inline kód. Klíče jsou hodnoty `Texy\Nodes\PhraseType` (`strong`, `emphasis`, `strong-emphasis`, `inserted`, `deleted`, `superscript`, `subscript`, `abbreviation`, `quote`, `span`) a `code`; hodnoty jsou názvy tagů. |
 
-**Validace:** Jen strukturální – typy hodnot, tvary map a seznamů, názvy tagů a nezáporné `baseIndent`. Žádné policy limity: například `imageBaseUrl` a `linkBaseUrl` se nekontrolují proti žádnému seznamu povolených adres.
+**Validace:** Jen strukturální – typy hodnot, tvary map a seznamů (objekt s číselnými klíči není seznam), názvy tagů a `baseIndent` 0–100. Celočíselné hodnoty musí být v rozsahu bezpečných celých čísel JavaScriptu, aby PHP a JS přijímaly stejnou množinu čísel. Žádné policy limity: například `imageBaseUrl` a `linkBaseUrl` se nekontrolují proti žádnému seznamu povolených adres.
 
 `htmlOutput` **není součástí serverového stropu** a strop ho nemůže vynutit ani omezit. Stejně jako `urlPolicy` je to konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice.
 

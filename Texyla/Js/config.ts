@@ -222,9 +222,13 @@ function parseConfig(value: unknown): TexylaTexyConfig {
   const locale = parseString(value.locale, 'config.locale');
   const locales = parseLocales(value.locales);
   const hyphenation = parseBoolean(value.hyphenation, 'config.hyphenation');
-  const hyphenationWordLimit = parseNonNegativeInteger(
+  // Horní mez je limit PCRE2 kvantifikátoru, ze kterého Texy skládá
+  // vzor pro dělení slov; větší hodnota by při renderu selhala.
+  const hyphenationWordLimit = parseIntegerInRange(
     value.hyphenationWordLimit,
     'config.hyphenationWordLimit',
+    0,
+    65535,
   );
   const headingTop = parseInteger(value.headingTop, 'config.headingTop');
 
@@ -260,7 +264,9 @@ function parseConfig(value: unknown): TexylaTexyConfig {
     'config.headingMoreMeansHigher',
   );
   const mergeLines = parseBoolean(value.mergeLines, 'config.mergeLines');
-  const emoticons = parseStringMap(value.emoticons, 'config.emoticons', false);
+  // Číselný klíč emoticons by se v PHP poli změnil na int a Texy by
+  // při renderu spadla na typu klíče; odmítá se stejně jako v PHP.
+  const emoticons = parseStringMap(value.emoticons, 'config.emoticons', false, true);
 
   return {
     typography,
@@ -391,7 +397,9 @@ function parseHtmlOutput(value: unknown): TexylaHtmlOutput {
       value.preserveSpaces,
       'htmlOutput.preserveSpaces',
     ),
-    baseIndent: parseNonNegativeInteger(value.baseIndent, 'htmlOutput.baseIndent'),
+    // Horní mez je navázaná na MaxIndent Texy: ochrana endpointu
+    // před alokací obřího řetězce tabulátorů z klientské hodnoty.
+    baseIndent: parseIntegerInRange(value.baseIndent, 'htmlOutput.baseIndent', 0, 100),
     lineWrap: parseInteger(value.lineWrap, 'htmlOutput.lineWrap'),
     textAlignClasses: parseStringMap(
       value.textAlignClasses,
@@ -483,23 +491,26 @@ function parseStringMap(
   value: unknown,
   path: string,
   nullable: false,
+  rejectNumericKeys?: boolean,
 ): Record<string, string>;
 function parseStringMap(
   value: unknown,
   path: string,
   nullable: true,
+  rejectNumericKeys?: boolean,
 ): Record<string, string | null>;
 function parseStringMap(
   value: unknown,
   path: string,
   nullable: boolean,
+  rejectNumericKeys = false,
 ): Record<string, string | null> {
   const map = parseMapObject(value, path);
   const result: Record<string, string | null> = {};
 
   for (const [key, item] of Object.entries(map)) {
-    if (key.length === 0) {
-      throw new Error(`Texyla: ${path} obsahuje prázdný klíč.`);
+    if (key.length === 0 || (rejectNumericKeys && /^-?\d+$/.test(key))) {
+      throw new Error(`Texyla: ${path} obsahuje neplatný klíč.`);
     }
 
     result[key] = nullable
@@ -550,11 +561,18 @@ function parseNullableString(value: unknown, path: string): string | null {
   return value;
 }
 
-function parseNonNegativeInteger(value: unknown, path: string): number {
+function parseIntegerInRange(
+  value: unknown,
+  path: string,
+  min: number,
+  max: number,
+): number {
   const result = parseInteger(value, path);
 
-  if (result < 0) {
-    throw new Error(`Texyla: ${path} musí být nezáporné celé číslo.`);
+  if (result < min || result > max) {
+    throw new Error(
+      `Texyla: ${path} musí být celé číslo od ${min} do ${max}.`,
+    );
   }
 
   return result;

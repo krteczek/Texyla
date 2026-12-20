@@ -105,17 +105,29 @@ final class ConfigApplier
 
 
     /**
-     * Prázdný JSON objekt `{}` se z dekódování zachovává jako stdClass,
-     * aby se nezaměnil s prázdným seznamem `[]`. Na místech, kde kontrakt
-     * čeká objekt/mapu, je to platná prázdná mapa a převede se na [].
-     * Na místech čekajících seznam zůstává stdClass a validace ho odmítne
-     * stejně jako JavaScript.
+     * Hodnota na místě, kde kontrakt čeká objekt/mapu.
+     *
+     * JSON objekt si z dekódování zachovává identitu (stdClass),
+     * aby se nezaměnil se seznamem – i když má číselné klíče
+     * (`{"0": …}`), které by v PHP poli vytvořily seznam. Tady se
+     * převede na pole (číselné klíče se stanou int, volající je
+     * čtou jako řetězce). Prázdné pole `[]` se bere jako prázdná
+     * mapa (explicitní výjimka, viz JS); neprázdný seznam ani jiný
+     * typ mapou není a vrací se null.
+     *
+     * @return array<mixed, mixed>|null
      */
-    private static function emptyObjectToArray(mixed $value): mixed
+    private static function mapToArray(mixed $value): ?array
     {
-        return $value instanceof \stdClass && get_object_vars($value) === []
-            ? []
-            : $value;
+        if ($value instanceof \stdClass) {
+            return get_object_vars($value);
+        }
+
+        if (is_array($value) && ($value === [] || !array_is_list($value))) {
+            return $value;
+        }
+
+        return null;
     }
 
     /**
@@ -194,8 +206,8 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::emptyObjectToArray($value);
-        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+        $value = self::mapToArray($value);
+        if ($value === null) {
             ConfigMessages::addError(
                 $messages,
                 'INVALID_TEXY_CONFIG',
@@ -315,6 +327,7 @@ final class ConfigApplier
                     'emoticons',
                     false,
                     $messages,
+                    rejectNumericKeys: true,
                 );
 
                 if ($emoticons !== null) {
@@ -365,15 +378,22 @@ final class ConfigApplier
             if (
                 !is_int($optionValue)
                 || $optionValue < TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT
+                || $optionValue > TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT
             ) {
                 ConfigMessages::addError(
                     $messages,
                     'INVALID_TEXY_CONFIG_VALUE',
                     sprintf(
-                        'config.hyphenationWordLimit must be an integer of at least %d.',
+                        'config.hyphenationWordLimit must be an integer between %d and %d.',
                         TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT,
+                        TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT,
                     ),
-                    ['reason' => 'min', 'option' => 'hyphenationWordLimit', 'min' => TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT],
+                    [
+                        'reason' => 'range',
+                        'option' => 'hyphenationWordLimit',
+                        'min' => TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT,
+                        'max' => TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT,
+                    ],
                 );
 
                 continue;
@@ -396,8 +416,8 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::emptyObjectToArray($value);
-        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+        $value = self::mapToArray($value);
+        if ($value === null) {
             ConfigMessages::addError(
                 $messages,
                 'INVALID_HTML_POLICY',
@@ -428,12 +448,12 @@ final class ConfigApplier
             if ($key === 'allowedTags') {
                 if (is_bool($optionValue)) {
                     $texy->htmlPolicy->allowedTags = $optionValue;
-                } elseif (is_array($optionValue) || $optionValue instanceof \stdClass) {
-                    // Prázdný objekt {} je prázdná mapa značek; prázdné
-                    // pole [] se bere stejně (explicitní výjimka, viz JS).
-                    $tags = self::emptyObjectToArray($optionValue);
+                } elseif (($tags = self::mapToArray($optionValue)) !== null) {
+                    // Objekt je mapa značek (i s číselnými klíči, které
+                    // pak neprojdou jako názvy značek); prázdné pole []
+                    // se bere jako prázdná mapa (explicitní výjimka).
                     $texy->htmlPolicy->allowedTags = self::validateAllowedTags(
-                        is_array($tags) ? $tags : [],
+                        $tags,
                         $messages,
                     );
                 } else {
@@ -501,8 +521,8 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::emptyObjectToArray($value);
-        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+        $value = self::mapToArray($value);
+        if ($value === null) {
             ConfigMessages::addError(
                 $messages,
                 'INVALID_URL_POLICY',
@@ -597,8 +617,8 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::emptyObjectToArray($value);
-        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+        $value = self::mapToArray($value);
+        if ($value === null) {
             ConfigMessages::addError(
                 $messages,
                 'INVALID_HTML_OUTPUT',
@@ -642,18 +662,27 @@ final class ConfigApplier
                     continue;
                 }
 
-                if (
-                    $key === 'baseIndent'
-                    && $optionValue < TexyConfigRules::MIN_BASE_INDENT
-                ) {
+                // baseIndent: mez navázaná na MaxIndent Texy, ochrana
+                // endpointu před alokací obřího řetězce tabulátorů.
+                // lineWrap: jen rozsah bezpečných celých čísel, aby
+                // PHP a JS přijímaly stejnou množinu čísel; samotná
+                // hodnota alokační riziko nemá (velká šířka jen
+                // znamená „nezalamovat“, záporná zalamování vypíná).
+                [$min, $max] = $key === 'baseIndent'
+                    ? [TexyConfigRules::MIN_BASE_INDENT, TexyConfigRules::MAX_BASE_INDENT]
+                    : [-TexyConfigRules::MAX_SAFE_INTEGER, TexyConfigRules::MAX_SAFE_INTEGER];
+
+                if ($optionValue < $min || $optionValue > $max) {
                     ConfigMessages::addError(
                         $messages,
                         'INVALID_HTML_OUTPUT_VALUE',
                         sprintf(
-                            'htmlOutput.baseIndent must be an integer of at least %d.',
-                            TexyConfigRules::MIN_BASE_INDENT,
+                            'htmlOutput.%s must be an integer between %d and %d.',
+                            $key,
+                            $min,
+                            $max,
                         ),
-                        ['reason' => 'min', 'option' => 'baseIndent', 'min' => TexyConfigRules::MIN_BASE_INDENT],
+                        ['reason' => 'range', 'option' => $key, 'min' => $min, 'max' => $max],
                     );
                     continue;
                 }
@@ -823,8 +852,8 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): ?array {
-        $value = self::emptyObjectToArray($value);
-        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+        $value = self::mapToArray($value);
+        if ($value === null) {
             self::htmlOutputError($messages, 'phraseTags', 'map', 'htmlOutput.phraseTags must be an object.');
 
             return null;
@@ -847,12 +876,14 @@ final class ConfigApplier
         $result = [];
 
         foreach ($value as $phrase => $tag) {
-            if (!is_string($phrase) || !in_array($phrase, $knownKeys, true)) {
+            $phrase = (string) $phrase;
+
+            if (!in_array($phrase, $knownKeys, true)) {
                 ConfigMessages::addWarning(
                     $messages,
                     'UNKNOWN_HTML_OUTPUT_OPTION',
-                    sprintf('Unknown htmlOutput.phraseTags key "%s" was ignored.', (string) $phrase),
-                    ['option' => 'phraseTags.' . (string) $phrase],
+                    sprintf('Unknown htmlOutput.phraseTags key "%s" was ignored.', $phrase),
+                    ['option' => 'phraseTags.' . $phrase],
                 );
 
                 continue;
@@ -888,6 +919,10 @@ final class ConfigApplier
      *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      * @param list<string>|null $knownKeys
+     * @param bool $rejectNumericKeys Číselný klíč se v PHP poli vždy
+     *                                změní na int; u emoticons by pak
+     *                                Texy při renderu spadla na typu
+     *                                klíče, proto se odmítá (i v JS).
      *
      * @return array<string, ?string>|null
      */
@@ -899,9 +934,10 @@ final class ConfigApplier
         bool $nullable,
         array &$messages,
         ?array $knownKeys = null,
+        bool $rejectNumericKeys = false,
     ): ?array {
-        $value = self::emptyObjectToArray($value);
-        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+        $value = self::mapToArray($value);
+        if ($value === null) {
             ConfigMessages::addError(
                 $messages,
                 $errorCode,
@@ -930,7 +966,11 @@ final class ConfigApplier
                 continue;
             }
 
-            if ($mapKey === '' || (!is_string($mapValue) && !($nullable && $mapValue === null))) {
+            if (
+                $mapKey === ''
+                || ($rejectNumericKeys && preg_match('/^-?\d+$/', $mapKey) === 1)
+                || (!is_string($mapValue) && !($nullable && $mapValue === null))
+            ) {
                 ConfigMessages::addError(
                     $messages,
                     $errorCode,
@@ -966,8 +1006,8 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): ?array {
-        $value = self::emptyObjectToArray($value);
-        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+        $value = self::mapToArray($value);
+        if ($value === null) {
             ConfigMessages::addError(
                 $messages,
                 'INVALID_TEXY_CONFIG_VALUE',
@@ -981,12 +1021,12 @@ final class ConfigApplier
         $result = [];
 
         foreach ($value as $locale => $definition) {
-            if (
-                !is_string($locale)
-                || $locale === ''
-                || !is_array($definition)
-                || (array_is_list($definition) && $definition !== [])
-            ) {
+            // Číselný klíč z JSON objektu se v PHP poli změní na int;
+            // pro mapu je to pořád tentýž název locale.
+            $locale = (string) $locale;
+            $definition = self::mapToArray($definition);
+
+            if ($locale === '' || $definition === null) {
                 self::localesError($messages);
 
                 return null;

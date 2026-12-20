@@ -35,7 +35,7 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 - [x] Serverové hodnoty `config` se vynucují i tehdy, když klient blok `config` vynechá nebo pošle neplatně; dřív šlo vynucení obejít vynecháním bloku.
 - [x] Validace hodnot `locale`, `headingIdPrefix` a `hyphenationWordLimit` a sémantika prázdného řetězce při omezování HTML atributů.
 - [x] Klient odmítá odpovědi endpointu s nepodporovanou verzí JSON kontraktu; podporovaná je pouze verze 2.
-- [x] Strukturální validace konfigurace je sjednocená mezi PHP a JS a nepřidává vlastní policy limity (žádné horní meze pro `headingIdPrefix`, `hyphenationWordLimit` ani `baseIndent`); prázdný JSON objekt `{}` se nezaměňuje s prázdným seznamem `[]` a názvy značek v `allowedTags` se ověřují na obou stranách.
+- [x] Strukturální validace konfigurace je sjednocená mezi PHP a JS a nepřidává vlastní policy limity; výjimkami jsou jen meze chránící server před klientskou hodnotou (`baseIndent` nejvýše 100 podle MaxIndent Texy, `hyphenationWordLimit` nejvýše 65535 podle limitu PCRE2 kvantifikátoru, délka vzoru `urlPolicy`). JSON objekt se nezaměňuje se seznamem ani při číselných klíčích (`{"0": …}` není seznam) a názvy značek v `allowedTags` se ověřují na obou stranách.
 - [x] Náhled už neuvězní uživatele: požadavek na endpoint má timeout 15 sekund, během načítání jde tlačítkem zpět do editoru, opakovaný náhled neduplikuje stejné zprávy a strukturované zprávy endpointu se zobrazují i při HTTP chybách.
 - [x] Modální dialogy drží fokus uvnitř (Tab cyklí jen mezi prvky dialogu) a Escape je zavře, i když fokus uteče ven.
 - [x] Úpravy z toolbaru a dialogů vysílají událost `input` a zachovávají nativní undo historii prohlížeče.

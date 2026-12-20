@@ -390,6 +390,43 @@ final class EndpointTest extends TestCase
         self::assertSame(422, $output->statusCode);
     }
 
+    public function testNumericKeyObjectIsNotAcceptedAsList(): void
+    {
+        // {"0": …} je objekt, ne seznam – PHP ho nesmí přijmout tam,
+        // kde ho JavaScript odmítá.
+        foreach ([
+            '{"htmlPolicy":{"allowedClasses":{"0":"notice"}}}',
+            '{"htmlPolicy":{"allowedStyles":{"0":"color"}}}',
+            '{"htmlPolicy":{"allowedTags":{"a":{"0":"href"}}}}',
+            '{"allowedSyntax":{"0":"heading/underlined"}}',
+            '{"htmlOutput":{"preserveSpaces":{"0":"pre"}}}',
+            '{"config":{"emoticons":{"0":"x"}}}',
+        ] as $texyConfig) {
+            $output = $this->runEndpointWithRawBody(
+                '{"version":2,"text":"Test","texyConfig":' . $texyConfig . '}',
+                [],
+            );
+
+            self::assertSame(422, $output->statusCode, $texyConfig);
+        }
+    }
+
+    public function testNumericKeyObjectIsAcceptedWhereMapIsExpected(): void
+    {
+        // Na mapovém místě je číselný klíč platný klíč mapy, stejně
+        // jako v JavaScriptu.
+        $output = $this->runEndpointWithRawBody(
+            '{"version":2,"text":"Test","texyConfig":{"htmlOutput":{"horizontalRuleClasses":{"0":"x"}}}}',
+            [],
+        );
+
+        self::assertSame(200, $output->statusCode);
+        $response = $this->decodeResponse($output);
+        $messages = $response['messages'] ?? null;
+        self::assertIsArray($messages);
+        self::assertSame([], $messages['error'] ?? null);
+    }
+
     public function testUnknownConfigOptionProducesWarning(): void
     {
         $output = $this->runEndpoint([

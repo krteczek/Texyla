@@ -1505,6 +1505,7 @@
       "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} mus\xED b\xFDt boolean.",
       "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo.",
       "message.INVALID_HTML_OUTPUT_VALUE.min": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo nejm\xE9n\u011B {min}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od {min} do {max}.",
       "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} mus\xED b\xFDt n\xE1zev HTML zna\u010Dky.",
       "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} mus\xED b\xFDt seznam n\xE1zv\u016F zna\u010Dek.",
       "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} mus\xED b\xFDt objekt mapuj\xEDc\xED \u0159et\u011Bzce na \u0159et\u011Bzce nebo null.",
@@ -1725,6 +1726,7 @@
       "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} must be a boolean.",
       "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} must be an integer.",
       "message.INVALID_HTML_OUTPUT_VALUE.min": "htmlOutput.{option} must be an integer of at least {min}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} must be an integer between {min} and {max}.",
       "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} must be an HTML tag name.",
       "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} must be a list of tag names.",
       "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} must be an object mapping strings to strings or null.",
@@ -4163,9 +4165,11 @@
     const locale = parseString(value.locale, "config.locale");
     const locales = parseLocales(value.locales);
     const hyphenation = parseBoolean(value.hyphenation, "config.hyphenation");
-    const hyphenationWordLimit = parseNonNegativeInteger(
+    const hyphenationWordLimit = parseIntegerInRange(
       value.hyphenationWordLimit,
-      "config.hyphenationWordLimit"
+      "config.hyphenationWordLimit",
+      0,
+      65535
     );
     const headingTop = parseInteger(value.headingTop, "config.headingTop");
     if (headingTop < 1 || headingTop > 6) {
@@ -4193,7 +4197,7 @@
       "config.headingMoreMeansHigher"
     );
     const mergeLines = parseBoolean(value.mergeLines, "config.mergeLines");
-    const emoticons = parseStringMap(value.emoticons, "config.emoticons", false);
+    const emoticons = parseStringMap(value.emoticons, "config.emoticons", false, true);
     return {
       typography,
       locale,
@@ -4290,7 +4294,9 @@
         value.preserveSpaces,
         "htmlOutput.preserveSpaces"
       ),
-      baseIndent: parseNonNegativeInteger(value.baseIndent, "htmlOutput.baseIndent"),
+      // Horní mez je navázaná na MaxIndent Texy: ochrana endpointu
+      // před alokací obřího řetězce tabulátorů z klientské hodnoty.
+      baseIndent: parseIntegerInRange(value.baseIndent, "htmlOutput.baseIndent", 0, 100),
       lineWrap: parseInteger(value.lineWrap, "htmlOutput.lineWrap"),
       textAlignClasses: parseStringMap(
         value.textAlignClasses,
@@ -4366,12 +4372,12 @@
     }
     return value;
   }
-  function parseStringMap(value, path, nullable) {
+  function parseStringMap(value, path, nullable, rejectNumericKeys = false) {
     const map = parseMapObject(value, path);
     const result = {};
     for (const [key, item] of Object.entries(map)) {
-      if (key.length === 0) {
-        throw new Error(`Texyla: ${path} obsahuje pr\xE1zdn\xFD kl\xED\u010D.`);
+      if (key.length === 0 || rejectNumericKeys && /^-?\d+$/.test(key)) {
+        throw new Error(`Texyla: ${path} obsahuje neplatn\xFD kl\xED\u010D.`);
       }
       result[key] = nullable ? parseNullableString(item, `${path}.${key}`) : parseString(item, `${path}.${key}`);
     }
@@ -4404,10 +4410,12 @@
     }
     return value;
   }
-  function parseNonNegativeInteger(value, path) {
+  function parseIntegerInRange(value, path, min, max) {
     const result = parseInteger(value, path);
-    if (result < 0) {
-      throw new Error(`Texyla: ${path} mus\xED b\xFDt nez\xE1porn\xE9 cel\xE9 \u010D\xEDslo.`);
+    if (result < min || result > max) {
+      throw new Error(
+        `Texyla: ${path} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od ${min} do ${max}.`
+      );
     }
     return result;
   }

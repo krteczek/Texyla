@@ -311,13 +311,11 @@ final class ConfigLoader
             );
         }
 
-        $converted = self::objectToArray($serverConfig);
+        // Kořen je objekt z definice; vnořené hodnoty si identitu
+        // objekt/seznam zachovávají pro strukturální validaci.
         // "serverConfig": {} znamená žádný strop.
-        if ($converted instanceof \stdClass) {
-            $converted = [];
-        }
-
         /** @var array<string, mixed> $converted */
+        $converted = self::objectToArray(get_object_vars($serverConfig));
         self::$serverConfigCache[$path] = $converted;
 
         return $converted;
@@ -326,20 +324,26 @@ final class ConfigLoader
     /**
      * Převede dekódovaný JSON objekt na pole (rekurzivně).
      *
-     * Prázdný objekt `{}` se záměrně nepřevádí a zůstává stdClass, aby
-     * strukturální validace rozlišila `{}` od prázdného seznamu `[]`
-     * stejně jako JavaScript. Místa čekající mapu si ho převedou sama.
+     * Objekt, jehož klíče by v PHP poli vytvořily seznam (prázdný
+     * objekt `{}` nebo číselné klíče `"0"`, `"1"`, …), se záměrně
+     * nepřevádí a zůstává stdClass: jinak by se z něj stal seznam
+     * a strukturální validace by ho přijala tam, kde JavaScript
+     * objekt odmítá (např. `allowedClasses: {"0": "notice"}`).
+     * Místa čekající mapu si stdClass převedou sama, místa čekající
+     * seznam ho odmítnou stejně jako JavaScript.
      */
     public static function objectToArray(mixed $value): mixed
     {
         if ($value instanceof \stdClass) {
-            if (get_object_vars($value) === []) {
+            $vars = get_object_vars($value);
+
+            if (array_is_list($vars)) {
                 return $value;
             }
 
             $result = [];
 
-            foreach (get_object_vars($value) as $key => $item) {
+            foreach ($vars as $key => $item) {
                 $result[$key] = self::objectToArray($item);
             }
 

@@ -60,7 +60,7 @@ Preview/render agreement holds **within the scope of the transferable configurat
 
 The `htmlOutput` example is abbreviated; `Config::extract()` always writes every transferred key of every block. Blocks and keys missing from a configuration passed to `Config::apply()` are not filled in from any Texyla default configuration: `allowedSyntax` and `htmlPolicy` are reset to disabled (see below), and missing `config`, `urlPolicy`, and `htmlOutput` keys keep the values of the Texy instance passed in (at the endpoint, the default values of a fresh Texy instance).
 
-Validation is **structural only**: value types and shapes are checked, plus the bounds without which Texy would fail while rendering (for example `headingTop` 1–6). Texyla imposes no policy limits of its own on the transferred configuration – the size of maps and strings is bounded only by the endpoint's request-body limit (see [JSON contract](json-contract.md)). The only exception is the length of a `urlPolicy` regex, which runs on the server against every URL (see `urlPolicy` below). An invalid item is dropped, reported as a configuration error (`messages.error`, HTTP 422 at the endpoint), and the valid items are still applied; an unknown key is ignored with a warning.
+Validation is **structural only**: value types and shapes are checked, plus the bounds without which Texy would fail while rendering (for example `headingTop` 1–6). Texyla imposes no policy limits of its own on the transferred configuration – the size of maps and strings is bounded only by the endpoint's request-body limit (see [JSON contract](json-contract.md)). The only exceptions are bounds protecting the server from a client value that would fail while rendering or allocate huge memory: the length of a `urlPolicy` regex, `hyphenationWordLimit` at most 65535 (the PCRE2 quantifier limit), and `baseIndent` at most 100 (Texy's MaxIndent). An invalid item is dropped, reported as a configuration error (`messages.error`, HTTP 422 at the endpoint), and the valid items are still applied; an unknown key is ignored with a warning.
 
 ## `allowedSyntax`
 
@@ -104,7 +104,7 @@ Texy 4 behaviour settings (`$texy->config`). All serializable properties are tra
 | `locale` | `string` | Texy typographic language (`cs`, `en`, …). Must be a key of the effective `locales` map, otherwise an `INVALID_TEXY_CONFIG_VALUE` error. Unrelated to the editor interface language (`data-lang`). |
 | `locales` | `object` | Map of locale → `{quotes: [4 strings], oneLetterWords?: string}`. `quotes` are the opening and closing double, then single quotes; `oneLetterWords` are one-letter words that may not end a line. The map must contain the effective `locale`. |
 | `hyphenation` | `bool` | Break long words with soft hyphens |
-| `hyphenationWordLimit` | `int` | Word-length limit for hyphenation, a non-negative integer |
+| `hyphenationWordLimit` | `int` | Word-length limit for hyphenation, an integer 0–65535 (the upper bound is the PCRE2 quantifier limit Texy builds its pattern from) |
 | `headingTop` | `int` | Top heading level (1–6) |
 | `headingIds` | `bool` | Generate `id` attributes for headings |
 | `headingIdPrefix` | `string` | Prefix for heading `id`s |
@@ -113,7 +113,7 @@ Texy 4 behaviour settings (`$texy->config`). All serializable properties are tra
 | `mergeLines` | `bool` | Join consecutive lines into paragraphs; `false` makes every newline a line break |
 | `emoticons` | `object` | Map of emoticon → replacement (emoji or image), for example `{":-)": "🙂"}`; keys and values are strings |
 
-**Validation:** `headingTop` must be 1–6, `hyphenationWordLimit` non-negative, and `headingBalancing` only `"dynamic"` or `"fixed"`. `locales` is applied before `locale` is validated, regardless of key order in the JSON; a map without the effective `locale` is not applied and is reported as an error. The other values must match their type.
+**Validation:** `headingTop` must be 1–6, `hyphenationWordLimit` 0–65535, and `headingBalancing` only `"dynamic"` or `"fixed"`. `emoticons` keys must not be purely numeric – in a PHP array they would become int keys and Texy would fail while rendering. `locales` is applied before `locale` is validated, regardless of key order in the JSON; a map without the effective `locale` is not applied and is reported as an error. The other values must match their type.
 
 The closure properties of `config` (`linkResolver`, `directiveHandler`, `delimitedBlockHandler`) are not transferred – see “What is not transferred” below.
 
@@ -166,7 +166,7 @@ The URL scheme policy (`$texy->urlPolicy`) as a separate top-level block:
 
 Relative URLs (without a scheme) always pass, regardless of the pattern – that is how Texy itself behaves.
 
-The pattern is the only contract item with a length limit: at most 1024 bytes, and it must compile, because it runs on the server against every URL. An invalid pattern (wrong type, too long, not compilable) is not applied and is reported as a configuration error in `messages.error`; at the endpoint that means HTTP 422, and HTML may still be available (the same model as other configuration errors, see [JSON contract](json-contract.md)).
+The pattern has a length limit: at most 1024 bytes, and it must compile, because it runs on the server against every URL. An invalid pattern (wrong type, too long, not compilable) is not applied and is reported as a configuration error in `messages.error`; at the endpoint that means HTTP 422, and HTML may still be available (the same model as other configuration errors, see [JSON contract](json-contract.md)).
 
 `urlPolicy` is **not part of the server ceiling**, and the ceiling cannot enforce or restrict it (see “Application configuration vs. server ceiling” below). It is part of the application configuration transferred for preview fidelity, not a security boundary of the endpoint.
 
@@ -178,7 +178,7 @@ HTML output settings (`$texy->htmlOutput`). All properties except `imageBasePath
 |---|---|---|
 | `indent` | `bool` | Indent the HTML code |
 | `preserveSpaces` | `list<string>` | Tags whose content keeps its whitespace verbatim |
-| `baseIndent` | `int` | Base indent level, a non-negative integer |
+| `baseIndent` | `int` | Base indent level, an integer 0–100 (the upper bound is Texy's MaxIndent; it protects the endpoint from allocating a huge tab string from a client value) |
 | `lineWrap` | `int` | HTML line wrap width (excluding indent) |
 | `textAlignClasses` | `object` | Map of `left`/`right`/`center`/`justify` → `?string`: classes in place of `style="text-align"`; `null` keeps the style |
 | `verticalAlignClasses` | `object` | Map of `top`/`middle`/`bottom` → `?string`: classes in place of `style="vertical-align"`; `null` keeps the style |
@@ -196,7 +196,7 @@ HTML output settings (`$texy->htmlOutput`). All properties except `imageBasePath
 | `linkBaseUrl` | `?string` | Base URL prepended to relative link URLs |
 | `phraseTags` | `object` | Map of phrase type → HTML tag, plus `code` for inline code. The keys are `Texy\Nodes\PhraseType` values (`strong`, `emphasis`, `strong-emphasis`, `inserted`, `deleted`, `superscript`, `subscript`, `abbreviation`, `quote`, `span`) and `code`; the values are tag names. |
 
-**Validation:** Structural only – value types, map and list shapes, tag names, and non-negative `baseIndent`. No policy limits: for example, `imageBaseUrl` and `linkBaseUrl` are not checked against any list of allowed addresses.
+**Validation:** Structural only – value types, map and list shapes (an object with numeric keys is not a list), tag names, and `baseIndent` 0–100. Integer values must be within JavaScript's safe-integer range so PHP and JS accept the same set of numbers. No policy limits: for example, `imageBaseUrl` and `linkBaseUrl` are not checked against any list of allowed addresses.
 
 `htmlOutput` is **not part of the server ceiling**, and the ceiling cannot enforce or restrict it. Like `urlPolicy`, it is application configuration transferred for preview fidelity, not a security boundary.
 

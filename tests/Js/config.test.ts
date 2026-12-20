@@ -330,6 +330,72 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
       .toThrow(/baseIndent/);
   });
 
+  it('baseIndent nad 100 → throw, 100 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 101 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/baseIndent/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 100 },
+    });
+    expect(readConfigFromTextarea(makeTextarea(atMax)).htmlOutput.baseIndent)
+      .toBe(100);
+  });
+
+  it('hyphenationWordLimit nad 65535 → throw, 65535 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65536 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65535 },
+    });
+    expect(
+      readConfigFromTextarea(makeTextarea(atMax)).config.hyphenationWordLimit,
+    ).toBe(65535);
+  });
+
+  it('lineWrap nad bezpečným celým číslem → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: {
+        ...VALID_CONFIG.htmlOutput,
+        lineWrap: Number.MAX_SAFE_INTEGER + 1,
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/lineWrap/);
+  });
+
+  it('objekt s číselným klíčem není seznam → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedClasses: { 0: 'notice' },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedClasses/);
+  });
+
+  it('číselný klíč emoticons → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, emoticons: { 0: 'x' } },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/emoticons/);
+  });
+
   it('neplatný název značky v allowedTags → throw (jako PHP)', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,

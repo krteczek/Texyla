@@ -176,9 +176,9 @@ final class ServerCap
         mixed $server,
         array &$messages,
     ): array {
-        $server = self::emptyObjectToArray($server);
+        $server = self::mapToArray($server);
 
-        if (!is_array($server) || (array_is_list($server) && $server !== [])) {
+        if ($server === null) {
             throw new \InvalidArgumentException(
                 'Server config "config" must be an object.',
             );
@@ -205,11 +205,11 @@ final class ServerCap
         // config vůbec neposlal nebo ho poslal neplatně. Jinak by vynechání
         // bloku obešlo vynucení, které při "config": {} platí. Neplatný
         // tvar se ohlásí stejnou chybou, jakou by dal apply().
-        $current = self::emptyObjectToArray($requested['config'] ?? null);
+        $current = self::mapToArray($requested['config'] ?? null);
 
         if (!array_key_exists('config', $requested)) {
             $current = [];
-        } elseif (!is_array($current) || (array_is_list($current) && $current !== [])) {
+        } elseif ($current === null) {
             ConfigMessages::addError(
                 $messages,
                 'INVALID_TEXY_CONFIG',
@@ -256,9 +256,9 @@ final class ServerCap
         mixed $server,
         array &$messages,
     ): array {
-        $server = self::emptyObjectToArray($server);
+        $server = self::mapToArray($server);
 
-        if (!is_array($server) || (array_is_list($server) && $server !== [])) {
+        if ($server === null) {
             throw new \InvalidArgumentException(
                 'Server config "htmlPolicy" must be an object.',
             );
@@ -286,9 +286,9 @@ final class ServerCap
                 : self::serverBooleanOrList($value, $key);
         }
 
-        $current = self::emptyObjectToArray($requested['htmlPolicy'] ?? null);
+        $current = self::mapToArray($requested['htmlPolicy'] ?? null);
 
-        if (!is_array($current)) {
+        if ($current === null) {
             return $requested;
         }
 
@@ -334,9 +334,9 @@ final class ServerCap
             return $value;
         }
 
-        $value = self::emptyObjectToArray($value);
+        $value = self::mapToArray($value);
 
-        if (!is_array($value)) {
+        if ($value === null) {
             throw new \InvalidArgumentException(
                 'Server config "htmlPolicy.allowedTags" must be a boolean or object.',
             );
@@ -636,11 +636,13 @@ final class ServerCap
             if (
                 !is_int($value)
                 || $value < TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT
+                || $value > TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT
             ) {
                 throw new \InvalidArgumentException(
                     sprintf(
-                        'Server config "config.hyphenationWordLimit" must be an integer of at least %d.',
+                        'Server config "config.hyphenationWordLimit" must be an integer between %d and %d.',
                         TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT,
+                        TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT,
                     ),
                 );
             }
@@ -673,14 +675,24 @@ final class ServerCap
     }
 
     /**
-     * Prázdný JSON objekt `{}` se z dekódování zachovává jako stdClass
-     * (rozlišení od `[]`); na místech čekajících objekt/mapu je to
-     * platná prázdná mapa.
+     * Hodnota na místě, kde se čeká objekt/mapa. JSON objekt si
+     * z dekódování zachovává identitu (stdClass), aby se nezaměnil
+     * se seznamem ani při číselných klíčích; tady se převede na pole.
+     * Prázdné pole `[]` je prázdná mapa, neprázdný seznam ani jiný
+     * typ mapou není (null).
+     *
+     * @return array<mixed, mixed>|null
      */
-    private static function emptyObjectToArray(mixed $value): mixed
+    private static function mapToArray(mixed $value): ?array
     {
-        return $value instanceof \stdClass && get_object_vars($value) === []
-            ? []
-            : $value;
+        if ($value instanceof \stdClass) {
+            return get_object_vars($value);
+        }
+
+        if (is_array($value) && ($value === [] || !array_is_list($value))) {
+            return $value;
+        }
+
+        return null;
     }
 }

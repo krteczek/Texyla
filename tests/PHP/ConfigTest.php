@@ -395,8 +395,10 @@ final class ConfigTest extends TestCase
             'nula' => [0, true],
             'výchozí' => [20, true],
             'nad bývalou mezí' => [1001, true],
+            'horní mez PCRE2' => [65535, true],
+            'nad mezí PCRE2' => [65536, false],
             'záporné' => [-1, false],
-            'obří číslo' => [PHP_INT_MAX, true],
+            'obří číslo' => [PHP_INT_MAX, false],
             'řetězec' => ['5', false],
             'bool' => [true, false],
         ];
@@ -448,6 +450,67 @@ final class ConfigTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         Config::constrain([], ['config' => ['hyphenationWordLimit' => -1]]);
+    }
+
+    public function testConstrainRejectsServerHyphenationWordLimitAbovePcreLimit(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain([], ['config' => ['hyphenationWordLimit' => 65536]]);
+    }
+
+    public function testHyphenationRendersAtPcreBoundary(): void
+    {
+        $texy = new Texy();
+        $messages = Config::apply($texy, [
+            'allowedSyntax' => ['blocks'],
+            'config' => [
+                'hyphenation' => true,
+                'hyphenationWordLimit' => 65535,
+            ],
+        ]);
+
+        self::assertSame([], $messages['error']);
+
+        // Skutečný render s aktivním dělením slov na hranici PCRE2:
+        // vzor {65535,} je platný, jen žádné slovo nedělí.
+        $html = $texy->toHtml('dlouheslovo a další text');
+        self::assertStringContainsString('dlouheslovo', $html);
+    }
+
+    public function testBaseIndentBounds(): void
+    {
+        $texy = new Texy();
+
+        $ok = Config::apply($texy, ['htmlOutput' => ['baseIndent' => 100]]);
+        self::assertSame([], $ok['error']);
+        self::assertSame(100, $texy->htmlOutput->baseIndent);
+
+        // Nad MaxIndent Texy už odsazení neroste a klientská hodnota
+        // by na endpointu znamenala alokaci obřího řetězce tabulátorů.
+        $tooBig = Config::apply($texy, ['htmlOutput' => ['baseIndent' => 101]]);
+        self::assertCount(1, $tooBig['error']);
+        self::assertSame(
+            ['reason' => 'range', 'option' => 'baseIndent', 'min' => 0, 'max' => 100],
+            $tooBig['error'][0]['params'] ?? null,
+        );
+        self::assertSame(100, $texy->htmlOutput->baseIndent);
+    }
+
+    public function testLineWrapSafeIntegerBounds(): void
+    {
+        $texy = new Texy();
+        $maxSafe = 9007199254740991;
+
+        $ok = Config::apply($texy, ['htmlOutput' => ['lineWrap' => $maxSafe]]);
+        self::assertSame([], $ok['error']);
+        self::assertSame($maxSafe, $texy->htmlOutput->lineWrap);
+
+        // Nad bezpečným celým číslem JS hodnotu přesně nereprezentuje;
+        // PHP a JS musí přijímat stejnou množinu čísel.
+        $tooBig = Config::apply($texy, ['htmlOutput' => ['lineWrap' => $maxSafe + 1]]);
+        self::assertCount(1, $tooBig['error']);
+        self::assertSame($maxSafe, $texy->htmlOutput->lineWrap);
     }
 
     public function testConstrainRejectsNonBooleanServerConfigValue(): void
@@ -757,9 +820,9 @@ final class ConfigTest extends TestCase
                 ['locale' => 'xx'],
                 ['reason' => 'locale', 'locales' => implode(', ', array_keys((new Texy())->config->locales))],
             ],
-            'min hyphenationWordLimit' => [
+            'range hyphenationWordLimit' => [
                 ['hyphenationWordLimit' => -1],
-                ['reason' => 'min', 'option' => 'hyphenationWordLimit', 'min' => 0],
+                ['reason' => 'range', 'option' => 'hyphenationWordLimit', 'min' => 0, 'max' => 65535],
             ],
             'range headingTop' => [
                 ['headingTop' => 9],

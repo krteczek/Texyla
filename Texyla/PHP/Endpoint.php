@@ -213,15 +213,11 @@ final class Endpoint
             throw new EndpointException('INVALID_REQUEST', 'Field "texyConfig" must be an object.', params: ['reason' => 'texy_config_not_object']);
         }
 
-        $converted = ConfigLoader::objectToArray($texyConfigRaw);
-        // "texyConfig": {} je prázdná konfigurace; vnořené prázdné
-        // objekty zůstávají stdClass pro strukturální validaci.
-        if ($converted instanceof \stdClass) {
-            $converted = [];
-        }
-
+        // Kořen je objekt z definice ("texyConfig": {} je prázdná
+        // konfigurace); vnořené objekty si identitu objekt/seznam
+        // zachovávají pro strukturální validaci.
         /** @var array<string, mixed> $texyConfig */
-        $texyConfig = $converted;
+        $texyConfig = ConfigLoader::objectToArray(get_object_vars($texyConfigRaw));
 
         return new EndpointRequest($text, $texyConfig);
     }
