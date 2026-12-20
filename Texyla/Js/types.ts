@@ -76,7 +76,6 @@ export interface TexylaTexyConfig {
   headingBalancing: 'dynamic' | 'fixed';
   headingMoreMeansHigher: boolean;
   mergeLines: boolean;
-  emoticons: Record<string, string>;
 }
 
 /** Blok `htmlPolicy` z PHP `Config::extract()`. */

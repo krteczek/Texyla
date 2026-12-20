@@ -4156,8 +4156,7 @@
         "headingIdPrefix",
         "headingBalancing",
         "headingMoreMeansHigher",
-        "mergeLines",
-        "emoticons"
+        "mergeLines"
       ],
       "config"
     );
@@ -4197,7 +4196,6 @@
       "config.headingMoreMeansHigher"
     );
     const mergeLines = parseBoolean(value.mergeLines, "config.mergeLines");
-    const emoticons = parseStringMap(value.emoticons, "config.emoticons", false, true);
     return {
       typography,
       locale,
@@ -4209,8 +4207,7 @@
       headingIdPrefix,
       headingBalancing: value.headingBalancing,
       headingMoreMeansHigher,
-      mergeLines,
-      emoticons
+      mergeLines
     };
   }
   function parseLocales(value) {
@@ -4373,11 +4370,11 @@
     }
     return value;
   }
-  function parseStringMap(value, path, nullable, rejectNumericKeys = false) {
+  function parseStringMap(value, path, nullable) {
     const map = parseMapObject(value, path);
     const result = {};
     for (const [key, item] of Object.entries(map)) {
-      if (key.length === 0 || rejectNumericKeys && /^(?:0|-?[1-9]\d*)$/.test(key)) {
+      if (key.length === 0) {
         throw new Error(`Texyla: ${path} obsahuje neplatn\xFD kl\xED\u010D.`);
       }
       result[key] = nullable ? parseNullableString(item, `${path}.${key}`) : parseString(item, `${path}.${key}`);

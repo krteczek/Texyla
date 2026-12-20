@@ -321,25 +321,6 @@ final class ConfigApplier
                 continue;
             }
 
-            if ($key === 'emoticons') {
-                $emoticons = self::validateStringMap(
-                    $optionValue,
-                    'config.emoticons',
-                    'INVALID_TEXY_CONFIG_VALUE',
-                    'emoticons',
-                    false,
-                    $messages,
-                    rejectNumericKeys: true,
-                );
-
-                if ($emoticons !== null) {
-                    /** @var array<string, string> $emoticons */
-                    $texy->config->emoticons = $emoticons;
-                }
-
-                continue;
-            }
-
             if ($key === 'headingBalancing') {
                 $balancing = match ($optionValue) {
                     'dynamic' => HeadingBalancing::Dynamic,
@@ -922,12 +903,6 @@ final class ConfigApplier
      *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      * @param list<string>|null $knownKeys
-     * @param bool $rejectNumericKeys Kanonický celočíselný klíč
-     *                                (0, 123, -123) se v PHP poli změní
-     *                                na int; u emoticons by pak Texy při
-     *                                renderu spadla na typu klíče, proto
-     *                                se odmítá (i v JS). Klíče jako "08"
-     *                                nebo "-0" PHP na int nemění a projdou.
      *
      * @return array<string, ?string>|null
      */
@@ -939,7 +914,6 @@ final class ConfigApplier
         bool $nullable,
         array &$messages,
         ?array $knownKeys = null,
-        bool $rejectNumericKeys = false,
     ): ?array {
         $value = self::mapToArray($value);
         if ($value === null) {
@@ -973,7 +947,6 @@ final class ConfigApplier
 
             if (
                 $mapKey === ''
-                || ($rejectNumericKeys && preg_match('/^(?:0|-?[1-9]\d*)$/', $mapKey) === 1)
                 || (!is_string($mapValue) && !($nullable && $mapValue === null))
             ) {
                 ConfigMessages::addError(

@@ -400,7 +400,6 @@ final class EndpointTest extends TestCase
             '{"htmlPolicy":{"allowedTags":{"a":{"0":"href"}}}}',
             '{"allowedSyntax":{"0":"heading/underlined"}}',
             '{"htmlOutput":{"preserveSpaces":{"0":"pre"}}}',
-            '{"config":{"emoticons":{"0":"x"}}}',
         ] as $texyConfig) {
             $output = $this->runEndpointWithRawBody(
                 '{"version":2,"text":"Test","texyConfig":' . $texyConfig . '}',
@@ -441,36 +440,72 @@ final class EndpointTest extends TestCase
         }
     }
 
-    public function testEmoticonKeysPhpKeepsAsStringsAreAccepted(): void
+    public function testClientEmoticonsAreIgnoredWithWarning(): void
     {
-        // "08", "007", "-0" a "+1" PHP na int nemění, jsou to platné
-        // stringové klíče mapy a render s nimi projde.
+        // Mapa emotikonů je serverová (texyla-emoticons.json); klient
+        // ji přes config poslat nemůže, klíč je neznámý jako ostatní.
         $output = $this->runEndpointWithRawBody(
-            '{"version":2,"text":"08 007 -0 +1","texyConfig":{"allowedSyntax":["emoticon"],'
-            . '"config":{"emoticons":{"08":"🙂","007":"★","-0":"●","+1":"▲"}}}}',
+            '{"version":2,"text":"Ahoj :-)","texyConfig":{"allowedSyntax":["blocks","emoticon"],'
+            . '"config":{"emoticons":{":-)":"★"}}}}',
             [],
         );
 
         self::assertSame(200, $output->statusCode);
-        $response = $this->decodeResponse($output);
-        $messages = $response['messages'] ?? null;
-        self::assertIsArray($messages);
-        self::assertSame([], $messages['error'] ?? null);
+        $response = $this->assertSuccessfulResponse(
+            $this->decodeResponse($output),
+        );
+        self::assertSame([], $response['messages']['error']);
+        self::assertCount(1, $response['messages']['warning']);
+        self::assertSame(
+            'UNKNOWN_TEXY_CONFIG_OPTION',
+            $response['messages']['warning'][0]['code'],
+        );
+        // Platí serverová (dodávaná nativní) mapa, ne klientská hvězda.
+        self::assertStringContainsString('🙂', $response['html']);
+        self::assertStringNotContainsString('★', $response['html']);
     }
 
-    public function testCanonicalIntegerEmoticonKeysAreRejected(): void
+    public function testRenderUsesInjectedEmoticons(): void
     {
-        // Kanonické celočíselné klíče PHP mění na int a Texy by při
-        // renderu spadla na typu klíče.
-        foreach (['0', '123', '-123'] as $key) {
-            $output = $this->runEndpointWithRawBody(
-                '{"version":2,"text":"Test","texyConfig":{"config":{"emoticons":{"'
-                . $key . '":"x"}}}}',
-                [],
-            );
+        $endpoint = new Endpoint(serverConfig: [], emoticons: [':-)' => '★', '08' => '●']);
 
-            self::assertSame(422, $output->statusCode, $key);
-        }
+        $html = $endpoint->render(
+            'Ahoj :-) a 08',
+            ['allowedSyntax' => ['blocks', 'emoticon']],
+            [],
+        );
+
+        self::assertStringContainsString('★', $html);
+        self::assertStringContainsString('●', $html);
+    }
+
+    public function testRenderEmoticonsParameterOverridesConstructor(): void
+    {
+        $endpoint = new Endpoint(serverConfig: [], emoticons: [':-)' => '★']);
+
+        $html = $endpoint->render(
+            'Ahoj :-)',
+            ['allowedSyntax' => ['blocks', 'emoticon']],
+            [],
+            [],
+        );
+
+        // Prázdná mapa znamená žádné emotikony.
+        self::assertStringContainsString(':-)', $html);
+        self::assertStringNotContainsString('★', $html);
+    }
+
+    public function testRenderDefaultsToBundledEmoticonMap(): void
+    {
+        $endpoint = new Endpoint(serverConfig: []);
+
+        $html = $endpoint->render(
+            'Ahoj :-)',
+            ['allowedSyntax' => ['blocks', 'emoticon']],
+            [],
+        );
+
+        self::assertStringContainsString('🙂', $html);
     }
 
     public function testUnknownConfigOptionProducesWarning(): void

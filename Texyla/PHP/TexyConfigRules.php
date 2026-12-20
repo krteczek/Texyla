@@ -68,7 +68,6 @@ final class TexyConfigRules
         'headingBalancing',
         'headingMoreMeansHigher',
         'mergeLines',
-        'emoticons',
     ];
 
     /**

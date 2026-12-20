@@ -29,7 +29,6 @@ const VALID_CONFIG = JSON.stringify({
     headingBalancing: 'dynamic',
     headingMoreMeansHigher: true,
     locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
-    emoticons: {},
   },
   htmlPolicy: { allowedTags: false, allowedClasses: false, allowedStyles: false },
   urlPolicy: { linkPattern: null, imagePattern: null },

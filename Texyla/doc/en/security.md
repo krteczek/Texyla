@@ -42,7 +42,7 @@ define('TEXYLA_LOG_ERRORS', false);
 
 The client sends the instance configuration because the endpoint does not know the host application's context. The configuration is decided by the application through its Texy instance and transferred through the textarea; the client can modify it, though, so the server must be able to determine what is permissible on it. This is what the **server ceiling** is for: an array in the shape of part of the instance configuration. The application configuration and the ceiling are separate things – the first says what the preview should look like, the second what is admissible on the server (see [Configuration](configuration.md)).
 
-The ceiling is **not extended** by the complete configuration transfer: it may contain only `allowedSyntax`, `config`, and `htmlPolicy`, and from `config` only the original eight keys (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). The new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`, `emoticons`) and the `urlPolicy` and `htmlOutput` blocks are not admissible in the ceiling – their presence is an invalid ceiling (HTTP 500) – and the ceiling does not restrict them in any way. The new fields are not a security boundary and there is no enforcement mechanism for them; they serve preview fidelity. The security boundary remains the ceiling over syntax, the original part of `config`, and the HTML policy.
+The ceiling is **not extended** by the complete configuration transfer: it may contain only `allowedSyntax`, `config`, and `htmlPolicy`, and from `config` only the original eight keys (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). The new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`) and the `urlPolicy` and `htmlOutput` blocks are not admissible in the ceiling – their presence is an invalid ceiling (HTTP 500) – and the ceiling does not restrict them in any way. The `emoticons` key is likewise not admissible in the ceiling: the emoticon map is not a transferred `config` key, the ceiling does not concern it at all, and it has its own server file, `texyla-emoticons.json` (see “Emoticons” below), so the client cannot influence it at all. The new fields are not a security boundary and there is no enforcement mechanism for them; they serve preview fidelity. The security boundary remains the ceiling over syntax, the original part of `config`, and the HTML policy.
 
 The ceiling is loaded by `Texyla\Config::loadServerConfig(?string $configDir = null)`. It is not a cascade that tries every source: **one** application directory is used — either `$configDir` passed as the argument or, only when the argument is `null`, the directory from the `TEXYLA_CONFIG_DIR` constant. An empty string `''` as `$configDir` suppresses the constant and no application directory is used. `Endpoint` does not pass the argument, so for `new Endpoint()` the constant decides.
 
@@ -56,17 +56,19 @@ The host application defines the application directory in its entry script:
 ```php
 define('TEXYLA_CONFIG_DIR', __DIR__ . '/config');
 // Texyla then looks for {TEXYLA_CONFIG_DIR}/texyla-security.json
+// and, in the same directory, {TEXYLA_CONFIG_DIR}/texyla-emoticons.json
 ```
 
-To use a different directory than `TEXYLA_CONFIG_DIR` for a specific endpoint, load the ceiling yourself and pass it through `serverConfig`:
+To use a different directory than `TEXYLA_CONFIG_DIR` for a specific endpoint, load the ceiling and the emoticon map yourself and pass them through `serverConfig` and `emoticons`:
 
 ```php
 (new Texyla\Endpoint(
     serverConfig: Texyla\Config::loadServerConfig(__DIR__ . '/../config'),
+    emoticons: Texyla\Config::loadEmoticons(__DIR__ . '/../config'),
 ))->handle();
 ```
 
-Note: this reads the file when the `Endpoint` is constructed, outside `handle()`. A broken file therefore throws a `RuntimeException` before `handle()` can catch it and return a JSON 500 error. The `TEXYLA_CONFIG_DIR` constant is read only inside `handle()`, which makes it the better choice for normal use.
+Note: this reads the files when the `Endpoint` is constructed, outside `handle()`. A broken file therefore throws a `RuntimeException` before `handle()` can catch it and return a JSON 500 error. The `TEXYLA_CONFIG_DIR` constant is read only inside `handle()`, which makes it the better choice for normal use.
 
 **File shape:** the root must be a JSON object. `{}` means "no ceiling", as do a missing `serverConfig`, `"serverConfig": null`, or `"serverConfig": {}`. By contrast, `[]` as the root and `"serverConfig": []` are invalid, and an unknown top-level key is an error. Structural file errors (invalid JSON, wrong shape) throw a `RuntimeException`, semantically invalid ceiling values an `InvalidArgumentException`; in `handle()` both end up as HTTP 500.
 
@@ -93,7 +95,7 @@ The file shipped with Texyla contains a reasonable default ceiling. Allowed are 
 - The ceiling can only **narrow**, never widen (intersection, not merge).
 - What the ceiling does not mention remains up to the client.
 - An `allowedSyntax` or `htmlPolicy` key the client did not send at all is not filled in by the ceiling; missing `htmlPolicy` subkeys are not filled in either.
-- For `config`, the server value overrides the client value and is always enforced, even if the client omitted the `config` block or sent it invalidly. This applies only to the eight ceiling keys; the other `config` keys and the `urlPolicy`/`htmlOutput` blocks stay up to the client and are validated structurally only.
+- For `config`, the server value overrides the client value and is always enforced, even if the client omitted the `config` block or sent it invalidly. This applies only to the eight ceiling keys; the other `config` keys and the `urlPolicy`/`htmlOutput` blocks stay up to the client and are validated structurally only. The emoticon map is not up to the client at all – it comes from the server file (see “Emoticons” below).
 - Restrictions are reported with a warning, but not every one: `SERVER_RESTRICTED_SYNTAX` is issued for each removed syntax and `SERVER_RESTRICTED_HTML_POLICY` for each subkey actually narrowed, while `SERVER_FORCED_CONFIG` only when the client sent the key and its value differed. An omitted block or key is enforced silently, without a warning.
 - An invalid ceiling is a deployment error: `InvalidArgumentException` → HTTP 500.
 
@@ -104,14 +106,60 @@ The file shipped with Texyla contains a reasonable default ceiling. Allowed are 
 (new Texyla\Endpoint())->handle();                        // ceiling from texyla-security.json
 (new Texyla\Endpoint(serverConfig: []))->handle();        // no ceiling
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // custom ceiling
+(new Texyla\Endpoint(emoticons: []))->handle();            // no emoticons
+(new Texyla\Endpoint(emoticons: $customMap))->handle();    // custom emoticon map
 
 // Programmatic call (PHP application)
 $html = (new Texyla\Endpoint())->render($text, $config);                        // ceiling from texyla-security.json
 $html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // no ceiling
 $html = (new Texyla\Endpoint(serverConfig: $jinyStrop))->render($text, $config); // custom ceiling
+$html = (new Texyla\Endpoint())->render($text, $config, null, []);                 // no emoticons for this call only
 ```
 
-**Note:** `handle()` is for HTTP, `render()` for programmatic calls. Both use `getServerConfig()` (if `serverConfig` is not given in the constructor, it is loaded from `texyla-security.json`).
+**Note:** `handle()` is for HTTP, `render()` for programmatic calls. Both use `getServerConfig()` (if `serverConfig` is not given in the constructor, it is loaded from `texyla-security.json`) and the emoticon map from the `emoticons` parameter, otherwise from `texyla-emoticons.json`.
+
+## Emoticons (`texyla-emoticons.json`)
+
+Next to the ceiling file, in the same external directory, lives a second server file, `texyla-emoticons.json`, with the emoticon map. Both files are looked up the same way (the directory from the `$configDir` argument, otherwise from the `TEXYLA_CONFIG_DIR` constant, otherwise the bundled file in `Texyla/config/`), but they have different purposes and must not be confused:
+
+| | `texyla-security.json` | `texyla-emoticons.json` |
+|---|---|---|
+| Purpose | The server ceiling: what is admissible on the server; only narrows the client configuration | The emoticon → replacement map shared by the endpoint (preview) and the application (rendering) |
+| Shape | An object with a `serverConfig` key | A bare map, for example `{":-)": "🙂", ";-)": "😉"}` |
+| Bundled file | A reasonable default ceiling (see above) | Texy's native map, 10 keys (`:-)`, `:-(`, `;-)`, `:-D`, `8-O`, `8-)`, `:-?`, `:-x`, `:-P`, `:-|`) |
+| File missing in the application directory | The bundled ceiling | The bundled map |
+| `{}` | No ceiling | No emoticons (a legitimate choice) |
+| Invalid existing file | `RuntimeException` / `InvalidArgumentException`, HTTP 500 in the endpoint | `RuntimeException`, HTTP 500 in the endpoint |
+| Public API | `Config::loadServerConfig()` | `Config::loadEmoticons()` |
+| Endpoint parameter | `$serverConfig` | `$emoticons` |
+
+The emoticon map **is not part of the configuration transfer**: the `config.emoticons` key is not transferred through the textarea, is not sent to the endpoint, and the client cannot influence it or foist replacements. The file is **one place of configuration** for the preview and the rendering alike – the endpoint loads the map from it itself and the application loads the same map through `Config::loadEmoticons()`:
+
+```php
+$texy = new Texy\Texy();
+$texy->config->emoticons = Texyla\Config::loadEmoticons();
+// or from a specific directory: Texyla\Config::loadEmoticons(__DIR__ . '/config')
+```
+
+If you render through `Endpoint::render()`, the endpoint loads the map just as for the preview; the optional `$emoticons` parameter of the constructor and of `render()` (default `null` = load from the file, `[]` = no emoticons) is symmetric to `$serverConfig`.
+
+**Example of a custom `texyla-emoticons.json`** (in the directory from `TEXYLA_CONFIG_DIR`, outside the webroot):
+
+```json
+{
+    ":-)": "🙂",
+    ":-(": "☹",
+    ";-)": "😉",
+    "<3": "❤️"
+}
+```
+
+**Rules:**
+
+- Keys and values must be strings. The root must be a JSON object; `[]` instead of an object is invalid, and an empty array never merges with an empty map `{}`.
+- A key must not be a canonical integer (`"0"`, `"1"`, `"-2"`, …), which PHP would turn into an int key in the array and Texy would fail while rendering; non-canonical keys such as `"08"` pass.
+- An existing but invalid file (bad JSON, `[]` instead of an object, non-string values, a canonical numeric key) is a deployment error: `Config::loadEmoticons()` throws a `RuntimeException` and the endpoint returns HTTP 500. It never silently falls back to the bundled map or to an empty map.
+- The ceiling does not concern emoticons: it cannot enforce or restrict the map, and the `emoticons` key is not admissible in the ceiling (an invalid ceiling, HTTP 500). Whether emoticons are replaced at all is determined by the `emoticon` syntax in `allowedSyntax`, which the ceiling can restrict.
 
 ## HTML policy
 
@@ -181,7 +229,7 @@ There is no separate text-length limit and `TEXYLA_MAX_INPUT_LENGTH` is not used
 ## Deployment recommendations
 
 1. **Define the security constants** in `texyla-endpoint.php` (or the entry script) – the generated endpoint already contains the default body limit of 163840 B. After updating the library, run `publish` so that the JavaScript and the endpoint stay on the same contract version; a modified endpoint is not overwritten, the new version appears as `*.new`, and you must merge it.
-2. **Define the server ceiling** in `texyla-security.json` (or via `TEXYLA_CONFIG_DIR`).
+2. **Define the server ceiling** in `texyla-security.json` (or via `TEXYLA_CONFIG_DIR`); if you want a custom emoticon map, put `texyla-emoticons.json` in the same directory too (without it, the bundled native Texy map applies).
 3. **Provide authentication and CSRF** at the application level.
 4. **Limit the rate** at the web server or application level.
 5. **Use HTTPS**.

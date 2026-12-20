@@ -213,7 +213,6 @@ function parseConfig(value: unknown): TexylaTexyConfig {
       'headingBalancing',
       'headingMoreMeansHigher',
       'mergeLines',
-      'emoticons',
     ],
     'config',
   );
@@ -264,9 +263,6 @@ function parseConfig(value: unknown): TexylaTexyConfig {
     'config.headingMoreMeansHigher',
   );
   const mergeLines = parseBoolean(value.mergeLines, 'config.mergeLines');
-  // Číselný klíč emoticons by se v PHP poli změnil na int a Texy by
-  // při renderu spadla na typu klíče; odmítá se stejně jako v PHP.
-  const emoticons = parseStringMap(value.emoticons, 'config.emoticons', false, true);
 
   return {
     typography,
@@ -280,7 +276,6 @@ function parseConfig(value: unknown): TexylaTexyConfig {
     headingBalancing: value.headingBalancing,
     headingMoreMeansHigher,
     mergeLines,
-    emoticons,
   };
 }
 
@@ -492,25 +487,22 @@ function parseStringMap(
   value: unknown,
   path: string,
   nullable: false,
-  rejectNumericKeys?: boolean,
 ): Record<string, string>;
 function parseStringMap(
   value: unknown,
   path: string,
   nullable: true,
-  rejectNumericKeys?: boolean,
 ): Record<string, string | null>;
 function parseStringMap(
   value: unknown,
   path: string,
   nullable: boolean,
-  rejectNumericKeys = false,
 ): Record<string, string | null> {
   const map = parseMapObject(value, path);
   const result: Record<string, string | null> = {};
 
   for (const [key, item] of Object.entries(map)) {
-    if (key.length === 0 || (rejectNumericKeys && /^(?:0|-?[1-9]\d*)$/.test(key))) {
+    if (key.length === 0) {
       throw new Error(`Texyla: ${path} obsahuje neplatný klíč.`);
     }
 

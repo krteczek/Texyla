@@ -81,18 +81,18 @@ Vrací:
             'syntax' => 'blog/mention',
         ],
     ],
-    'config' => ['typography' => true, 'locale' => 'cs', 'locales' => [...], 'headingBalancing' => 'dynamic', 'emoticons' => [...], ...],
+    'config' => ['typography' => true, 'locale' => 'cs', 'locales' => [...], 'headingBalancing' => 'dynamic', ...],
     'htmlPolicy' => ['allowedTags' => [...], 'allowedClasses' => false, ...],
     'urlPolicy' => ['linkPattern' => null, 'imagePattern' => null],
     'htmlOutput' => ['indent' => true, 'lineWrap' => 80, ...],
 ]
 ```
 
-**Pozn.:** `allowedSyntax` obsahuje **jen syntaxe z `valid-syntax-keys.json`**. Ostatní povolené syntaxe (uživatelské) se přesouvají do `warnings`. Zprávy jsou vždy anglicky; klient si je překládá podle kódu a parametrů. `config` obsahuje všechny serializovatelné vlastnosti včetně `locales`, `headingBalancing` (řetězec `dynamic`/`fixed`) a `emoticons`; `htmlOutput` všechny kromě `imageBasePath`. Closure a vlastní syntaxe/passy/renderery se nepřenášejí (viz [Konfigurace](configuration.md)).
+**Pozn.:** `allowedSyntax` obsahuje **jen syntaxe z `valid-syntax-keys.json`**. Ostatní povolené syntaxe (uživatelské) se přesouvají do `warnings`. Zprávy jsou vždy anglicky; klient si je překládá podle kódu a parametrů. `config` obsahuje všechny serializovatelné vlastnosti včetně `locales` a `headingBalancing` (řetězec `dynamic`/`fixed`), ale **bez mapy `emoticons`** – ta se nepřenáší a žije v serverovém souboru `texyla-emoticons.json` (viz `loadEmoticons()` níže a [Konfigurace](configuration.md)); `htmlOutput` všechny kromě `imageBasePath`. Closure a vlastní syntaxe/passy/renderery se nepřenášejí (viz [Konfigurace](configuration.md)).
 
 ### `apply(Texy $texy, array $config): array`
 
-Aplikuje konfiguraci na Texy instanci. **Výchozí stav: syntaxe i HTML politika jsou zakázané** (`allowedSyntax` vše `false`, `htmlPolicy` vše `false`) a povolí se jen to, co je v `$config`. Bloky `config`, `urlPolicy` a `htmlOutput` se takto neresetují: klíče, které v nich chybí, si ponechají hodnoty z předané Texy instance (při opakovaném použití téže instance tedy hodnoty z předchozího volání). Validace je jen strukturální; neplatný vzor `urlPolicy` (delší než 1024 bajtů nebo nekompilovatelný) se neaplikuje a ohlásí se jako chyba.
+Aplikuje konfiguraci na Texy instanci. **Výchozí stav: syntaxe i HTML politika jsou zakázané** (`allowedSyntax` vše `false`, `htmlPolicy` vše `false`) a povolí se jen to, co je v `$config`. Bloky `config`, `urlPolicy` a `htmlOutput` se takto neresetují: klíče, které v nich chybí, si ponechají hodnoty z předané Texy instance (při opakovaném použití téže instance tedy hodnoty z předchozího volání). Mapa `emoticons` se z konfigurace neaplikuje vůbec – není přenášeným klíčem a klientem poslaná se ignoruje s varováním jako neznámý klíč; endpoint ji nastavuje ze serverového souboru (viz `loadEmoticons()` níže). Validace je jen strukturální; neplatný vzor `urlPolicy` (delší než 1024 bajtů nebo nekompilovatelný) se neaplikuje a ohlásí se jako chyba.
 
 ```php
 $messages = Texyla\Config::apply($texy, $config);
@@ -115,7 +115,7 @@ $messages = Texyla\Config::apply($texy, $config);
 
 ### `constrain(array $requested, array $server): array`
 
-Protne klientskou konfiguraci se serverovým stropem. Strop má tvar části konfigurace instance – smí obsahovat jen `allowedSyntax`, `config` a `htmlPolicy`, a z `config` jen původních osm klíčů – a může ji jen **zúžit**, nikdy rozšířit. Bloky `urlPolicy` a `htmlOutput` ani nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`, `emoticons`) ve stropu nejsou přípustné (neplatný strop, `InvalidArgumentException`) a strop je nijak neomezuje; nejsou to bezpečnostní hranice. Slouží k tomu, aby hostitelská aplikace určila, co je na jejím serveru přípustné, aniž by to Texyla rozhodovala za ni.
+Protne klientskou konfiguraci se serverovým stropem. Strop má tvar části konfigurace instance – smí obsahovat jen `allowedSyntax`, `config` a `htmlPolicy`, a z `config` jen původních osm klíčů – a může ji jen **zúžit**, nikdy rozšířit. Bloky `urlPolicy` a `htmlOutput` ani nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ve stropu nejsou přípustné (neplatný strop, `InvalidArgumentException`) a strop je nijak neomezuje; nejsou to bezpečnostní hranice. Nepřípustný je ve stropu i klíč `emoticons` – není to přenášený klíč `config` a strop se mapy emotikonů nijak netýká (ta má vlastní serverový soubor, viz `loadEmoticons()` níže). Slouží k tomu, aby hostitelská aplikace určila, co je na jejím serveru přípustné, aniž by to Texyla rozhodovala za ni.
 
 ```php
 $result = Texyla\Config::constrain($clientConfig, $serverConfig);
@@ -171,6 +171,29 @@ Načte serverový strop z `texyla-security.json`. **Není to kaskáda přes vše
 
 **Vrací:** `array<string, mixed>` – serverový strop, nebo `[]` pro žádný strop.
 
+Ve stejném adresáři aplikace leží i druhý serverový soubor, `texyla-emoticons.json` s mapou emotikonů; načítá ho `loadEmoticons()` níže a hledání adresáře je pro oba soubory totožné.
+
+### `loadEmoticons(?string $configDir = null): array`
+
+Načte mapu emotikonů ze serverového souboru `texyla-emoticons.json`. Mapa není součástí přenosu konfigurace (klíč `config.emoticons` se přes textareu nepřenáší a klient ji nemůže ovlivnit); soubor je jedno místo k nastavení sdílené endpointem pro náhled i hostitelskou aplikací pro vlastní render. Hledání je stejné jako u `loadServerConfig()` – **není to kaskáda**, použije se nejvýše jeden adresář aplikace:
+
+- Je-li `$configDir` zadán (i jako prázdný řetězec), konstanta `TEXYLA_CONFIG_DIR` se vůbec nekonzultuje. Existuje-li `$configDir/texyla-emoticons.json`, použije se; jinak (včetně prázdného řetězce) se použije soubor dodávaný s knihovnou.
+- Je-li `$configDir` `null` a konstanta `TEXYLA_CONFIG_DIR` je definovaná, musí být neprázdný řetězec (jinak `\RuntimeException`). Existuje-li v ní `texyla-emoticons.json`, použije se; jinak dodávaný soubor.
+- Bez argumentu i konstanty se použije `Texyla/config/texyla-emoticons.json` dodávaný s knihovnou, s nativní mapou Texy (10 klíčů).
+
+**Tvar souboru:** holá mapa emotikon → náhrada, bez obálky, například `{":-)": "🙂", ";-)": "😉"}`. Klíče i hodnoty musí být řetězce. Prázdná mapa `{}` je legitimní a znamená „žádní smajlíci“. Kořen `[]` místo objektu je neplatný a klíč nesmí být kanonické celé číslo (`"0"`, `"1"`, `"-2"`, …), které by PHP v poli změnilo na int (nekanonické klíče jako `"08"` projdou).
+
+**Výjimky:** Existující, ale neplatný soubor (nečitatelný, špatný JSON, `[]` místo objektu, neřetězcové hodnoty, kanonický číselný klíč) vyhodí `\RuntimeException` a nikdy se tiše nespadne na dodávanou ani prázdnou mapu. V endpointu to znamená HTTP 500.
+
+**Vrací:** `array<string, string>` – mapu emotikonů, případně `[]` pro žádní smajlíci.
+
+**Použití v aplikaci** – tutéž mapu, jakou použije endpoint pro náhled:
+
+```php
+$texy = new Texy\Texy();
+$texy->config->emoticons = Texyla\Config::loadEmoticons();
+```
+
 ### `loadEndpointContentType(): array`
 
 Načte Content-Type hlavičky z `Texyla/config/endpoint-content-type.json`. Chyba načtení nebo neplatná struktura vyhodí `\RuntimeException`; loader kontroluje jen přítomnost klíčů `request` a `response` a to, že jsou řetězce — přesnou hodnotu nevynucuje.
@@ -188,7 +211,7 @@ Načte Content-Type hlavičky z `Texyla/config/endpoint-content-type.json`. Chyb
 
 HTTP endpoint pro AJAX náhled a programové renderování.
 
-### `__construct(RequestBodyReader $input = new PhpInputStream(), ResponseEmitter $output = new PhpResponseEmitter(), RequestContext $context = new PhpRequestContext(), ?array $serverConfig = null)`
+### `__construct(RequestBodyReader $input = new PhpInputStream(), ResponseEmitter $output = new PhpResponseEmitter(), RequestContext $context = new PhpRequestContext(), ?array $serverConfig = null, ?array $emoticons = null)`
 
 Typy parametrů jsou z namespace `Texyla\Http`.
 
@@ -200,8 +223,9 @@ Typy parametrů jsou z namespace `Texyla\Http`.
 | `$output` | `Texyla\Http\ResponseEmitter` | Posílá odpověď (výchozí `Texyla\Http\PhpResponseEmitter`). |
 | `$context` | `Texyla\Http\RequestContext` | HTTP kontext (výchozí `Texyla\Http\PhpRequestContext`). |
 | `$serverConfig` | `?array` | Serverový strop (výchozí `null` → načte se z `texyla-security.json`). |
+| `$emoticons` | `?array` | Mapa emotikonů `array<string, string>` (výchozí `null` → načte se z `texyla-emoticons.json`). |
 
-**Pozn.:** `$serverConfig` má přednost před souborem. `[]` znamená „žádný strop“.
+**Pozn.:** `$serverConfig` i `$emoticons` mají přednost před svým souborem a chovají se symetricky. U `$serverConfig` znamená `[]` „žádný strop“, u `$emoticons` znamená `[]` „žádní smajlíci“.
 
 ### `handle(): void`
 
@@ -213,11 +237,11 @@ Zpracuje **HTTP požadavek** a pošle JSON odpověď. Volá se **jen z HTTP skri
 3. Zkontroluje Content-Type proti hodnotě `request` z `endpoint-content-type.json` → `415` při jiném.
 4. Přečte vstup (max `TEXYLA_MAX_REQUEST_SIZE` bajtů) → `413` při překročení.
 5. Zparsuje JSON a zkontroluje základní požadavek včetně verze kontraktu (2) → `400` při chybě. Samostatný limit délky textu neexistuje; velikost hlídá jen limit těla.
-6. Zrenderuje text přes Texy 4 a pošle JSON odpověď (viz `json-contract.md`); neprázdné `messages.error` znamená HTTP `422`, samotná varování `200`.
+6. Zrenderuje text přes Texy 4 – mapu emotikonů přitom bere z parametru `$emoticons`, jinak ze serverového souboru `texyla-emoticons.json` (neplatný existující soubor znamená HTTP `500`, nikdy tichý fallback) – a pošle JSON odpověď (viz `json-contract.md`); neprázdné `messages.error` znamená HTTP `422`, samotná varování `200`.
 
 **Pozn.:** `handle()` čte `php://input`, kontroluje `$_SERVER` a posílá hlavičky. **Nevolejte ho z PHP aplikace** — k tomu slouží `render()`.
 
-### `render(string $text, array $texyConfig, ?array $serverConfig = null): string`
+### `render(string $text, array $texyConfig, ?array $serverConfig = null, ?array $emoticons = null): string`
 
 Veřejná metoda pro **server-side render** se stejnou konfigurací, jakou používá náhled. Volá se z **PHP aplikace** (mimo HTTP kontext).
 
@@ -231,8 +255,9 @@ $html = (new Texyla\Endpoint())->render($text, $config, $jinyStrop); // vlastní
 **Pozn.:**
 - `render()` nepoužívá HTTP — bere text a konfiguraci, vrací HTML.
 - Třetí parametr `$serverConfig` má přednost před konstruktorem i souborem: `[]` strop pro toto volání vypne, `null` použije strop z konstruktoru, případně ze souboru.
+- Čtvrtý parametr `$emoticons` se chová symetricky pro mapu emotikonů: předaná mapa má přednost před konstruktorem i souborem, `[]` pro toto volání znamená žádní smajlíci a `null` použije mapu z konstruktoru, případně ze souboru `texyla-emoticons.json`.
 - Nekontroluje bezpečnostní konstanty ani limity velikosti vstupu — ty platí jen pro `handle()`.
-- Zprávy z omezení stropem i z aplikace konfigurace zahazuje; vrací jen HTML. Výjimky (neplatný strop, rozbitý soubor stropu, chyba Texy) probublají volajícímu.
+- Zprávy z omezení stropem i z aplikace konfigurace zahazuje; vrací jen HTML. Výjimky (neplatný strop, rozbitý soubor stropu nebo emotikonů, chyba Texy) probublají volajícímu.
 - Prázdný text (i jen bílé znaky) vrací prázdné HTML bez spuštění Texy.
 
 ## Umístění souborů
@@ -258,6 +283,8 @@ Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitels
 
 Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`; přesná pravidla výběru souboru, tvaru `{}` vs. `[]` a výjimek popisuje sekce `loadServerConfig()` výše. Stručně: adresář aplikace se určí buď argumentem, nebo konstantou `TEXYLA_CONFIG_DIR` (ne obojím po sobě); když v něm soubor chybí, použije se dodávaný; když existuje a je rozbitý, Endpoint vrátí HTTP 500 – bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
 
+Ve stejném adresáři leží i `texyla-emoticons.json` s mapou emotikonů (holá mapa `{":-)": "🙂", ...}`, dodávaný soubor obsahuje nativní mapu Texy). Není to součást stropu ani přenosu konfigurace: strop se emotikonů netýká a klíč `emoticons` v něm není přípustný. Mapu načítá `Texyla\Config::loadEmoticons(?string $configDir = null)` se stejným hledáním adresáře; chybějící soubor znamená dodávanou mapu, prázdná mapa `{}` žádní smajlíci a neplatný existující soubor `RuntimeException`, v endpointu HTTP 500, bez tichého fallbacku. Aplikace si tutéž mapu načte přes `loadEmoticons()` pro vlastní render, takže náhled i render sdílejí jedno místo k nastavení. Podrobnosti viz sekce `loadEmoticons()` výše a [Bezpečnost](security.md).
+
 **Příklad `texyla-security.json`:**
 
 ```json
@@ -279,7 +306,7 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formáto
 - Strop může jen **zúžit**, nikdy rozšířit (průnik, ne sloučení).
 - Co strop nezmíní, zůstává na klientovi.
 - Klíč `allowedSyntax` nebo podklíč `htmlPolicy`, který klient vůbec neposlal, se stropem nedoplňuje ani nevaruje.
-- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně. Strop smí vynutit jen původních osm klíčů `config`; `urlPolicy`, `htmlOutput` a nové klíče `config` ve stropu jsou neplatné.
+- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně. Strop smí vynutit jen původních osm klíčů `config`; `urlPolicy`, `htmlOutput`, nové klíče `config` i `emoticons` ve stropu jsou neplatné.
 - Varování vznikají jen pro skutečně odebrané syntaxe a změněné hodnoty; vynucení vynechaného klíče `config` je tiché (podrobně v sekci `constrain()`).
 - Neplatný strop je chyba nasazení: strukturální chyba souboru `RuntimeException`, neplatné hodnoty `InvalidArgumentException` z `constrain()` — obojí v endpointu HTTP 500.
 
@@ -290,6 +317,8 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formáto
 (new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
 (new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop
+(new Texyla\Endpoint(emoticons: []))->handle();            // žádní smajlíci
+(new Texyla\Endpoint(emoticons: [':-)' => '🙂']))->handle(); // vlastní mapa emotikonů
 
 // Programové volání (PHP aplikace)
 $html = (new Texyla\Endpoint())->render($text, $config);                        // strop z texyla-security.json

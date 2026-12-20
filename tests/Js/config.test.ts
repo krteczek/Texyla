@@ -24,7 +24,6 @@ const VALID_CONFIG = {
     headingBalancing: 'dynamic',
     headingMoreMeansHigher: true,
     locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
-    emoticons: {},
   },
   htmlPolicy: {
     allowedTags: false,
@@ -289,11 +288,9 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
   it('prázdné mapy jako [] projdou', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,
-      config: { ...VALID_CONFIG.config, emoticons: [] },
       htmlOutput: { ...VALID_CONFIG.htmlOutput, phraseTags: [] },
     });
     const cfg = readConfigFromTextarea(makeTextarea(raw));
-    expect(cfg.config.emoticons).toEqual({});
     expect(cfg.htmlOutput.phraseTags).toEqual({});
   });
   it('headingTop mimo 1–6 → throw (jako PHP)', () => {
@@ -387,44 +384,145 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
       .toThrow(/allowedClasses/);
   });
 
-  it('číselný klíč emoticons → throw (jako PHP)', () => {
+  it('emoticons v configu se ignoruje (mapa je serverová)', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,
-      config: { ...VALID_CONFIG.config, emoticons: { 0: 'x' } },
+      config: { ...VALID_CONFIG.config, emoticons: { ':-)': '★' } },
     });
-    expect(() => readConfigFromTextarea(makeTextarea(raw)))
-      .toThrow(/emoticons/);
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.config).not.toHaveProperty('emoticons');
   });
 
-  it('klíče emoticons, které PHP nemění na int, projdou', () => {
+  it('neplatný název značky v htmlOutput → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, figureTag: 'div><script' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /figureTag/,
+    );
+  });
+
+  it('neplatné headingBalancing → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingBalancing: 'sideways' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /headingBalancing/,
+    );
+  });
+
+  it('neplatný tvar locales → throw', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,
       config: {
         ...VALID_CONFIG.config,
-        emoticons: { '08': '🙂', '007': '★', '-0': '●', '+1': '▲' },
+        locales: { cs: { quotes: ['„', '“'] } },
       },
     });
-    const cfg = readConfigFromTextarea(makeTextarea(raw));
-    expect(cfg.config.emoticons).toEqual({
-      '08': '🙂',
-      '007': '★',
-      '-0': '●',
-      '+1': '▲',
-    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /locales/,
+    );
   });
 
-  it('kanonické celočíselné klíče emoticons → throw (jako PHP)', () => {
-    for (const key of ['0', '123', '-123']) {
-      const raw = JSON.stringify({
-        ...VALID_CONFIG,
-        config: {
-          ...VALID_CONFIG.config,
-          emoticons: { [key]: 'x' },
-        },
-      });
-      expect(() => readConfigFromTextarea(makeTextarea(raw)))
-        .toThrow(/emoticons/);
-    }
+  it('prázdné mapy jako [] projdou', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, phraseTags: [] },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.htmlOutput.phraseTags).toEqual({});
+  });
+  it('headingTop mimo 1–6 → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingTop: 9 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/headingTop/);
+  });
+
+  it('locale mimo mapu locales → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, locale: 'xx' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/locale/);
+  });
+
+  it('záporné hyphenationWordLimit a baseIndent → throw (jako PHP)', () => {
+    const raw1 = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw1)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const raw2 = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw2)))
+      .toThrow(/baseIndent/);
+  });
+
+  it('baseIndent nad 100 → throw, 100 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 101 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/baseIndent/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 100 },
+    });
+    expect(readConfigFromTextarea(makeTextarea(atMax)).htmlOutput.baseIndent)
+      .toBe(100);
+  });
+
+  it('hyphenationWordLimit nad 65535 → throw, 65535 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65536 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65535 },
+    });
+    expect(
+      readConfigFromTextarea(makeTextarea(atMax)).config.hyphenationWordLimit,
+    ).toBe(65535);
+  });
+
+  it('lineWrap nad bezpečným celým číslem → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: {
+        ...VALID_CONFIG.htmlOutput,
+        lineWrap: Number.MAX_SAFE_INTEGER + 1,
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/lineWrap/);
+  });
+
+  it('objekt s číselným klíčem není seznam → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedClasses: { 0: 'notice' },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedClasses/);
   });
 
   it('neplatný název značky v allowedTags → throw (jako PHP)', () => {

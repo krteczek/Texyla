@@ -10,7 +10,9 @@ use Texy\Texy;
  * Extrakce serializovatelné konfigurace z Texy instance (pro atributy textarey).
 
  * Nepřenáší se `htmlOutput.imageBasePath` (cesta na serverovém disku),
- * closure (`config.linkResolver` a spol., renderery) ani vlastní syntaxe.
+ * `config.emoticons` (mapa žije v serverovém souboru
+ * texyla-emoticons.json, viz Config::loadEmoticons()), closure
+ * (`config.linkResolver` a spol., renderery) ani vlastní syntaxe.
  *
  * Interní třída. Veřejné rozhraní je fasáda {@see Config}.
  *
@@ -52,7 +54,6 @@ final class ConfigExtractor
                 'headingBalancing' => strtolower($texy->config->headingBalancing->name),
                 'headingMoreMeansHigher' => $texy->config->headingMoreMeansHigher,
                 'mergeLines' => $texy->config->mergeLines,
-                'emoticons' => self::ensureObject($texy->config->emoticons),
             ],
             'htmlPolicy' => [
                 'allowedTags' => self::ensureObject($texy->htmlPolicy->allowedTags),

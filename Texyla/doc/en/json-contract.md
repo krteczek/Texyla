@@ -26,13 +26,13 @@ Communication between the JavaScript part of Texyla and the PHP Endpoint takes p
 
 **Note:** `texyConfig` corresponds to the configuration passed to a specific editor instance via `data-texyla-config` (the output of `Config::toJson()`). Each editor can have its own configuration.
 
-**Note:** `warnings` are not part of the request — they are only output from `Config::extract()` for editor initialization. The byte-counter limit (`data-texyla-max-bytes`) is not sent either; it is purely client-side (see [Editor](editor.md)).
+**Note:** `warnings` are not part of the request — they are only output from `Config::extract()` for editor initialization. The byte-counter limit (`data-texyla-max-bytes`) is not sent either; it is purely client-side (see [Editor](editor.md)). Nor is the emoticon map part of the request: the `config.emoticons` key is not transferred and the endpoint takes the map from the server file `texyla-emoticons.json` (see [Configuration](configuration.md)), so the client cannot influence it.
 
 **Note:** Extra top-level fields of the request are silently ignored.
 
 **Errors:** A missing `texyConfig`, invalid JSON, an invalid basic request format, or an unsupported contract version mean HTTP 400. Missing `text` is not an error by itself (it is treated as an empty string). An explicit `text: null` is an error (HTTP 400).
 
-`texyConfig` must be an object: `[]`, `null`, a string, or a missing field are rejected with HTTP 400, the `INVALID_REQUEST` code, and `params.reason` equal to `texy_config_not_object`. Nested `"config": []`, `"htmlPolicy": []`, `"urlPolicy": []`, and `"htmlOutput": []`, by contrast, are accepted as an empty object.
+`texyConfig` must be an object: `[]`, `null`, a string, or a missing field are rejected with HTTP 400, the `INVALID_REQUEST` code, and `params.reason` equal to `texy_config_not_object`. The main blocks `"config"`, `"htmlPolicy"`, `"urlPolicy"`, and `"htmlOutput"` must be objects too: an empty `[]` is rejected for them, as in JS (HTTP 422), while an empty object `{}` is valid.
 
 **Content-Type:** The request must have `Content-Type: application/json; charset=utf-8` (exactly). A different Content-Type → HTTP 415.
 
@@ -179,7 +179,7 @@ The Endpoint sends these headers:
 
 Empty or missing `text` is treated as an empty string. In that case, the Endpoint **does not run Texy** and returns HTTP 200, `success: true`, and `html: ""`.
 
-**Note:** Empty text (even whitespace only) **skips configuration validation** — `Config::apply()` is not called. Before that, however, all other checks run: the security constants, the method, the Content-Type, the limits, request parsing, and loading the server ceiling. Whitespace that does not fit in the request-body limit therefore ends with HTTP 413, and a broken ceiling file with HTTP 500, even for empty text.
+**Note:** Empty text (even whitespace only) **skips configuration validation** — `Config::apply()` is not called. Before that, however, all other checks run: the security constants, the method, the Content-Type, the limits, request parsing, and loading the server ceiling and the emoticon map. Whitespace that does not fit in the request-body limit therefore ends with HTTP 413, and a broken ceiling or emoticons file with HTTP 500, even for empty text.
 
 ## Exceeding the limit
 
@@ -264,7 +264,7 @@ These codes go into `messages.warning`. Warnings alone do not change the status 
 
 | Code | Meaning |
 |---|---|
-| `INTERNAL_ERROR` | Unexpected internal Endpoint error, including a missing or invalid security configuration and a broken server ceiling. |
+| `INTERNAL_ERROR` | Unexpected internal Endpoint error, including a missing or invalid security configuration, a broken server ceiling, and an invalid emoticons file. |
 
 **Note:** Messages intended for the client must not contain internal details, exception text, server paths, or a stack trace.
 

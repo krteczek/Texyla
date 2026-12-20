@@ -17,13 +17,19 @@ final class Endpoint
     private const CONTRACT_VERSION = 2;
 
     /**
-     * @param array<string, mixed>|null $serverConfig
+     * @param array<string, mixed>|null $serverConfig Serverový strop;
+     *                                                 null = načíst
+     *                                                 z texyla-security.json.
+     * @param array<string, string>|null $emoticons Mapa emotikonů;
+     *                                               null = načíst
+     *                                               z texyla-emoticons.json.
      */
     public function __construct(
         private readonly RequestBodyReader $input = new PhpInputStream(),
         private readonly ResponseEmitter $output = new PhpResponseEmitter(),
         private readonly RequestContext $context = new PhpRequestContext(),
         private ?array $serverConfig = null,
+        private ?array $emoticons = null,
     ) {
     }
 
@@ -74,6 +80,7 @@ final class Endpoint
                 $request->text,
                 $request->texyConfig,
                 $this->getServerConfig(),
+                $this->getEmoticons(),
                 $messages,
             );
 
@@ -96,18 +103,20 @@ final class Endpoint
      *
      * @param array<string, mixed> $texyConfig
      * @param array<string, mixed>|null $serverConfig
-     *
+     * @param array<string, string>|null $emoticons
      */
     public function render(
         string $text,
         array $texyConfig,
         ?array $serverConfig = null,
+        ?array $emoticons = null,
     ): string {
         $messages = ['error' => [], 'warning' => []];
         return $this->renderWithMessages(
             $text,
             $texyConfig,
             $serverConfig ?? $this->getServerConfig(),
+            $emoticons ?? $this->getEmoticons(),
             $messages,
         );
     }
@@ -115,6 +124,7 @@ final class Endpoint
     /**
      * @param array<string, mixed> $texyConfig
      * @param array<string, mixed>|null $serverConfig
+     * @param array<string, string> $emoticons
      * @param array{
      *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
      *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
@@ -124,6 +134,7 @@ final class Endpoint
         string $text,
         array $texyConfig,
         ?array $serverConfig,
+        array $emoticons,
         array &$messages,
     ): string {
         if (trim($text) === '') {
@@ -142,6 +153,10 @@ final class Endpoint
         }
 
         $applied = Config::apply($texy, $texyConfig);
+
+        // Mapa emotikonů je serverová, ne klientská: nastaví se až po
+        // aplikaci klientské konfigurace a klient ji nemůže změnit.
+        $texy->config->emoticons = $emoticons;
 
         foreach ($applied['error'] as $error) {
             $messages['error'][] = $error;
@@ -291,6 +306,17 @@ final class Endpoint
             $this->serverConfig = Config::loadServerConfig();
         }
         return $this->serverConfig;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getEmoticons(): array
+    {
+        if ($this->emoticons === null) {
+            $this->emoticons = Config::loadEmoticons();
+        }
+        return $this->emoticons;
     }
 
 }

@@ -41,6 +41,7 @@ final class ConfigTransferTest extends TestCase
         $texy->config->headingBalancing = HeadingBalancing::Fixed;
         $texy->config->headingMoreMeansHigher = false;
         $texy->config->mergeLines = false;
+        // emoticons se nepřenáší: mapa žije v texyla-emoticons.json.
         $texy->config->emoticons = [':-)' => '🙂', '(vlastni)' => '★'];
 
         $texy->htmlPolicy->allowedTags = ['div' => ['class'], 'span' => true];
@@ -128,7 +129,7 @@ final class ConfigTransferTest extends TestCase
                 'typography', 'locale', 'locales', 'hyphenation',
                 'hyphenationWordLimit', 'headingTop', 'headingIds',
                 'headingIdPrefix', 'headingBalancing',
-                'headingMoreMeansHigher', 'mergeLines', 'emoticons',
+                'headingMoreMeansHigher', 'mergeLines',
             ],
             array_keys($config['config']),
         );
@@ -172,7 +173,8 @@ final class ConfigTransferTest extends TestCase
         self::assertSame($original->config->headingBalancing, $restored->config->headingBalancing);
         self::assertSame($original->config->headingMoreMeansHigher, $restored->config->headingMoreMeansHigher);
         self::assertSame($original->config->mergeLines, $restored->config->mergeLines);
-        self::assertSame($original->config->emoticons, $restored->config->emoticons);
+        // Mapa emotikonů se nepřenáší, obnovená instance má výchozí.
+        self::assertSame((new Texy())->config->emoticons, $restored->config->emoticons);
 
         self::assertSame($original->htmlPolicy->allowedTags, $restored->htmlPolicy->allowedTags);
         self::assertSame($original->htmlPolicy->allowedClasses, $restored->htmlPolicy->allowedClasses);
@@ -207,7 +209,6 @@ final class ConfigTransferTest extends TestCase
         $texy = new Texy();
         $texy->config->typography = false;
         $texy->config->headingIdPrefix = '';
-        $texy->config->emoticons = [];
         $texy->urlPolicy->linkPattern = null;
         $texy->urlPolicy->imagePattern = null;
         $texy->htmlOutput->indent = false;
@@ -227,7 +228,6 @@ final class ConfigTransferTest extends TestCase
         self::assertSame([], $messages['error']);
         self::assertFalse($restored->config->typography);
         self::assertSame('', $restored->config->headingIdPrefix);
-        self::assertSame([], $restored->config->emoticons);
         self::assertNull($restored->urlPolicy->linkPattern);
         self::assertNull($restored->urlPolicy->imagePattern);
         self::assertFalse($restored->htmlOutput->indent);
@@ -272,7 +272,12 @@ final class ConfigTransferTest extends TestCase
         }
         $original->config->headingIds = extension_loaded('intl');
         $config = $this->transferredConfig($original);
-        $endpoint = new Endpoint(serverConfig: []);
+        // Mapa emotikonů se nepřenáší; endpoint ji dostane ze serveru
+        // (tady injekcí téže mapy, jakou má originál).
+        $endpoint = new Endpoint(
+            serverConfig: [],
+            emoticons: $original->config->emoticons,
+        );
 
         $corpus = [
             // Nadpisy: headingTop, headingIds, prefix, balancing, moreMeansHigher.
@@ -282,7 +287,7 @@ final class ConfigTransferTest extends TestCase
             '"uvozovky" a slovo a další -- pomlčka',
             // Dělení slov a mergeLines=false.
             "dlouheslovo a další text\nnový řádek téhož odstavce",
-            // Emotikony z vlastní mapy.
+            // Emotikony ze serverové mapy.
             'Ahoj :-) a (vlastni)',
             // Odkazy: urlPolicy, linkBaseUrl, linkNoFollow, shortenUrls=false.
             '"relativní":/cesta a "telefon":tel:123 a "špatný":javascript:alert(1) a https://example.com/velmi/dlouha/cesta/k/souboru.html a mail@example.com',
@@ -396,12 +401,11 @@ final class ConfigTransferTest extends TestCase
             'config' => [
                 'headingBalancing' => 'sideways',
                 'headingMoreMeansHigher' => 'yes',
-                'emoticons' => [':-)' => 42],
                 'locales' => ['xx' => ['quotes' => ['«', '»']]],
             ],
         ]);
 
-        self::assertCount(4, $messages['error']);
+        self::assertCount(3, $messages['error']);
         foreach ($messages['error'] as $error) {
             self::assertSame('INVALID_TEXY_CONFIG_VALUE', $error['code']);
         }

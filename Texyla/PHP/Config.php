@@ -54,6 +54,34 @@ final class Config
     }
 
     /**
+     * Načte mapu emotikonů sdílenou endpointem a hostitelskou aplikací.
+     *
+     * Pořadí hledání:
+     *  1. `$configDir/texyla-emoticons.json` (adresář mimo balíček),
+     *  2. `TEXYLA_CONFIG_DIR/texyla-emoticons.json`, je-li konstanta definovaná,
+     *  3. `Texyla/config/texyla-emoticons.json` (nativní mapa Texy).
+     *
+     * Soubor je holá mapa zkratka → náhrada a je jediným místem, kde se
+     * mapa nastavuje: endpoint ji použije pro náhled a hostitelská
+     * aplikace tutéž mapu pro vlastní renderování, takže se náhled
+     * nemůže rozejít s výsledkem. Přes textareu se mapa nepřenáší.
+     *
+     * Když soubor v adresáři aplikace neexistuje, použije se dodávaný.
+     * Když existuje, ale je neplatný, vyhodí se výjimka. Prázdná mapa
+     * `{}` znamená žádné emotikony.
+     *
+     * @param string|null $configDir Adresář s konfigurací aplikace.
+     *
+     * @return array<string, string>
+     *
+     * @throws \RuntimeException při chybě načtení nebo neplatné struktuře
+     */
+    public static function loadEmoticons(?string $configDir = null): array
+    {
+        return ConfigLoader::loadEmoticons($configDir);
+    }
+
+    /**
      * Načte Content-Type hlavičky pro endpoint.
      *
      * @return array{request: string, response: string}

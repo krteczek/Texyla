@@ -26,13 +26,13 @@ Komunikace mezi JavaScriptovou částí Texyly a PHP Endpointem probíhá přes 
 
 **Pozn.:** `texyConfig` odpovídá konfiguraci předané konkrétní instanci editoru prostřednictvím `data-texyla-config` (výstup `Config::toJson()`). Každý editor může mít vlastní konfiguraci.
 
-**Pozn.:** `warnings` nejsou součástí requestu — jsou jen výstup `Config::extract()` pro inicializaci editoru. Stejně tak se neposílá limit počítadla bajtů (`data-texyla-max-bytes`); ten je čistě klientský (viz [Editor](editor.md)).
+**Pozn.:** `warnings` nejsou součástí requestu — jsou jen výstup `Config::extract()` pro inicializaci editoru. Stejně tak se neposílá limit počítadla bajtů (`data-texyla-max-bytes`); ten je čistě klientský (viz [Editor](editor.md)). Ani mapa emotikonů součástí requestu není: klíč `config.emoticons` se nepřenáší a endpoint mapu bere ze serverového souboru `texyla-emoticons.json` (viz [Konfigurace](configuration.md)), takže ji klient nemůže ovlivnit.
 
 **Pozn.:** Nadbytečná pole na nejvyšší úrovni požadavku se tiše ignorují.
 
 **Chyby:** Chybějící `texyConfig`, chybný JSON, neplatný základní formát požadavku nebo nepodporovaná verze kontraktu znamenají HTTP 400. Chybějící `text` samo o sobě chybou není (bere se jako prázdný řetězec). Explicitní `text: null` je chyba (HTTP 400).
 
-`texyConfig` musí být objekt: `[]`, `null`, řetězec ani chybějící pole se odmítnou s HTTP 400, kódem `INVALID_REQUEST` a `params.reason` rovným `texy_config_not_object`. Vnořené `"config": []`, `"htmlPolicy": []`, `"urlPolicy": []` a `"htmlOutput": []` se naproti tomu přijímají jako prázdný objekt.
+`texyConfig` musí být objekt: `[]`, `null`, řetězec ani chybějící pole se odmítnou s HTTP 400, kódem `INVALID_REQUEST` a `params.reason` rovným `texy_config_not_object`. Hlavní bloky `"config"`, `"htmlPolicy"`, `"urlPolicy"` a `"htmlOutput"` musí být také objekty: prázdné `[]` se u nich odmítá jako v JS (HTTP 422), prázdný objekt `{}` je platný.
 
 **Content-Type:** Požadavek musí mít `Content-Type: application/json; charset=utf-8` (přesně). Jiný Content-Type → HTTP 415.
 
@@ -179,7 +179,7 @@ Endpoint posílá tyto hlavičky:
 
 Prázdný nebo chybějící `text` se považuje za prázdný řetězec. Endpoint v takovém případě **Texy nespouští** a vrací HTTP 200, `success: true` a `html: ""`.
 
-**Pozn.:** Prázdný text (i jen bílé znaky) **přeskočí validaci konfigurace** — `Config::apply()` se nezavolá. Předtím ale proběhnou všechny ostatní kontroly: bezpečnostní konstanty, metoda, Content-Type, limity, parsování požadavku i načtení serverového stropu. Whitespace, který se nevejde do limitu těla požadavku, tedy skončí HTTP 413 a rozbitý soubor stropu HTTP 500 i pro prázdný text.
+**Pozn.:** Prázdný text (i jen bílé znaky) **přeskočí validaci konfigurace** — `Config::apply()` se nezavolá. Předtím ale proběhnou všechny ostatní kontroly: bezpečnostní konstanty, metoda, Content-Type, limity, parsování požadavku i načtení serverového stropu a mapy emotikonů. Whitespace, který se nevejde do limitu těla požadavku, tedy skončí HTTP 413 a rozbitý soubor stropu i emotikonů HTTP 500 i pro prázdný text.
 
 ## Překročení limitu
 
@@ -264,7 +264,7 @@ Tyto kódy jdou do `messages.warning`. Samotná varování status nemění — o
 
 | Kód | Význam |
 |---|---|
-| `INTERNAL_ERROR` | Neočekávaná interní chyba Endpointu, včetně chybějící nebo neplatné bezpečnostní konfigurace a rozbitého serverového stropu. |
+| `INTERNAL_ERROR` | Neočekávaná interní chyba Endpointu, včetně chybějící nebo neplatné bezpečnostní konfigurace, rozbitého serverového stropu a neplatného souboru emotikonů. |
 
 **Pozn.:** Zprávy určené klientovi nesmějí obsahovat interní podrobnosti, text výjimky, cesty na serveru ani stack trace.
 

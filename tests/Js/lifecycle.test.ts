@@ -25,7 +25,6 @@ const VALID_CONFIG = {
     headingBalancing: 'dynamic',
     headingMoreMeansHigher: true,
     locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
-    emoticons: {},
   },
   htmlPolicy: {
     allowedTags: false,

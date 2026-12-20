@@ -4,7 +4,7 @@
 
 HTTP endpoint for the AJAX preview.
 
-### `__construct(RequestBodyReader $input = new PhpInputStream(), ResponseEmitter $output = new PhpResponseEmitter(), RequestContext $context = new PhpRequestContext(), ?array $serverConfig = null)`
+### `__construct(RequestBodyReader $input = new PhpInputStream(), ResponseEmitter $output = new PhpResponseEmitter(), RequestContext $context = new PhpRequestContext(), ?array $serverConfig = null, ?array $emoticons = null)`
 
 All parameters are optional (the defaults read PHP's input and emit the response directly). The fourth parameter, `serverConfig`, is the **server ceiling**, in the same shape as the instance
 configuration:
@@ -13,16 +13,26 @@ configuration:
 - `[]` — no ceiling; exactly what the client sends applies,
 - an array — a custom ceiling for this endpoint.
 
+The fifth parameter, `emoticons`, is the **emoticon map** (`array<string, string>`, for example `[':-)' => '🙂']`) and behaves symmetrically to the ceiling:
+
+- `null` (default) — the map from `texyla-emoticons.json` is used (looked up in the same directory as `texyla-security.json`: from `TEXYLA_CONFIG_DIR`, otherwise in the package; the bundled file contains Texy's native map),
+- `[]` — no emoticons,
+- an array — a custom map for this endpoint.
+
+The emoticon map is not part of the configuration transfer: the client does not send it and cannot influence it. The application loads the same map for its own rendering through `Texyla\Config::loadEmoticons()` (see [Configuration](configuration.md) and [Security](security.md)).
+
 ```php
 (new Texyla\Endpoint())->handle();                            // ceiling from texyla-security.json
 (new Texyla\Endpoint(serverConfig: []))->handle();            // no ceiling
 (new Texyla\Endpoint(serverConfig: $customCeiling))->handle(); // custom ceiling
+(new Texyla\Endpoint(emoticons: []))->handle();               // no emoticons
+(new Texyla\Endpoint(emoticons: $customMap))->handle();       // custom emoticon map
 ```
 
 These snippets do not by themselves form a complete endpoint: they assume the Composer autoloader has been loaded and, for `handle()`, that the required constants are defined (see below).
 
 The ceiling can only narrow the configuration; anything it restricts is reported as a
-warning. The ceiling may contain only `allowedSyntax`, `config` (from it only the original eight keys), and `htmlPolicy`; it cannot enforce the new `urlPolicy` and `htmlOutput` blocks or the new `config` keys (see [Configuration](configuration.md)). For details see [Security](security.md).
+warning. The ceiling may contain only `allowedSyntax`, `config` (from it only the original eight keys), and `htmlPolicy`; it cannot enforce the new `urlPolicy` and `htmlOutput` blocks or the new `config` keys, and the `emoticons` key is not admissible in it – the ceiling does not concern the emoticon map (see [Configuration](configuration.md)). For details see [Security](security.md).
 
 ### `handle(): void`
 
@@ -50,7 +60,7 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 The former `TEXYLA_MAX_INPUT_LENGTH` constant is not used since contract version 2: the endpoint neither requires nor reads it. An older generated endpoint that still defines it keeps working unchanged; the extra definition is harmless and can be removed. The user-facing limit (the database field size) belongs on the textarea for the byte counter, not in the endpoint (see [Editor](editor.md)).
 
-The optional `TEXYLA_CONFIG_DIR` constant sets the directory containing `texyla-security.json`; if defined, it must be a non-empty string.
+The optional `TEXYLA_CONFIG_DIR` constant sets the directory containing the server files `texyla-security.json` (the ceiling) and `texyla-emoticons.json` (the emoticon map); if defined, it must be a non-empty string. If either file is missing in the directory, the bundled one from the package is used; an existing but invalid file means HTTP 500, never a silent fallback.
 
 **Behaviour:**
 
@@ -59,16 +69,16 @@ The optional `TEXYLA_CONFIG_DIR` constant sets the directory containing `texyla-
 - Reads JSON from `php://input` (max `TEXYLA_MAX_REQUEST_SIZE` bytes).
 - Validates the basic request, including the contract version (2).
 - Intersects the configuration with the server ceiling (`Config::constrain()`).
-- Applies the configuration (`Config::apply()`).
+- Applies the configuration (`Config::apply()`) and sets the emoticon map from the `$emoticons` parameter, otherwise from the `texyla-emoticons.json` file.
 - Renders the text through Texy 4.
 - Returns a JSON response (see `json-contract.md`).
 
 `handle()` catches errors arising while processing the request and converts them into a JSON response instead of passing an exception to the caller.
 
-### `render(string $text, array $texyConfig, ?array $serverConfig = null): string`
+### `render(string $text, array $texyConfig, ?array $serverConfig = null, ?array $emoticons = null): string`
 
 A public method for server-side rendering with the same configuration that the
-preview uses. With the same configuration and the same effective ceiling, the result matches the preview within the scope of the transferable configuration (see [Configuration](configuration.md)); if you disable the ceiling for the call with the `[]` parameter, the result may differ from the preview. Server-only items (`imageBasePath`, closures), which are not transferred to the preview, are not seen by `render()` either, just as at the endpoint – if you render directly with your own Texy instance that has them, the result may differ from the preview.
+preview uses. With the same configuration and the same effective ceiling, the result matches the preview within the scope of the transferable configuration (see [Configuration](configuration.md)), and it takes the emoticon map from the same server file as the preview; if you disable the ceiling for the call with the `[]` parameter, the result may differ from the preview. Server-only items (`imageBasePath`, closures), which are not transferred to the preview, are not seen by `render()` either, just as at the endpoint – if you render directly with your own Texy instance that has them, the result may differ from the preview.
 
 The third parameter sets the ceiling for this call only:
 
@@ -76,9 +86,16 @@ The third parameter sets the ceiling for this call only:
 - `[]` — no ceiling for this call, even if the constructor or the file defines one; an empty array therefore does not mean "a ceiling that allows nothing", but disables the ceiling,
 - a non-empty array — this ceiling is used for this call instead of the one from the constructor or the file.
 
+The fourth parameter sets the emoticon map for this call only, symmetrically to the ceiling:
+
+- `null` (default) — the endpoint's map from the constructor is used; if that is `null` too, the map is loaded from `texyla-emoticons.json`,
+- `[]` — no emoticons for this call, even if the constructor or the file defines a map,
+- a non-empty array — this map is used for this call instead of the one from the constructor or the file.
+
 ```php
 $html = (new Texyla\Endpoint())->render($text, $texyConfig);
 $html = (new Texyla\Endpoint())->render($text, $texyConfig, []); // no ceiling
+$html = (new Texyla\Endpoint())->render($text, $texyConfig, null, []); // no emoticons for this call only
 ```
 
 Unlike `handle()`, the `render()` method:
@@ -87,13 +104,13 @@ Unlike `handle()`, the `render()` method:
 - **discards the messages from `Config::constrain()` and `Config::apply()`**: warnings about ceiling restrictions and errors and warnings about invalid configuration items are not returned, logged, or thrown as an exception. Invalid configuration items are ignored and rendering continues with the valid, or safe default, values; the return value gives no indication that the configuration was changed,
 - does not convert errors into a JSON response, but passes them to the caller as exceptions (see below).
 
-**Note:** Empty text, and text consisting only of whitespace, returns empty HTML without running Texy and without applying the configuration. If the ceiling is `null` in the constructor as well, however, loading the ceiling from the file happens before this check, so a broken ceiling file throws an exception even for empty text.
+**Note:** Empty text, and text consisting only of whitespace, returns empty HTML without running Texy and without applying the configuration. If the ceiling, or the emoticon map, is `null` in the constructor as well, however, loading the respective file happens before this check, so a broken ceiling or emoticons file throws an exception even for empty text.
 
 **Exceptions:**
 
 - `Texyla\EndpointException` with the code `TEXY_INVALID_INPUT` or `TEXY_ERROR` if Texy rejects processing the text; Texy's original message is available via `getInternalMessage()`,
 - `\InvalidArgumentException` if the effective server ceiling is invalid (unknown keys, invalid shapes or values),
-- `\RuntimeException` if the ceiling cannot be loaded from the file (an invalid `TEXYLA_CONFIG_DIR`, an unreadable or invalid `texyla-security.json`) or the registry of valid syntaxes cannot be loaded,
+- `\RuntimeException` if the ceiling or the emoticon map cannot be loaded from its file (an invalid `TEXYLA_CONFIG_DIR`, an unreadable or invalid `texyla-security.json` or `texyla-emoticons.json`) or the registry of valid syntaxes cannot be loaded,
 - other exceptions from Texy and configuration loading are passed to the caller unwrapped.
 
 ## Placement

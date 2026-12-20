@@ -152,8 +152,115 @@ final class ConfigTest extends TestCase
         }
     }
 
-    private function makeTempConfigDir(?string $contents): string
+    public function testLoadEmoticonsReturnsBundledNativeMap(): void
     {
+        // Dodávaný soubor kopíruje nativní mapu Texy.
+        self::assertSame(
+            (new Texy())->config->emoticons,
+            Config::loadEmoticons(),
+        );
+    }
+
+    public function testLoadEmoticonsPrefersApplicationDirectory(): void
+    {
+        $dir = $this->makeTempConfigDir(
+            '{":-)": "★", "08": "●", "007": "▲", "-0": "■", "+1": "◆"}',
+            'texyla-emoticons.json',
+        );
+
+        try {
+            // Klíče, které PHP nemění na int, jsou platné.
+            self::assertSame(
+                [':-)' => '★', '08' => '●', '007' => '▲', '-0' => '■', '+1' => '◆'],
+                Config::loadEmoticons($dir),
+            );
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    public function testLoadEmoticonsFallsBackToBundledFile(): void
+    {
+        $dir = $this->makeTempConfigDir(null, 'texyla-emoticons.json');
+
+        try {
+            self::assertSame(
+                (new Texy())->config->emoticons,
+                Config::loadEmoticons($dir),
+            );
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    public function testLoadEmoticonsAcceptsEmptyMap(): void
+    {
+        $dir = $this->makeTempConfigDir('{}', 'texyla-emoticons.json');
+
+        try {
+            self::assertSame([], Config::loadEmoticons($dir));
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidEmoticonsProvider(): array
+    {
+        return [
+            'špatný JSON' => ['{ toto není json'],
+            'seznam místo objektu' => ['[]'],
+            'neprázdný seznam' => ['["🙂"]'],
+            'neřetězcová hodnota' => ['{":-)": 42}'],
+            'null hodnota' => ['{":-)": null}'],
+            'prázdný klíč' => ['{"": "🙂"}'],
+            'kanonický klíč 0' => ['{"0": "x"}'],
+            'kanonický klíč 123' => ['{"123": "x"}'],
+            'kanonický klíč -123' => ['{"-123": "x"}'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidEmoticonsProvider')]
+    public function testLoadEmoticonsRejectsInvalidApplicationFile(
+        string $contents,
+    ): void {
+        // Existující, ale neplatný soubor je chyba, nikdy tichý
+        // fallback na nativní mapu.
+        $dir = $this->makeTempConfigDir($contents, 'texyla-emoticons.json');
+
+        try {
+            $this->expectException(\RuntimeException::class);
+
+            Config::loadEmoticons($dir);
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testLoadEmoticonsUsesConfigDirConstant(): void
+    {
+        $dir = $this->makeTempConfigDir(
+            '{":-)": "★"}',
+            'texyla-emoticons.json',
+        );
+
+        define('TEXYLA_CONFIG_DIR', $dir);
+
+        try {
+            self::assertSame([':-)' => '★'], Config::loadEmoticons());
+        } finally {
+            $this->removeTempConfigDir($dir);
+        }
+    }
+
+    private function makeTempConfigDir(
+        ?string $contents,
+        string $fileName = 'texyla-security.json',
+    ): string {
         $dir = sys_get_temp_dir()
             . DIRECTORY_SEPARATOR
             . 'texyla_config_'
@@ -164,7 +271,7 @@ final class ConfigTest extends TestCase
         if ($contents !== null) {
             self::assertNotFalse(
                 file_put_contents(
-                    $dir . DIRECTORY_SEPARATOR . 'texyla-security.json',
+                    $dir . DIRECTORY_SEPARATOR . $fileName,
                     $contents,
                 ),
             );
@@ -175,10 +282,12 @@ final class ConfigTest extends TestCase
 
     private function removeTempConfigDir(string $dir): void
     {
-        $file = $dir . DIRECTORY_SEPARATOR . 'texyla-security.json';
+        foreach (['texyla-security.json', 'texyla-emoticons.json'] as $name) {
+            $file = $dir . DIRECTORY_SEPARATOR . $name;
 
-        if (is_file($file)) {
-            unlink($file);
+            if (is_file($file)) {
+                unlink($file);
+            }
         }
 
         rmdir($dir);

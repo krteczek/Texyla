@@ -30,7 +30,6 @@ const VALID_TEXY_CONFIG = {
     headingBalancing: 'dynamic' as const,
     headingMoreMeansHigher: true,
     locales: { cs: { quotes: ['„', '“', '‚', '‘'] as [string, string, string, string] } },
-    emoticons: {},
   },
   htmlPolicy: {
     allowedTags: false,
