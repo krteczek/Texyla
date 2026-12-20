@@ -396,6 +396,37 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
       .toThrow(/emoticons/);
   });
 
+  it('klíče emoticons, které PHP nemění na int, projdou', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        emoticons: { '08': '🙂', '007': '★', '-0': '●', '+1': '▲' },
+      },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.config.emoticons).toEqual({
+      '08': '🙂',
+      '007': '★',
+      '-0': '●',
+      '+1': '▲',
+    });
+  });
+
+  it('kanonické celočíselné klíče emoticons → throw (jako PHP)', () => {
+    for (const key of ['0', '123', '-123']) {
+      const raw = JSON.stringify({
+        ...VALID_CONFIG,
+        config: {
+          ...VALID_CONFIG.config,
+          emoticons: { [key]: 'x' },
+        },
+      });
+      expect(() => readConfigFromTextarea(makeTextarea(raw)))
+        .toThrow(/emoticons/);
+    }
+  });
+
   it('neplatný název značky v allowedTags → throw (jako PHP)', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,

@@ -60,7 +60,7 @@ Shoda náhledu se skutečným renderem platí **v rozsahu přenositelné konfigu
 
 Příklad `htmlOutput` je zkrácený; `Config::extract()` vždy vypíše všechny přenášené klíče všech bloků. Jednotlivé bloky a klíče, které v konfiguraci pro `Config::apply()` chybí, se nedoplňují z výchozí konfigurace Texyly: `allowedSyntax` a `htmlPolicy` se resetují na zakázané (viz níže) a chybějící klíče `config`, `urlPolicy` a `htmlOutput` si ponechají hodnoty předané instance Texy (na endpointu tedy výchozí hodnoty čerstvé instance Texy).
 
-Validace je jen **strukturální**: kontrolují se typy a tvary hodnot a meze, bez nichž by Texy při renderu selhala (například `headingTop` 1–6). Texyla nad přenášenou konfigurací neuplatňuje žádné vlastní policy limity – velikost map a řetězců omezuje jen limit těla požadavku na endpointu (viz [JSON kontrakt](json-contract.md)). Výjimkami jsou jen meze chránící server před klientskou hodnotou, která by při renderu selhala nebo alokovala obří paměť: délka regexu v `urlPolicy`, `hyphenationWordLimit` nejvýše 65535 (limit PCRE2 kvantifikátoru) a `baseIndent` nejvýše 100 (MaxIndent Texy). Neplatná položka se vyřadí, ohlásí se jako chyba konfigurace (`messages.error`, na endpointu HTTP 422) a platné položky se použijí dál; neznámý klíč se ignoruje s varováním.
+Validace je jen **strukturální**: kontrolují se typy a tvary hodnot a meze, bez nichž by Texy při renderu selhala (například `headingTop` 1–6). Texyla nad přenášenou konfigurací neuplatňuje žádné vlastní policy limity – velikost map a řetězců omezuje jen limit těla požadavku na endpointu (viz [JSON kontrakt](json-contract.md)). Výjimkami jsou jen meze chránící server před klientskou hodnotou, která by při renderu selhala nebo alokovala obří paměť: délka regexu v `urlPolicy`, `hyphenationWordLimit` nejvýše 65535 (limit PCRE2 kvantifikátoru) a `baseIndent` nejvýše 100 (vlastní ochrana endpointu Texyly inspirovaná interním MaxIndent Texy – není to horní mez Texy, jejíž MaxIndent omezuje jen další vnořování, ne počáteční hodnotu). Neplatná položka se vyřadí, ohlásí se jako chyba konfigurace (`messages.error`, na endpointu HTTP 422) a platné položky se použijí dál; neznámý klíč se ignoruje s varováním.
 
 ## `allowedSyntax`
 
@@ -178,7 +178,7 @@ Nastavení HTML výstupu (`$texy->htmlOutput`). Přenášejí se všechny vlastn
 |---|---|---|
 | `indent` | `bool` | Odsazovat HTML kód |
 | `preserveSpaces` | `list<string>` | Tagy, jejichž obsah si ponechá bílé znaky doslova |
-| `baseIndent` | `int` | Základní úroveň odsazení, celé číslo 0–100 (horní mez je MaxIndent Texy; chrání endpoint před alokací obřího řetězce tabulátorů z klientské hodnoty) |
+| `baseIndent` | `int` | Základní úroveň odsazení, celé číslo 0–100 (horní mez je vlastní ochrana endpointu Texyly inspirovaná MaxIndent Texy, nikoli horní mez Texy; chrání před alokací obřího řetězce tabulátorů z klientské hodnoty) |
 | `lineWrap` | `int` | Šířka zalomení řádků HTML (bez odsazení) |
 | `textAlignClasses` | `object` | Mapa `left`/`right`/`center`/`justify` → `?string`: třídy místo `style="text-align"`; `null` ponechá styl |
 | `verticalAlignClasses` | `object` | Mapa `top`/`middle`/`bottom` → `?string`: třídy místo `style="vertical-align"`; `null` ponechá styl |

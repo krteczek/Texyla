@@ -60,7 +60,7 @@ Preview/render agreement holds **within the scope of the transferable configurat
 
 The `htmlOutput` example is abbreviated; `Config::extract()` always writes every transferred key of every block. Blocks and keys missing from a configuration passed to `Config::apply()` are not filled in from any Texyla default configuration: `allowedSyntax` and `htmlPolicy` are reset to disabled (see below), and missing `config`, `urlPolicy`, and `htmlOutput` keys keep the values of the Texy instance passed in (at the endpoint, the default values of a fresh Texy instance).
 
-Validation is **structural only**: value types and shapes are checked, plus the bounds without which Texy would fail while rendering (for example `headingTop` 1–6). Texyla imposes no policy limits of its own on the transferred configuration – the size of maps and strings is bounded only by the endpoint's request-body limit (see [JSON contract](json-contract.md)). The only exceptions are bounds protecting the server from a client value that would fail while rendering or allocate huge memory: the length of a `urlPolicy` regex, `hyphenationWordLimit` at most 65535 (the PCRE2 quantifier limit), and `baseIndent` at most 100 (Texy's MaxIndent). An invalid item is dropped, reported as a configuration error (`messages.error`, HTTP 422 at the endpoint), and the valid items are still applied; an unknown key is ignored with a warning.
+Validation is **structural only**: value types and shapes are checked, plus the bounds without which Texy would fail while rendering (for example `headingTop` 1–6). Texyla imposes no policy limits of its own on the transferred configuration – the size of maps and strings is bounded only by the endpoint's request-body limit (see [JSON contract](json-contract.md)). The only exceptions are bounds protecting the server from a client value that would fail while rendering or allocate huge memory: the length of a `urlPolicy` regex, `hyphenationWordLimit` at most 65535 (the PCRE2 quantifier limit), and `baseIndent` at most 100 (Texyla's own endpoint protection inspired by Texy's internal MaxIndent – not an upper bound of Texy, whose MaxIndent limits only further nesting, not the initial value). An invalid item is dropped, reported as a configuration error (`messages.error`, HTTP 422 at the endpoint), and the valid items are still applied; an unknown key is ignored with a warning.
 
 ## `allowedSyntax`
 
@@ -178,7 +178,7 @@ HTML output settings (`$texy->htmlOutput`). All properties except `imageBasePath
 |---|---|---|
 | `indent` | `bool` | Indent the HTML code |
 | `preserveSpaces` | `list<string>` | Tags whose content keeps its whitespace verbatim |
-| `baseIndent` | `int` | Base indent level, an integer 0–100 (the upper bound is Texy's MaxIndent; it protects the endpoint from allocating a huge tab string from a client value) |
+| `baseIndent` | `int` | Base indent level, an integer 0–100 (the upper bound is Texyla's own endpoint protection inspired by Texy's MaxIndent, not an upper bound of Texy; it protects against allocating a huge tab string from a client value) |
 | `lineWrap` | `int` | HTML line wrap width (excluding indent) |
 | `textAlignClasses` | `object` | Map of `left`/`right`/`center`/`justify` → `?string`: classes in place of `style="text-align"`; `null` keeps the style |
 | `verticalAlignClasses` | `object` | Map of `top`/`middle`/`bottom` → `?string`: classes in place of `style="vertical-align"`; `null` keeps the style |

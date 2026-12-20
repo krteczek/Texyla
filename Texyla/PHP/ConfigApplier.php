@@ -112,18 +112,20 @@ final class ConfigApplier
      * (`{"0": …}`), které by v PHP poli vytvořily seznam. Tady se
      * převede na pole (číselné klíče se stanou int, volající je
      * čtou jako řetězce). Prázdné pole `[]` se bere jako prázdná
-     * mapa (explicitní výjimka, viz JS); neprázdný seznam ani jiný
-     * typ mapou není a vrací se null.
+     * mapa (explicitní výjimka, viz JS) – kromě hlavních bloků
+     * kontraktu (`$allowEmptyList = false`), kde JS vyžaduje objekt
+     * a prázdné pole odmítá. Neprázdný seznam ani jiný typ mapou
+     * není a vrací se null.
      *
      * @return array<mixed, mixed>|null
      */
-    private static function mapToArray(mixed $value): ?array
+    private static function mapToArray(mixed $value, bool $allowEmptyList = true): ?array
     {
         if ($value instanceof \stdClass) {
             return get_object_vars($value);
         }
 
-        if (is_array($value) && ($value === [] || !array_is_list($value))) {
+        if (is_array($value) && (!array_is_list($value) || ($allowEmptyList && $value === []))) {
             return $value;
         }
 
@@ -206,7 +208,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::mapToArray($value);
+        $value = self::mapToArray($value, allowEmptyList: false);
         if ($value === null) {
             ConfigMessages::addError(
                 $messages,
@@ -416,7 +418,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::mapToArray($value);
+        $value = self::mapToArray($value, allowEmptyList: false);
         if ($value === null) {
             ConfigMessages::addError(
                 $messages,
@@ -521,7 +523,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::mapToArray($value);
+        $value = self::mapToArray($value, allowEmptyList: false);
         if ($value === null) {
             ConfigMessages::addError(
                 $messages,
@@ -617,7 +619,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
-        $value = self::mapToArray($value);
+        $value = self::mapToArray($value, allowEmptyList: false);
         if ($value === null) {
             ConfigMessages::addError(
                 $messages,
@@ -662,8 +664,9 @@ final class ConfigApplier
                     continue;
                 }
 
-                // baseIndent: mez navázaná na MaxIndent Texy, ochrana
-                // endpointu před alokací obřího řetězce tabulátorů.
+                // baseIndent: vlastní mez Texyly inspirovaná MaxIndent
+                // Texy, ochrana endpointu před alokací obřího řetězce
+                // tabulátorů (není to horní mez Texy).
                 // lineWrap: jen rozsah bezpečných celých čísel, aby
                 // PHP a JS přijímaly stejnou množinu čísel; samotná
                 // hodnota alokační riziko nemá (velká šířka jen
@@ -919,10 +922,12 @@ final class ConfigApplier
      *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      * @param list<string>|null $knownKeys
-     * @param bool $rejectNumericKeys Číselný klíč se v PHP poli vždy
-     *                                změní na int; u emoticons by pak
-     *                                Texy při renderu spadla na typu
-     *                                klíče, proto se odmítá (i v JS).
+     * @param bool $rejectNumericKeys Kanonický celočíselný klíč
+     *                                (0, 123, -123) se v PHP poli změní
+     *                                na int; u emoticons by pak Texy při
+     *                                renderu spadla na typu klíče, proto
+     *                                se odmítá (i v JS). Klíče jako "08"
+     *                                nebo "-0" PHP na int nemění a projdou.
      *
      * @return array<string, ?string>|null
      */
@@ -968,7 +973,7 @@ final class ConfigApplier
 
             if (
                 $mapKey === ''
-                || ($rejectNumericKeys && preg_match('/^-?\d+$/', $mapKey) === 1)
+                || ($rejectNumericKeys && preg_match('/^(?:0|-?[1-9]\d*)$/', $mapKey) === 1)
                 || (!is_string($mapValue) && !($nullable && $mapValue === null))
             ) {
                 ConfigMessages::addError(

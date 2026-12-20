@@ -41,9 +41,11 @@ final class TexyConfigRules
      * Meze `htmlOutput.baseIndent`: Texy odsazuje přes
      * `str_repeat("\t", baseIndent)`, takže záporná hodnota by spadla
      * a neomezená kladná hodnota od klienta by na endpointu znamenala
-     * pokus o alokaci obřího řetězce (vyčerpání paměti). Horní mez je
-     * navázaná na interní MaxIndent Texy, nad který už Texy další
-     * odsazení nepřidává; je to strukturální ochrana endpointu ve
+     * pokus o alokaci obřího řetězce (vyčerpání paměti). Horní mez
+     * 100 je vlastní ochrana endpointu Texyly inspirovaná interním
+     * MaxIndent Texy – není to horní mez Texy: MaxIndent omezuje jen
+     * další vnořování, ne počáteční hodnotu, a u prázdných bloků se
+     * str_repeat volá bez kontroly. Je to strukturální ochrana ve
      * stejné kategorii jako délka vzoru URL politiky, ne policy limit.
      */
     public const MIN_BASE_INDENT = 0;

@@ -427,6 +427,52 @@ final class EndpointTest extends TestCase
         self::assertSame([], $messages['error'] ?? null);
     }
 
+    public function testEmptyListMainBlockIsRejected(): void
+    {
+        // Hlavní blok je objekt; prázdné pole [] není objekt a JS ho
+        // odmítá, takže ho musí odmítnout i PHP.
+        foreach (['config', 'htmlPolicy', 'urlPolicy', 'htmlOutput'] as $block) {
+            $output = $this->runEndpointWithRawBody(
+                '{"version":2,"text":"Test","texyConfig":{"' . $block . '":[]}}',
+                [],
+            );
+
+            self::assertSame(422, $output->statusCode, $block);
+        }
+    }
+
+    public function testEmoticonKeysPhpKeepsAsStringsAreAccepted(): void
+    {
+        // "08", "007", "-0" a "+1" PHP na int nemění, jsou to platné
+        // stringové klíče mapy a render s nimi projde.
+        $output = $this->runEndpointWithRawBody(
+            '{"version":2,"text":"08 007 -0 +1","texyConfig":{"allowedSyntax":["emoticon"],'
+            . '"config":{"emoticons":{"08":"🙂","007":"★","-0":"●","+1":"▲"}}}}',
+            [],
+        );
+
+        self::assertSame(200, $output->statusCode);
+        $response = $this->decodeResponse($output);
+        $messages = $response['messages'] ?? null;
+        self::assertIsArray($messages);
+        self::assertSame([], $messages['error'] ?? null);
+    }
+
+    public function testCanonicalIntegerEmoticonKeysAreRejected(): void
+    {
+        // Kanonické celočíselné klíče PHP mění na int a Texy by při
+        // renderu spadla na typu klíče.
+        foreach (['0', '123', '-123'] as $key) {
+            $output = $this->runEndpointWithRawBody(
+                '{"version":2,"text":"Test","texyConfig":{"config":{"emoticons":{"'
+                . $key . '":"x"}}}}',
+                [],
+            );
+
+            self::assertSame(422, $output->statusCode, $key);
+        }
+    }
+
     public function testUnknownConfigOptionProducesWarning(): void
     {
         $output = $this->runEndpoint([

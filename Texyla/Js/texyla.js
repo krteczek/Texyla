@@ -4294,8 +4294,9 @@
         value.preserveSpaces,
         "htmlOutput.preserveSpaces"
       ),
-      // Horní mez je navázaná na MaxIndent Texy: ochrana endpointu
-      // před alokací obřího řetězce tabulátorů z klientské hodnoty.
+      // Horní mez je vlastní ochrana Texyly inspirovaná MaxIndent
+      // Texy (není to horní mez Texy): ochrana endpointu před alokací
+      // obřího řetězce tabulátorů z klientské hodnoty.
       baseIndent: parseIntegerInRange(value.baseIndent, "htmlOutput.baseIndent", 0, 100),
       lineWrap: parseInteger(value.lineWrap, "htmlOutput.lineWrap"),
       textAlignClasses: parseStringMap(
@@ -4376,7 +4377,7 @@
     const map = parseMapObject(value, path);
     const result = {};
     for (const [key, item] of Object.entries(map)) {
-      if (key.length === 0 || rejectNumericKeys && /^-?\d+$/.test(key)) {
+      if (key.length === 0 || rejectNumericKeys && /^(?:0|-?[1-9]\d*)$/.test(key)) {
         throw new Error(`Texyla: ${path} obsahuje neplatn\xFD kl\xED\u010D.`);
       }
       result[key] = nullable ? parseNullableString(item, `${path}.${key}`) : parseString(item, `${path}.${key}`);
