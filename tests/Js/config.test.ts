@@ -296,4 +296,62 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
     expect(cfg.config.emoticons).toEqual({});
     expect(cfg.htmlOutput.phraseTags).toEqual({});
   });
+  it('headingTop mimo 1–6 → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingTop: 9 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/headingTop/);
+  });
+
+  it('locale mimo mapu locales → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, locale: 'xx' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/locale/);
+  });
+
+  it('záporné hyphenationWordLimit a baseIndent → throw (jako PHP)', () => {
+    const raw1 = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw1)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const raw2 = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw2)))
+      .toThrow(/baseIndent/);
+  });
+
+  it('neplatný název značky v allowedTags → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedTags: { 'div><script': true },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedTags/);
+  });
+
+  it('atributy allowedTags jako mapa místo seznamu → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedTags: { a: { href: 'x' } },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedTags/);
+  });
+
 });

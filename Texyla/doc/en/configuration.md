@@ -104,16 +104,16 @@ Texy 4 behaviour settings (`$texy->config`). All serializable properties are tra
 | `locale` | `string` | Texy typographic language (`cs`, `en`, …). Must be a key of the effective `locales` map, otherwise an `INVALID_TEXY_CONFIG_VALUE` error. Unrelated to the editor interface language (`data-lang`). |
 | `locales` | `object` | Map of locale → `{quotes: [4 strings], oneLetterWords?: string}`. `quotes` are the opening and closing double, then single quotes; `oneLetterWords` are one-letter words that may not end a line. The map must contain the effective `locale`. |
 | `hyphenation` | `bool` | Break long words with soft hyphens |
-| `hyphenationWordLimit` | `int` | Word-length limit for hyphenation, an integer from 0 to 1000 |
+| `hyphenationWordLimit` | `int` | Word-length limit for hyphenation, a non-negative integer |
 | `headingTop` | `int` | Top heading level (1–6) |
 | `headingIds` | `bool` | Generate `id` attributes for headings |
-| `headingIdPrefix` | `string` | Prefix for heading `id`s, at most 64 characters |
+| `headingIdPrefix` | `string` | Prefix for heading `id`s |
 | `headingBalancing` | `string` | How heading levels are computed: `"dynamic"` (from the order of heading styles in the document) or `"fixed"` (from the underline character or the number of `#`). It corresponds to the `Dynamic` and `Fixed` cases of the `Texy\HeadingBalancing` enum, which is not backed, so it is transferred as a string. |
 | `headingMoreMeansHigher` | `bool` | For surrounded headings, more `####` means a higher heading |
 | `mergeLines` | `bool` | Join consecutive lines into paragraphs; `false` makes every newline a line break |
 | `emoticons` | `object` | Map of emoticon → replacement (emoji or image), for example `{":-)": "🙂"}`; keys and values are strings |
 
-**Validation:** `headingTop` must be 1–6, `hyphenationWordLimit` 0–1000, `headingIdPrefix` at most 64 characters, and `headingBalancing` only `"dynamic"` or `"fixed"`. `locales` is applied before `locale` is validated, regardless of key order in the JSON; a map without the effective `locale` is not applied and is reported as an error. The other values must match their type.
+**Validation:** `headingTop` must be 1–6, `hyphenationWordLimit` non-negative, and `headingBalancing` only `"dynamic"` or `"fixed"`. `locales` is applied before `locale` is validated, regardless of key order in the JSON; a map without the effective `locale` is not applied and is reported as an error. The other values must match their type.
 
 The closure properties of `config` (`linkResolver`, `directiveHandler`, `delimitedBlockHandler`) are not transferred – see “What is not transferred” below.
 
@@ -178,7 +178,7 @@ HTML output settings (`$texy->htmlOutput`). All properties except `imageBasePath
 |---|---|---|
 | `indent` | `bool` | Indent the HTML code |
 | `preserveSpaces` | `list<string>` | Tags whose content keeps its whitespace verbatim |
-| `baseIndent` | `int` | Base indent level, 0–100 |
+| `baseIndent` | `int` | Base indent level, a non-negative integer |
 | `lineWrap` | `int` | HTML line wrap width (excluding indent) |
 | `textAlignClasses` | `object` | Map of `left`/`right`/`center`/`justify` → `?string`: classes in place of `style="text-align"`; `null` keeps the style |
 | `verticalAlignClasses` | `object` | Map of `top`/`middle`/`bottom` → `?string`: classes in place of `style="vertical-align"`; `null` keeps the style |
@@ -196,7 +196,7 @@ HTML output settings (`$texy->htmlOutput`). All properties except `imageBasePath
 | `linkBaseUrl` | `?string` | Base URL prepended to relative link URLs |
 | `phraseTags` | `object` | Map of phrase type → HTML tag, plus `code` for inline code. The keys are `Texy\Nodes\PhraseType` values (`strong`, `emphasis`, `strong-emphasis`, `inserted`, `deleted`, `superscript`, `subscript`, `abbreviation`, `quote`, `span`) and `code`; the values are tag names. |
 
-**Validation:** Structural only – value types, map and list shapes, tag names, and the `baseIndent` range 0–100. No policy limits: for example, `imageBaseUrl` and `linkBaseUrl` are not checked against any list of allowed addresses.
+**Validation:** Structural only – value types, map and list shapes, tag names, and non-negative `baseIndent`. No policy limits: for example, `imageBaseUrl` and `linkBaseUrl` are not checked against any list of allowed addresses.
 
 `htmlOutput` is **not part of the server ceiling**, and the ceiling cannot enforce or restrict it. Like `urlPolicy`, it is application configuration transferred for preview fidelity, not a security boundary.
 

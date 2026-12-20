@@ -242,7 +242,7 @@ Tyto kódy jdou do `messages.error`; odpověď má HTTP 422, HTML může být k 
 | `INVALID_URL_POLICY` | `urlPolicy` není objekt. |
 | `INVALID_URL_POLICY_VALUE` | Neplatná hodnota v `urlPolicy` (špatný typ, vzor delší než 1024 bajtů, nebo nekompilovatelný regulární výraz). |
 | `INVALID_HTML_OUTPUT` | `htmlOutput` není objekt. |
-| `INVALID_HTML_OUTPUT_VALUE` | Neplatná hodnota v `htmlOutput` (např. `baseIndent` mimo 0–100 nebo neplatný název tagu). |
+| `INVALID_HTML_OUTPUT_VALUE` | Neplatná hodnota v `htmlOutput` (např. záporné `baseIndent` nebo neplatný název tagu). |
 
 ### Varování konfigurace a serverového stropu (HTTP 200)
 

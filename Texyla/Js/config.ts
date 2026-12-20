@@ -222,11 +222,24 @@ function parseConfig(value: unknown): TexylaTexyConfig {
   const locale = parseString(value.locale, 'config.locale');
   const locales = parseLocales(value.locales);
   const hyphenation = parseBoolean(value.hyphenation, 'config.hyphenation');
-  const hyphenationWordLimit = parseInteger(
+  const hyphenationWordLimit = parseNonNegativeInteger(
     value.hyphenationWordLimit,
     'config.hyphenationWordLimit',
   );
   const headingTop = parseInteger(value.headingTop, 'config.headingTop');
+
+  // Stejná strukturální pravidla jako PHP (Texy Config::validate()).
+  if (headingTop < 1 || headingTop > 6) {
+    throw new Error(
+      'Texyla: config.headingTop musí být celé číslo od 1 do 6.',
+    );
+  }
+
+  if (!Object.prototype.hasOwnProperty.call(locales, locale)) {
+    throw new Error(
+      'Texyla: config.locale musí být klíčem mapy config.locales.',
+    );
+  }
   const headingIds = parseBoolean(value.headingIds, 'config.headingIds');
   const headingIdPrefix = parseString(
     value.headingIdPrefix,
@@ -378,7 +391,7 @@ function parseHtmlOutput(value: unknown): TexylaHtmlOutput {
       value.preserveSpaces,
       'htmlOutput.preserveSpaces',
     ),
-    baseIndent: parseInteger(value.baseIndent, 'htmlOutput.baseIndent'),
+    baseIndent: parseNonNegativeInteger(value.baseIndent, 'htmlOutput.baseIndent'),
     lineWrap: parseInteger(value.lineWrap, 'htmlOutput.lineWrap'),
     textAlignClasses: parseStringMap(
       value.textAlignClasses,
@@ -537,6 +550,16 @@ function parseNullableString(value: unknown, path: string): string | null {
   return value;
 }
 
+function parseNonNegativeInteger(value: unknown, path: string): number {
+  const result = parseInteger(value, path);
+
+  if (result < 0) {
+    throw new Error(`Texyla: ${path} musí být nezáporné celé číslo.`);
+  }
+
+  return result;
+}
+
 function parseInteger(value: unknown, path: string): number {
   if (!isSafeInteger(value)) {
     throw new Error(`Texyla: ${path} musí být bezpečné celé číslo.`);
@@ -605,9 +628,9 @@ function parseAllowedTags(
   const result: Record<string, boolean | string | string[]> = {};
 
   for (const [tag, attributes] of Object.entries(value)) {
-    if (tag.length === 0) {
+    if (!TAG_NAME_PATTERN.test(tag)) {
       throw new Error(
-        'Texyla: htmlPolicy.allowedTags obsahuje prázdný název značky.',
+        'Texyla: htmlPolicy.allowedTags obsahuje neplatný název značky.',
       );
     }
 

@@ -70,7 +70,7 @@ final class ConfigTransferTest extends TestCase
         $texy->htmlOutput->imageParagraphTag = 'section';
         $texy->htmlOutput->shortenUrls = false;
         $texy->htmlOutput->emoticonClass = 'smajlik';
-        $texy->htmlOutput->figureTag = 'figure';
+        $texy->htmlOutput->figureTag = 'aside';
         $texy->htmlOutput->figureClass = 'obrazek';
         $texy->htmlOutput->horizontalRuleClasses = ['-' => 'cara', '*' => null];
         $texy->htmlOutput->passHtmlComments = false;
@@ -262,8 +262,14 @@ final class ConfigTransferTest extends TestCase
     public function testEndpointOutputMatchesOriginalInstance(): void
     {
         $original = $this->configuredTexy();
-        // Generování id nadpisů potřebuje ext-intl (Texy Helpers::toAscii);
-        // bez ní se v korpusu necvičí, vlastnost kryje property test výše.
+        // Generování id nadpisů potřebuje ext-intl (Texy Helpers::toAscii).
+        // CI ji instaluje vždy; tam její absence nesmí test tiše oslabit.
+        if (getenv('CI') !== false) {
+            self::assertTrue(
+                extension_loaded('intl'),
+                'CI musí mít ext-intl, aby se cvičilo generování id nadpisů.',
+            );
+        }
         $original->config->headingIds = extension_loaded('intl');
         $config = $this->transferredConfig($original);
         $endpoint = new Endpoint(serverConfig: []);
@@ -283,8 +289,8 @@ final class ConfigTransferTest extends TestCase
             // Obrázky: imageBaseUrl, imagePattern, floatClasses, figure.
             '[* obrazek.jpg <] vlevo',
             "[* obrazek.jpg *]\n\n[* https://example.com/obrazek.jpg *]",
-            // Fráze a phraseTags.
-            '**tučné** //kurzíva// ++vložené++ --smazané-- ^^horní^^ __dolní__ `kód` >>citace<< "zkratka"((vysvětlení))',
+            // Fráze a phraseTags, včetně strong-emphasis a kombinování.
+            '**tučné** //kurzíva// ***oboji*** **tučné //kurzíva//** ++vložené++ --smazané-- ^^horní^^ __dolní__ `kód` >>citace<< "zkratka"((vysvětlení))',
             // Zarovnání přes třídy.
             'odstavec .{text-align: center; vertical-align: top}',
             // Vodorovné čáry a jejich třídy.

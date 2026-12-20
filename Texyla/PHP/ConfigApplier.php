@@ -103,6 +103,21 @@ final class ConfigApplier
         return $messages;
     }
 
+
+    /**
+     * Prázdný JSON objekt `{}` se z dekódování zachovává jako stdClass,
+     * aby se nezaměnil s prázdným seznamem `[]`. Na místech, kde kontrakt
+     * čeká objekt/mapu, je to platná prázdná mapa a převede se na [].
+     * Na místech čekajících seznam zůstává stdClass a validace ho odmítne
+     * stejně jako JavaScript.
+     */
+    private static function emptyObjectToArray(mixed $value): mixed
+    {
+        return $value instanceof \stdClass && get_object_vars($value) === []
+            ? []
+            : $value;
+    }
+
     /**
      * @return array<string, false>
      */
@@ -179,6 +194,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
+        $value = self::emptyObjectToArray($value);
         if (!is_array($value) || (array_is_list($value) && $value !== [])) {
             ConfigMessages::addError(
                 $messages,
@@ -260,22 +276,6 @@ final class ConfigApplier
                     continue;
                 }
 
-                if (
-                    $key === 'headingIdPrefix'
-                    && mb_strlen($optionValue, 'UTF-8') > TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH
-                ) {
-                    ConfigMessages::addError(
-                        $messages,
-                        'INVALID_TEXY_CONFIG_VALUE',
-                        sprintf(
-                            'config.headingIdPrefix must be at most %d characters.',
-                            TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH,
-                        ),
-                        ['reason' => 'max_length', 'option' => 'headingIdPrefix', 'max' => TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH],
-                    );
-
-                    continue;
-                }
 
                 $texy->config->$key = $optionValue;
 
@@ -365,17 +365,15 @@ final class ConfigApplier
             if (
                 !is_int($optionValue)
                 || $optionValue < TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT
-                || $optionValue > TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT
             ) {
                 ConfigMessages::addError(
                     $messages,
                     'INVALID_TEXY_CONFIG_VALUE',
                     sprintf(
-                        'config.hyphenationWordLimit must be an integer between %d and %d.',
+                        'config.hyphenationWordLimit must be an integer of at least %d.',
                         TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT,
-                        TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT,
                     ),
-                    ['reason' => 'range', 'option' => 'hyphenationWordLimit', 'min' => TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT, 'max' => TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT],
+                    ['reason' => 'min', 'option' => 'hyphenationWordLimit', 'min' => TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT],
                 );
 
                 continue;
@@ -398,6 +396,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
+        $value = self::emptyObjectToArray($value);
         if (!is_array($value) || (array_is_list($value) && $value !== [])) {
             ConfigMessages::addError(
                 $messages,
@@ -429,9 +428,12 @@ final class ConfigApplier
             if ($key === 'allowedTags') {
                 if (is_bool($optionValue)) {
                     $texy->htmlPolicy->allowedTags = $optionValue;
-                } elseif (is_array($optionValue)) {
+                } elseif (is_array($optionValue) || $optionValue instanceof \stdClass) {
+                    // Prázdný objekt {} je prázdná mapa značek; prázdné
+                    // pole [] se bere stejně (explicitní výjimka, viz JS).
+                    $tags = self::emptyObjectToArray($optionValue);
                     $texy->htmlPolicy->allowedTags = self::validateAllowedTags(
-                        $optionValue,
+                        is_array($tags) ? $tags : [],
                         $messages,
                     );
                 } else {
@@ -499,6 +501,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
+        $value = self::emptyObjectToArray($value);
         if (!is_array($value) || (array_is_list($value) && $value !== [])) {
             ConfigMessages::addError(
                 $messages,
@@ -594,6 +597,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): void {
+        $value = self::emptyObjectToArray($value);
         if (!is_array($value) || (array_is_list($value) && $value !== [])) {
             ConfigMessages::addError(
                 $messages,
@@ -640,17 +644,16 @@ final class ConfigApplier
 
                 if (
                     $key === 'baseIndent'
-                    && ($optionValue < TexyConfigRules::MIN_BASE_INDENT || $optionValue > TexyConfigRules::MAX_BASE_INDENT)
+                    && $optionValue < TexyConfigRules::MIN_BASE_INDENT
                 ) {
                     ConfigMessages::addError(
                         $messages,
                         'INVALID_HTML_OUTPUT_VALUE',
                         sprintf(
-                            'htmlOutput.baseIndent must be an integer between %d and %d.',
+                            'htmlOutput.baseIndent must be an integer of at least %d.',
                             TexyConfigRules::MIN_BASE_INDENT,
-                            TexyConfigRules::MAX_BASE_INDENT,
                         ),
-                        ['reason' => 'range', 'option' => 'baseIndent', 'min' => TexyConfigRules::MIN_BASE_INDENT, 'max' => TexyConfigRules::MAX_BASE_INDENT],
+                        ['reason' => 'min', 'option' => 'baseIndent', 'min' => TexyConfigRules::MIN_BASE_INDENT],
                     );
                     continue;
                 }
@@ -820,6 +823,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): ?array {
+        $value = self::emptyObjectToArray($value);
         if (!is_array($value) || (array_is_list($value) && $value !== [])) {
             self::htmlOutputError($messages, 'phraseTags', 'map', 'htmlOutput.phraseTags must be an object.');
 
@@ -896,6 +900,7 @@ final class ConfigApplier
         array &$messages,
         ?array $knownKeys = null,
     ): ?array {
+        $value = self::emptyObjectToArray($value);
         if (!is_array($value) || (array_is_list($value) && $value !== [])) {
             ConfigMessages::addError(
                 $messages,
@@ -961,6 +966,7 @@ final class ConfigApplier
         mixed $value,
         array &$messages,
     ): ?array {
+        $value = self::emptyObjectToArray($value);
         if (!is_array($value) || (array_is_list($value) && $value !== [])) {
             ConfigMessages::addError(
                 $messages,
@@ -1073,11 +1079,14 @@ final class ConfigApplier
         $result = [];
 
         foreach ($value as $tag => $attrs) {
-            if (!is_string($tag)) {
+            if (
+                !is_string($tag)
+                || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1
+            ) {
                 ConfigMessages::addError(
                     $messages,
                     'INVALID_HTML_POLICY_TAG',
-                    'htmlPolicy.allowedTags keys must be strings.',
+                    'htmlPolicy.allowedTags keys must be HTML tag names.',
                 );
 
                 continue;
@@ -1089,12 +1098,12 @@ final class ConfigApplier
                 continue;
             }
 
-            if (!is_array($attrs)) {
+            if (!is_array($attrs) || !array_is_list($attrs)) {
                 ConfigMessages::addError(
                     $messages,
                     'INVALID_HTML_POLICY_TAG_VALUE',
                     sprintf(
-                        'htmlPolicy.allowedTags["%s"] must be a boolean, string, or array.',
+                        'htmlPolicy.allowedTags["%s"] must be a boolean, string, or list of strings.',
                         $tag,
                     ),
                     ['tag' => $tag],

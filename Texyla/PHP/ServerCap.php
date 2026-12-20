@@ -176,6 +176,8 @@ final class ServerCap
         mixed $server,
         array &$messages,
     ): array {
+        $server = self::emptyObjectToArray($server);
+
         if (!is_array($server) || (array_is_list($server) && $server !== [])) {
             throw new \InvalidArgumentException(
                 'Server config "config" must be an object.',
@@ -203,7 +205,7 @@ final class ServerCap
         // config vůbec neposlal nebo ho poslal neplatně. Jinak by vynechání
         // bloku obešlo vynucení, které při "config": {} platí. Neplatný
         // tvar se ohlásí stejnou chybou, jakou by dal apply().
-        $current = $requested['config'] ?? null;
+        $current = self::emptyObjectToArray($requested['config'] ?? null);
 
         if (!array_key_exists('config', $requested)) {
             $current = [];
@@ -254,6 +256,8 @@ final class ServerCap
         mixed $server,
         array &$messages,
     ): array {
+        $server = self::emptyObjectToArray($server);
+
         if (!is_array($server) || (array_is_list($server) && $server !== [])) {
             throw new \InvalidArgumentException(
                 'Server config "htmlPolicy" must be an object.',
@@ -282,7 +286,7 @@ final class ServerCap
                 : self::serverBooleanOrList($value, $key);
         }
 
-        $current = $requested['htmlPolicy'] ?? null;
+        $current = self::emptyObjectToArray($requested['htmlPolicy'] ?? null);
 
         if (!is_array($current)) {
             return $requested;
@@ -330,6 +334,8 @@ final class ServerCap
             return $value;
         }
 
+        $value = self::emptyObjectToArray($value);
+
         if (!is_array($value)) {
             throw new \InvalidArgumentException(
                 'Server config "htmlPolicy.allowedTags" must be a boolean or object.',
@@ -337,9 +343,12 @@ final class ServerCap
         }
 
         foreach ($value as $tag => $attributes) {
-            if (!is_string($tag)) {
+            if (
+                !is_string($tag)
+                || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1
+            ) {
                 throw new \InvalidArgumentException(
-                    'Server config "htmlPolicy.allowedTags" keys must be strings.',
+                    'Server config "htmlPolicy.allowedTags" keys must be HTML tag names.',
                 );
             }
 
@@ -347,9 +356,9 @@ final class ServerCap
                 continue;
             }
 
-            if (!is_array($attributes)) {
+            if (!is_array($attributes) || !array_is_list($attributes)) {
                 throw new \InvalidArgumentException(
-                    'Server config "htmlPolicy.allowedTags" values must be boolean, string, or array.',
+                    'Server config "htmlPolicy.allowedTags" values must be boolean, string, or list of strings.',
                 );
             }
 
@@ -619,17 +628,6 @@ final class ServerCap
                 }
             }
 
-            if (
-                $key === 'headingIdPrefix'
-                && mb_strlen($value, 'UTF-8') > TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH
-            ) {
-                throw new \InvalidArgumentException(
-                    sprintf(
-                        'Server config "config.headingIdPrefix" must be at most %d characters.',
-                        TexyConfigRules::MAX_HEADING_ID_PREFIX_LENGTH,
-                    ),
-                );
-            }
 
             return;
         }
@@ -638,13 +636,11 @@ final class ServerCap
             if (
                 !is_int($value)
                 || $value < TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT
-                || $value > TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT
             ) {
                 throw new \InvalidArgumentException(
                     sprintf(
-                        'Server config "config.hyphenationWordLimit" must be an integer between %d and %d.',
+                        'Server config "config.hyphenationWordLimit" must be an integer of at least %d.',
                         TexyConfigRules::MIN_HYPHENATION_WORD_LIMIT,
-                        TexyConfigRules::MAX_HYPHENATION_WORD_LIMIT,
                     ),
                 );
             }
@@ -674,5 +670,17 @@ final class ServerCap
                 ),
             );
         }
+    }
+
+    /**
+     * Prázdný JSON objekt `{}` se z dekódování zachovává jako stdClass
+     * (rozlišení od `[]`); na místech čekajících objekt/mapu je to
+     * platná prázdná mapa.
+     */
+    private static function emptyObjectToArray(mixed $value): mixed
+    {
+        return $value instanceof \stdClass && get_object_vars($value) === []
+            ? []
+            : $value;
     }
 }

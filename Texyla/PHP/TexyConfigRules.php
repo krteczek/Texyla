@@ -13,13 +13,12 @@ namespace Texyla;
  */
 final class TexyConfigRules
 {
-    /** Nejdelší povolená předpona id nadpisů (ve znacích). */
-    public const MAX_HEADING_ID_PREFIX_LENGTH = 64;
-
-    /** Meze `hyphenationWordLimit` (Texy z něj skládá kvantifikátor regulárního výrazu). */
+    /**
+     * Dolní mez `hyphenationWordLimit`: Texy z něj skládá kvantifikátor
+     * regulárního výrazu (`{limit,}`), záporná hodnota by vzor rozbila.
+     * Horní mez Texyla nepřidává – Texy žádnou validační nemá.
+     */
     public const MIN_HYPHENATION_WORD_LIMIT = 0;
-
-    public const MAX_HYPHENATION_WORD_LIMIT = 1000;
 
     /**
      * Nejdelší povolený vzor URL politiky (v bajtech). Vzor se spouští
@@ -28,10 +27,13 @@ final class TexyConfigRules
      */
     public const MAX_URL_PATTERN_LENGTH = 1024;
 
-    /** Meze `htmlOutput.baseIndent` (Texy odsazuje tabulátory, strop je její MaxIndent). */
+    /**
+     * Dolní mez `htmlOutput.baseIndent`: Texy odsazuje přes
+     * `str_repeat("\t", baseIndent)`, záporná hodnota by spadla.
+     * Horní mez Texyla nepřidává – interní MaxIndent Texy omezuje jen
+     * další zvyšování odsazení, ne hodnotu vlastnosti.
+     */
     public const MIN_BASE_INDENT = 0;
-
-    public const MAX_BASE_INDENT = 100;
 
     /**
      * Podporované položky bloku "config" v přenosovém kontraktu.

@@ -242,7 +242,7 @@ These codes go into `messages.error`; the response has HTTP 422 and HTML may be 
 | `INVALID_URL_POLICY` | `urlPolicy` is not an object. |
 | `INVALID_URL_POLICY_VALUE` | Invalid value in `urlPolicy` (wrong type, a pattern longer than 1024 bytes, or a regex that does not compile). |
 | `INVALID_HTML_OUTPUT` | `htmlOutput` is not an object. |
-| `INVALID_HTML_OUTPUT_VALUE` | Invalid value in `htmlOutput` (e.g. `baseIndent` outside 0–100 or an invalid tag name). |
+| `INVALID_HTML_OUTPUT_VALUE` | Invalid value in `htmlOutput` (e.g. negative `baseIndent` or an invalid tag name). |
 
 ### Configuration and server-ceiling warnings (HTTP 200)
 

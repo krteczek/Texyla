@@ -311,17 +311,32 @@ final class ConfigLoader
             );
         }
 
-        /** @var array<string, mixed> $converted */
         $converted = self::objectToArray($serverConfig);
+        // "serverConfig": {} znamená žádný strop.
+        if ($converted instanceof \stdClass) {
+            $converted = [];
+        }
+
+        /** @var array<string, mixed> $converted */
         self::$serverConfigCache[$path] = $converted;
 
         return $converted;
     }
 
-    /** Převede dekódovaný JSON objekt na pole (rekurzivně). */
+    /**
+     * Převede dekódovaný JSON objekt na pole (rekurzivně).
+     *
+     * Prázdný objekt `{}` se záměrně nepřevádí a zůstává stdClass, aby
+     * strukturální validace rozlišila `{}` od prázdného seznamu `[]`
+     * stejně jako JavaScript. Místa čekající mapu si ho převedou sama.
+     */
     public static function objectToArray(mixed $value): mixed
     {
         if ($value instanceof \stdClass) {
+            if (get_object_vars($value) === []) {
+                return $value;
+            }
+
             $result = [];
 
             foreach (get_object_vars($value) as $key => $item) {

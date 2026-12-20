@@ -1471,7 +1471,7 @@
       "message.INVALID_TEXY_CONFIG_VALUE.boolean": "config.{option} mus\xED b\xFDt boolean.",
       "message.INVALID_TEXY_CONFIG_VALUE.string": "config.{option} mus\xED b\xFDt \u0159et\u011Bzec.",
       "message.INVALID_TEXY_CONFIG_VALUE.locale": "config.locale mus\xED b\xFDt jedna z hodnot: {locales}.",
-      "message.INVALID_TEXY_CONFIG_VALUE.max_length": "config.{option} sm\xED m\xEDt nejv\xFD\u0161e {max} znak\u016F.",
+      "message.INVALID_TEXY_CONFIG_VALUE.min": "config.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo nejm\xE9n\u011B {min}.",
       "message.INVALID_TEXY_CONFIG_VALUE.range": "config.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od {min} do {max}.",
       "message.INVALID_HTML_POLICY": "htmlPolicy mus\xED b\xFDt objekt.",
       "message.UNKNOWN_HTML_POLICY_OPTION": "Nezn\xE1m\xE1 volba htmlPolicy \u201E{option}\u201C byla ignorov\xE1na.",
@@ -1504,7 +1504,7 @@
       "message.UNKNOWN_HTML_OUTPUT_OPTION": "Nezn\xE1m\xE1 volba htmlOutput \u201E{option}\u201C byla ignorov\xE1na.",
       "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} mus\xED b\xFDt boolean.",
       "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo.",
-      "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od {min} do {max}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.min": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo nejm\xE9n\u011B {min}.",
       "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} mus\xED b\xFDt n\xE1zev HTML zna\u010Dky.",
       "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} mus\xED b\xFDt seznam n\xE1zv\u016F zna\u010Dek.",
       "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} mus\xED b\xFDt objekt mapuj\xEDc\xED \u0159et\u011Bzce na \u0159et\u011Bzce nebo null.",
@@ -1691,7 +1691,7 @@
       "message.INVALID_TEXY_CONFIG_VALUE.boolean": "config.{option} must be a boolean.",
       "message.INVALID_TEXY_CONFIG_VALUE.string": "config.{option} must be a string.",
       "message.INVALID_TEXY_CONFIG_VALUE.locale": "config.locale must be one of: {locales}.",
-      "message.INVALID_TEXY_CONFIG_VALUE.max_length": "config.{option} must be at most {max} characters.",
+      "message.INVALID_TEXY_CONFIG_VALUE.min": "config.{option} must be an integer of at least {min}.",
       "message.INVALID_TEXY_CONFIG_VALUE.range": "config.{option} must be an integer between {min} and {max}.",
       "message.INVALID_HTML_POLICY": "htmlPolicy must be an object.",
       "message.UNKNOWN_HTML_POLICY_OPTION": 'Unknown htmlPolicy option "{option}" was ignored.',
@@ -1724,7 +1724,7 @@
       "message.UNKNOWN_HTML_OUTPUT_OPTION": 'Unknown htmlOutput option "{option}" was ignored.',
       "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} must be a boolean.",
       "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} must be an integer.",
-      "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} must be an integer between {min} and {max}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.min": "htmlOutput.{option} must be an integer of at least {min}.",
       "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} must be an HTML tag name.",
       "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} must be a list of tag names.",
       "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} must be an object mapping strings to strings or null.",
@@ -4163,11 +4163,21 @@
     const locale = parseString(value.locale, "config.locale");
     const locales = parseLocales(value.locales);
     const hyphenation = parseBoolean(value.hyphenation, "config.hyphenation");
-    const hyphenationWordLimit = parseInteger(
+    const hyphenationWordLimit = parseNonNegativeInteger(
       value.hyphenationWordLimit,
       "config.hyphenationWordLimit"
     );
     const headingTop = parseInteger(value.headingTop, "config.headingTop");
+    if (headingTop < 1 || headingTop > 6) {
+      throw new Error(
+        "Texyla: config.headingTop mus\xED b\xFDt cel\xE9 \u010D\xEDslo od 1 do 6."
+      );
+    }
+    if (!Object.prototype.hasOwnProperty.call(locales, locale)) {
+      throw new Error(
+        "Texyla: config.locale mus\xED b\xFDt kl\xED\u010Dem mapy config.locales."
+      );
+    }
     const headingIds = parseBoolean(value.headingIds, "config.headingIds");
     const headingIdPrefix = parseString(
       value.headingIdPrefix,
@@ -4280,7 +4290,7 @@
         value.preserveSpaces,
         "htmlOutput.preserveSpaces"
       ),
-      baseIndent: parseInteger(value.baseIndent, "htmlOutput.baseIndent"),
+      baseIndent: parseNonNegativeInteger(value.baseIndent, "htmlOutput.baseIndent"),
       lineWrap: parseInteger(value.lineWrap, "htmlOutput.lineWrap"),
       textAlignClasses: parseStringMap(
         value.textAlignClasses,
@@ -4394,6 +4404,13 @@
     }
     return value;
   }
+  function parseNonNegativeInteger(value, path) {
+    const result = parseInteger(value, path);
+    if (result < 0) {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt nez\xE1porn\xE9 cel\xE9 \u010D\xEDslo.`);
+    }
+    return result;
+  }
   function parseInteger(value, path) {
     if (!isSafeInteger(value)) {
       throw new Error(`Texyla: ${path} mus\xED b\xFDt bezpe\u010Dn\xE9 cel\xE9 \u010D\xEDslo.`);
@@ -4438,9 +4455,9 @@
     }
     const result = {};
     for (const [tag, attributes] of Object.entries(value)) {
-      if (tag.length === 0) {
+      if (!TAG_NAME_PATTERN.test(tag)) {
         throw new Error(
-          "Texyla: htmlPolicy.allowedTags obsahuje pr\xE1zdn\xFD n\xE1zev zna\u010Dky."
+          "Texyla: htmlPolicy.allowedTags obsahuje neplatn\xFD n\xE1zev zna\u010Dky."
         );
       }
       if (typeof attributes === "boolean" || typeof attributes === "string") {

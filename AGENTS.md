@@ -29,7 +29,7 @@ Bez výslovného požadavku nepřidávej síťové požadavky, externí CDN, vzd
 Konfigurace musí být bezpečná už od výchozího stavu. Nepovoluj funkce, HTML prvky, atributy, třídy ani styly jen proto, že jsou pohodlné.
 Respektuj existující model konfigurace a jeho veřejné metody, zejména Config::extract(), Config::apply() a Config::toJson(), pokud jsou v aktuálním zdrojovém kódu stále přítomné.
 Ověřuj přesný tvar konfigurace proti používané verzi Texy! 4.x. Nepřenášej slepě názvy vlastností ani příklady z Texy! 3.
-Při práci s URL zachovávej existující přísnou URL politiku. Nepovoluj nové protokoly nebo formáty bez bezpečnostního zdůvodnění.
+URL politiku definuje hostitelská aplikace ve své instanci Texy!. Texyla ji věrně přenáší v bloku `urlPolicy` do editoru a náhledového endpointu; serverový strop ji nevynucuje a Texyla nepřidává vlastní omezení povolených protokolů ani formátů URL. Jedinou výjimkou je strukturální validace vzoru (délka a kompilovatelnost), protože se vzor spouští na serveru.
 Konfigurační soubor bezpečnostních limitů má být externí, mimo veřejný webový kořen, prostřednictvím TEXYLA_CONFIG_DIR a přesného názvu texyla-security.json, pokud aktuální implementace toto řešení potvrzuje.
 Rozlišuj chybějící konfigurační soubor (fallback podle návrhu) od existujícího, ale neplatného souboru (závažná chyba). Nezaváděj tiché ignorování poškozené konfigurace.
 5. PHP a TypeScript/JavaScript

@@ -104,16 +104,16 @@ Nastavení chování Texy 4 (`$texy->config`). Přenášejí se všechny seriali
 | `locale` | `string` | Typografický jazyk Texy (`cs`, `en`, …). Musí být klíčem účinné mapy `locales`, jinak chyba `INVALID_TEXY_CONFIG_VALUE`. Nesouvisí s jazykem rozhraní editoru (`data-lang`). |
 | `locales` | `object` | Mapa locale → `{quotes: [4 řetězce], oneLetterWords?: string}`. `quotes` jsou otevírací a zavírací dvojité, pak jednoduché uvozovky; `oneLetterWords` jsou jednopísmenná slova, která nesmějí zůstat na konci řádku. Mapa musí obsahovat účinné `locale`. |
 | `hyphenation` | `bool` | Dělení dlouhých slov |
-| `hyphenationWordLimit` | `int` | Limit pro dělení slov, celé číslo 0 až 1000 |
+| `hyphenationWordLimit` | `int` | Limit pro dělení slov, nezáporné celé číslo |
 | `headingTop` | `int` | Nevyšší úroveň nadpisu (1–6) |
 | `headingIds` | `bool` | Generovat `id` pro nadpisy |
-| `headingIdPrefix` | `string` | Prefix pro `id` nadpisů, nejvýše 64 znaků |
+| `headingIdPrefix` | `string` | Prefix pro `id` nadpisů |
 | `headingBalancing` | `string` | Jak se počítají úrovně nadpisů: `"dynamic"` (z pořadí stylů nadpisů v dokumentu) nebo `"fixed"` (z podtrhávacího znaku, respektive počtu `#`). Odpovídá případům `Dynamic` a `Fixed` enumu `Texy\HeadingBalancing`, který není backed, proto se přenáší jako řetězec. |
 | `headingMoreMeansHigher` | `bool` | U obklopených nadpisů znamená víc `####` vyšší nadpis |
 | `mergeLines` | `bool` | Slučovat řádky do odstavců; `false` dělá z každého konce řádku zalomení |
 | `emoticons` | `object` | Mapa emotikon → náhrada (emoji nebo obrázek), například `{":-)": "🙂"}`; klíče i hodnoty jsou řetězce |
 
-**Validace:** `headingTop` musí být 1–6, `hyphenationWordLimit` 0–1000, `headingIdPrefix` nejvýše 64 znaků a `headingBalancing` jen `"dynamic"` nebo `"fixed"`. `locales` se aplikuje před validací `locale` bez ohledu na pořadí klíčů v JSON; mapa bez účinného `locale` se neaplikuje a ohlásí se jako chyba. Ostatní hodnoty musí odpovídat typu.
+**Validace:** `headingTop` musí být 1–6, `hyphenationWordLimit` nezáporné a `headingBalancing` jen `"dynamic"` nebo `"fixed"`. `locales` se aplikuje před validací `locale` bez ohledu na pořadí klíčů v JSON; mapa bez účinného `locale` se neaplikuje a ohlásí se jako chyba. Ostatní hodnoty musí odpovídat typu.
 
 Closure vlastnosti `config` (`linkResolver`, `directiveHandler`, `delimitedBlockHandler`) se nepřenášejí – viz „Co se nepřenáší“ níže.
 
@@ -178,7 +178,7 @@ Nastavení HTML výstupu (`$texy->htmlOutput`). Přenášejí se všechny vlastn
 |---|---|---|
 | `indent` | `bool` | Odsazovat HTML kód |
 | `preserveSpaces` | `list<string>` | Tagy, jejichž obsah si ponechá bílé znaky doslova |
-| `baseIndent` | `int` | Základní úroveň odsazení, 0–100 |
+| `baseIndent` | `int` | Základní úroveň odsazení, nezáporné celé číslo |
 | `lineWrap` | `int` | Šířka zalomení řádků HTML (bez odsazení) |
 | `textAlignClasses` | `object` | Mapa `left`/`right`/`center`/`justify` → `?string`: třídy místo `style="text-align"`; `null` ponechá styl |
 | `verticalAlignClasses` | `object` | Mapa `top`/`middle`/`bottom` → `?string`: třídy místo `style="vertical-align"`; `null` ponechá styl |
@@ -196,7 +196,7 @@ Nastavení HTML výstupu (`$texy->htmlOutput`). Přenášejí se všechny vlastn
 | `linkBaseUrl` | `?string` | Základní URL předřazená relativním URL odkazů |
 | `phraseTags` | `object` | Mapa typ fráze → HTML tag, plus `code` pro inline kód. Klíče jsou hodnoty `Texy\Nodes\PhraseType` (`strong`, `emphasis`, `strong-emphasis`, `inserted`, `deleted`, `superscript`, `subscript`, `abbreviation`, `quote`, `span`) a `code`; hodnoty jsou názvy tagů. |
 
-**Validace:** Jen strukturální – typy hodnot, tvary map a seznamů, názvy tagů a rozsah `baseIndent` 0–100. Žádné policy limity: například `imageBaseUrl` a `linkBaseUrl` se nekontrolují proti žádnému seznamu povolených adres.
+**Validace:** Jen strukturální – typy hodnot, tvary map a seznamů, názvy tagů a nezáporné `baseIndent`. Žádné policy limity: například `imageBaseUrl` a `linkBaseUrl` se nekontrolují proti žádnému seznamu povolených adres.
 
 `htmlOutput` **není součástí serverového stropu** a strop ho nemůže vynutit ani omezit. Stejně jako `urlPolicy` je to konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice.
 

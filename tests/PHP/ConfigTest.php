@@ -346,7 +346,28 @@ final class ConfigTest extends TestCase
         self::assertSame($before, $texy->config->locale);
     }
 
-    public function testApplyLimitsHeadingIdPrefixLength(): void
+    public function testApplyRejectsInvalidAllowedTagNameAndAttributeMap(): void
+    {
+        $texy = new Texy();
+        $messages = Config::apply($texy, [
+            'htmlPolicy' => [
+                'allowedTags' => [
+                    'div><script' => true,
+                    'a' => ['href' => 'x'],
+                    'span' => ['class'],
+                ],
+            ],
+        ]);
+
+        $codes = array_column($messages['error'], 'code');
+        self::assertSame(
+            ['INVALID_HTML_POLICY_TAG', 'INVALID_HTML_POLICY_TAG_VALUE'],
+            $codes,
+        );
+        self::assertSame(['span' => ['class']], $texy->htmlPolicy->allowedTags);
+    }
+
+    public function testApplyAcceptsLongHeadingIdPrefix(): void
     {
         $texy = new Texy();
 
@@ -356,16 +377,13 @@ final class ConfigTest extends TestCase
 
         self::assertSame([], $ok['error']);
 
-        $tooLong = Config::apply($texy, [
-            'config' => ['headingIdPrefix' => str_repeat('a', 65)],
+        // Texy žádný limit délky nemá, Texyla ho nepřidává.
+        $long = Config::apply($texy, [
+            'config' => ['headingIdPrefix' => str_repeat('a', 500)],
         ]);
 
-        self::assertCount(1, $tooLong['error']);
-        self::assertSame(
-            'INVALID_TEXY_CONFIG_VALUE',
-            $tooLong['error'][0]['code'],
-        );
-        self::assertSame(str_repeat('ú', 64), $texy->config->headingIdPrefix);
+        self::assertSame([], $long['error']);
+        self::assertSame(str_repeat('a', 500), $texy->config->headingIdPrefix);
     }
 
     /**
@@ -376,10 +394,9 @@ final class ConfigTest extends TestCase
         return [
             'nula' => [0, true],
             'výchozí' => [20, true],
-            'horní mez' => [1000, true],
-            'nad mezí' => [1001, false],
+            'nad bývalou mezí' => [1001, true],
             'záporné' => [-1, false],
-            'obří číslo' => [PHP_INT_MAX, false],
+            'obří číslo' => [PHP_INT_MAX, true],
             'řetězec' => ['5', false],
             'bool' => [true, false],
         ];
@@ -412,21 +429,25 @@ final class ConfigTest extends TestCase
         self::assertSame($before, $texy->config->hyphenationWordLimit);
     }
 
-    public function testConstrainRejectsServerConfigOutOfBounds(): void
+    public function testConstrainAcceptsServerConfigWithoutArbitraryLimits(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $result = Config::constrain([], [
+            'config' => [
+                'hyphenationWordLimit' => 5000,
+                'headingIdPrefix' => str_repeat('a', 500),
+            ],
+        ]);
 
-        Config::constrain([], ['config' => ['hyphenationWordLimit' => 5000]]);
+        $config = $result['config']['config'] ?? null;
+        self::assertIsArray($config);
+        self::assertSame(5000, $config['hyphenationWordLimit'] ?? null);
     }
 
-    public function testConstrainRejectsTooLongServerHeadingIdPrefix(): void
+    public function testConstrainRejectsNegativeServerHyphenationWordLimit(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        Config::constrain(
-            [],
-            ['config' => ['headingIdPrefix' => str_repeat('a', 65)]],
-        );
+        Config::constrain([], ['config' => ['hyphenationWordLimit' => -1]]);
     }
 
     public function testConstrainRejectsNonBooleanServerConfigValue(): void
@@ -736,18 +757,15 @@ final class ConfigTest extends TestCase
                 ['locale' => 'xx'],
                 ['reason' => 'locale', 'locales' => implode(', ', array_keys((new Texy())->config->locales))],
             ],
-            'max_length' => [
-                ['headingIdPrefix' => str_repeat('a', 65)],
-                ['reason' => 'max_length', 'option' => 'headingIdPrefix', 'max' => 64],
+            'min hyphenationWordLimit' => [
+                ['hyphenationWordLimit' => -1],
+                ['reason' => 'min', 'option' => 'hyphenationWordLimit', 'min' => 0],
             ],
             'range headingTop' => [
                 ['headingTop' => 9],
                 ['reason' => 'range', 'option' => 'headingTop', 'min' => 1, 'max' => 6],
             ],
-            'range hyphenationWordLimit' => [
-                ['hyphenationWordLimit' => 5000],
-                ['reason' => 'range', 'option' => 'hyphenationWordLimit', 'min' => 0, 'max' => 1000],
-            ],
+
         ];
     }
 

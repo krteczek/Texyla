@@ -347,6 +347,49 @@ final class EndpointTest extends TestCase
         );
     }
 
+    public function testAllowedSyntaxEmptyObjectIsRejectedLikeInJs(): void
+    {
+        // {} není []: prázdný objekt nesmí projít jako prázdný seznam.
+        $output = $this->runEndpointWithRawBody(
+            '{"version":2,"text":"Test","texyConfig":{"allowedSyntax":{}}}',
+            [],
+        );
+
+        self::assertSame(422, $output->statusCode);
+        $response = $this->decodeResponse($output);
+        $messages = $response['messages'] ?? null;
+        self::assertIsArray($messages);
+        $errors = $messages['error'] ?? null;
+        self::assertIsArray($errors);
+        $first = $errors[0] ?? null;
+        self::assertIsArray($first);
+        self::assertSame('INVALID_ALLOWED_SYNTAX', $first['code'] ?? null);
+    }
+
+    public function testEmptyObjectsAreAcceptedWhereMapIsExpected(): void
+    {
+        $output = $this->runEndpointWithRawBody(
+            '{"version":2,"text":"Test","texyConfig":{"config":{},"htmlPolicy":{"allowedTags":{}},"urlPolicy":{},"htmlOutput":{}}}',
+            [],
+        );
+
+        self::assertSame(200, $output->statusCode);
+        $response = $this->decodeResponse($output);
+        $messages = $response['messages'] ?? null;
+        self::assertIsArray($messages);
+        self::assertSame([], $messages['error'] ?? null);
+    }
+
+    public function testAllowedClassesEmptyObjectIsRejected(): void
+    {
+        $output = $this->runEndpointWithRawBody(
+            '{"version":2,"text":"Test","texyConfig":{"htmlPolicy":{"allowedClasses":{}}}}',
+            [],
+        );
+
+        self::assertSame(422, $output->statusCode);
+    }
+
     public function testUnknownConfigOptionProducesWarning(): void
     {
         $output = $this->runEndpoint([
