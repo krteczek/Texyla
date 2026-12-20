@@ -17,11 +17,37 @@ const VALID_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic',
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
+    emoticons: {},
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkPattern: null, imagePattern: null },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -59,7 +85,7 @@ function previewResponse(html: string | null) {
     ok: true,
     status: 200,
     json: async () => ({
-      version: 1,
+      version: 2,
       success: true,
       html,
       messages: { error: [], warning: [] },
@@ -262,7 +288,7 @@ describe('náhled – zobrazení', () => {
       ok: true,
       status: 400,
       json: async () => ({
-        version: 1,
+        version: 2,
         success: false,
         html: null,
         messages: {
@@ -368,7 +394,7 @@ describe('náhled – načítání a zprávy', () => {
       ok: true,
       status: 200,
       json: async () => ({
-        version: 1,
+        version: 2,
         success: true,
         html: '<p>hello</p>',
         messages: {
@@ -400,7 +426,7 @@ describe('integrační tok lokalizované zprávy', () => {
       ok: true,
       status: 200,
       json: async () => ({
-        version: 1,
+        version: 2,
         success: true,
         html: '<p>tucne</p>',
         messages: { error: [], warning: [fixture.expectedMessage] },

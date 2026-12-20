@@ -19,11 +19,37 @@ const VALID_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic',
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
+    emoticons: {},
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkPattern: null, imagePattern: null },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -303,11 +329,11 @@ describe('jazyk editoru', () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea({ 'data-lang': 'en' }));
 
-    editor.addError('INPUT_TOO_LARGE', 'Vstup je příliš dlouhý.');
+    editor.addError('REQUEST_TOO_LARGE', 'Vstup je příliš dlouhý.');
     (document.querySelector('[data-action="errors"]') as HTMLElement).click();
 
     const text = document.body.textContent ?? '';
-    expect(text).toContain(en['message.INPUT_TOO_LARGE']);
+    expect(text).toContain(en['message.REQUEST_TOO_LARGE']);
 
     // Uložená chyba zůstává beze změny.
     expect(editor.getErrors()[0]?.message).toBe('Vstup je příliš dlouhý.');

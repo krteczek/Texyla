@@ -21,11 +21,37 @@ const VALID_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic',
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
+    emoticons: {},
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkPattern: null, imagePattern: null },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -198,5 +224,76 @@ describe('readConfigFromTextarea', () => {
     });
     const cfg = readConfigFromTextarea(makeTextarea(raw));
     expect(cfg.htmlPolicy.allowedTags).toEqual({});
+  });
+});
+describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
+  it('urlPolicy a htmlOutput se načtou', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      urlPolicy: { linkPattern: '~https?:~A', imagePattern: null },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.urlPolicy.linkPattern).toBe('~https?:~A');
+    expect(cfg.urlPolicy.imagePattern).toBeNull();
+    expect(cfg.htmlOutput.figureTag).toBe('figure');
+    expect(cfg.config.headingBalancing).toBe('dynamic');
+  });
+
+  it('urlPolicy chybí → throw', () => {
+    const { urlPolicy: _ignored, ...rest } = VALID_CONFIG;
+    expect(() =>
+      readConfigFromTextarea(makeTextarea(JSON.stringify(rest))),
+    ).toThrow(/urlPolicy/);
+  });
+
+  it('htmlOutput chybí → throw', () => {
+    const { htmlOutput: _ignored, ...rest } = VALID_CONFIG;
+    expect(() =>
+      readConfigFromTextarea(makeTextarea(JSON.stringify(rest))),
+    ).toThrow(/htmlOutput/);
+  });
+
+  it('neplatný název značky v htmlOutput → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, figureTag: 'div><script' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /figureTag/,
+    );
+  });
+
+  it('neplatné headingBalancing → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingBalancing: 'sideways' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /headingBalancing/,
+    );
+  });
+
+  it('neplatný tvar locales → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        locales: { cs: { quotes: ['„', '“'] } },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /locales/,
+    );
+  });
+
+  it('prázdné mapy jako [] projdou', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, emoticons: [] },
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, phraseTags: [] },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.config.emoticons).toEqual({});
+    expect(cfg.htmlOutput.phraseTags).toEqual({});
   });
 });

@@ -60,6 +60,8 @@ final class EditorTest extends TestCase
         self::assertArrayHasKey('allowedSyntax', $decoded);
         self::assertArrayHasKey('config', $decoded);
         self::assertArrayHasKey('htmlPolicy', $decoded);
+        self::assertArrayHasKey('urlPolicy', $decoded);
+        self::assertArrayHasKey('htmlOutput', $decoded);
     }
 
     public function testToolbarAttributeIsOmittedByDefault(): void
@@ -161,4 +163,36 @@ final class EditorTest extends TestCase
             language: 'cs"><script>',
         );
     }
+    public function testMaxBytesAttributeIsOmittedByDefault(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+        );
+
+        self::assertArrayNotHasKey('data-texyla-max-bytes', $attributes);
+    }
+
+    public function testMaxBytesAttribute(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            maxBytes: 65535,
+        );
+
+        self::assertSame('65535', $attributes['data-texyla-max-bytes']);
+    }
+
+    public function testInvalidMaxBytesThrows(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            maxBytes: 0,
+        );
+    }
+
 }

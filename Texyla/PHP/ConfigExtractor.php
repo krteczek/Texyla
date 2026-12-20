@@ -8,6 +8,9 @@ use Texy\Texy;
 
 /**
  * Extrakce serializovatelné konfigurace z Texy instance (pro atributy textarey).
+
+ * Nepřenáší se `htmlOutput.imageBasePath` (cesta na serverovém disku),
+ * closure (`config.linkResolver` a spol., renderery) ani vlastní syntaxe.
  *
  * Interní třída. Veřejné rozhraní je fasáda {@see Config}.
  *
@@ -23,6 +26,8 @@ final class ConfigExtractor
      *     warnings: list<array{code: string, message: string, syntax: string}>,
      *     config: array<string, mixed>,
      *     htmlPolicy: array<string, mixed>,
+     *     urlPolicy: array{linkPattern: ?string, imagePattern: ?string},
+     *     htmlOutput: array<string, mixed>,
      * }
      */
     public static function extract(Texy $texy): array
@@ -36,19 +41,48 @@ final class ConfigExtractor
             ),
             'warnings' => $warnings,
             'config' => [
-                'locale' => $texy->config->locale,
                 'typography' => $texy->config->typography,
+                'locale' => $texy->config->locale,
+                'locales' => self::ensureObject($texy->config->locales),
                 'hyphenation' => $texy->config->hyphenation,
                 'hyphenationWordLimit' => $texy->config->hyphenationWordLimit,
                 'headingTop' => $texy->config->headingTop,
                 'headingIds' => $texy->config->headingIds,
                 'headingIdPrefix' => $texy->config->headingIdPrefix,
+                'headingBalancing' => strtolower($texy->config->headingBalancing->name),
+                'headingMoreMeansHigher' => $texy->config->headingMoreMeansHigher,
                 'mergeLines' => $texy->config->mergeLines,
+                'emoticons' => self::ensureObject($texy->config->emoticons),
             ],
             'htmlPolicy' => [
                 'allowedTags' => self::ensureObject($texy->htmlPolicy->allowedTags),
                 'allowedClasses' => $texy->htmlPolicy->allowedClasses,
                 'allowedStyles' => $texy->htmlPolicy->allowedStyles,
+            ],
+            'urlPolicy' => [
+                'linkPattern' => $texy->urlPolicy->linkPattern,
+                'imagePattern' => $texy->urlPolicy->imagePattern,
+            ],
+            'htmlOutput' => [
+                'indent' => $texy->htmlOutput->indent,
+                'preserveSpaces' => $texy->htmlOutput->preserveSpaces,
+                'baseIndent' => $texy->htmlOutput->baseIndent,
+                'lineWrap' => $texy->htmlOutput->lineWrap,
+                'textAlignClasses' => self::ensureObject($texy->htmlOutput->textAlignClasses),
+                'verticalAlignClasses' => self::ensureObject($texy->htmlOutput->verticalAlignClasses),
+                'floatClasses' => self::ensureObject($texy->htmlOutput->floatClasses),
+                'obfuscateEmail' => $texy->htmlOutput->obfuscateEmail,
+                'imageParagraphTag' => $texy->htmlOutput->imageParagraphTag,
+                'shortenUrls' => $texy->htmlOutput->shortenUrls,
+                'emoticonClass' => $texy->htmlOutput->emoticonClass,
+                'figureTag' => $texy->htmlOutput->figureTag,
+                'figureClass' => $texy->htmlOutput->figureClass,
+                'horizontalRuleClasses' => self::ensureObject($texy->htmlOutput->horizontalRuleClasses),
+                'passHtmlComments' => $texy->htmlOutput->passHtmlComments,
+                'imageBaseUrl' => $texy->htmlOutput->imageBaseUrl,
+                'linkNoFollow' => $texy->htmlOutput->linkNoFollow,
+                'linkBaseUrl' => $texy->htmlOutput->linkBaseUrl,
+                'phraseTags' => self::ensureObject($texy->htmlOutput->phraseTags),
             ],
         ];
     }

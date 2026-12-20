@@ -8,7 +8,6 @@ final class SecurityConfiguration
 {
     private function __construct(
         private readonly int $maxRequestSize,
-        private readonly int $maxInputLength,
         private readonly bool $logErrors,
     ) {
     }
@@ -27,16 +26,8 @@ final class SecurityConfiguration
             );
         }
 
-        $maxInputLength = self::constantValue('TEXYLA_MAX_INPUT_LENGTH');
-
-        if (
-            !is_int($maxInputLength)
-            || $maxInputLength < 1
-        ) {
-            throw new \RuntimeException(
-                'Invalid TEXYLA_MAX_INPUT_LENGTH configuration.',
-            );
-        }
+        // TEXYLA_MAX_INPUT_LENGTH se od kontraktu V2 nepoužívá; starší
+        // vygenerovaný endpoint ji může dál definovat, ignoruje se.
 
         $logErrors = self::constantValue('TEXYLA_LOG_ERRORS');
 
@@ -48,7 +39,6 @@ final class SecurityConfiguration
 
         return new self(
             $maxRequestSize,
-            $maxInputLength,
             $logErrors,
         );
     }
@@ -71,11 +61,6 @@ final class SecurityConfiguration
     public function getMaxRequestSize(): int
     {
         return $this->maxRequestSize;
-    }
-
-    public function getMaxInputLength(): int
-    {
-        return $this->maxInputLength;
     }
 
     public function shouldLogErrors(): bool

@@ -34,6 +34,7 @@ const editor = Texyla.init(document.querySelector('#new-editor'));
 | `data-assets-version` | Optional asset version (`?v=…`) to avoid a stale cache. |
 | `data-lang` | Editor UI language (`cs`, `en`). Without the attribute, or with an unknown value in hand-written HTML, the default `cs` is used. Unrelated to the Texy typographic `locale`. |
 | `data-lang-switch` | When the attribute is present, the toolbar shows a button for switching the language. The value is not checked: even `data-lang-switch="false"` and `data-lang-switch="0"` turn the button on, because only the presence of the attribute is tested. |
+| `data-texyla-max-bytes` | Optional byte-counter limit: the application's database field size in bytes as a positive integer. The `$maxBytes` parameter of `getAttributes()` prepares it, or the application writes it itself. Without the attribute (or with an invalid value) no counter is shown. See “Byte counter” below. |
 
 The attributes are prepared by `Texyla\Editor::getAttributes()`. For the
 language, the difference between hand-written HTML and PHP matters:
@@ -53,6 +54,27 @@ so they do not recognize `Classic`: the errors button gets no `Error.svg`
 icon and the language button gets no flag; both stay with the glyph and the
 language code respectively. Always use lower case, exactly matching the
 theme directory name.
+
+## Byte counter
+
+The textarea is the one place of configuration for the editor: it carries the configuration obtained from Texy (`data-texyla-config`) and, optionally, the byte limit (`data-texyla-max-bytes`). The application passes its database field size as the limit, for example through the `$maxBytes` parameter of `Editor::getAttributes()` (see [Public API](api.md)), or writes the attribute itself:
+
+```php
+$attributes = Texyla\editor()->getAttributes(
+    $texy,
+    'texyla-endpoint.php',
+    maxBytes: 65535,   // database field size, in bytes
+);
+```
+
+When a limit is set, the editor shows a counter under the textarea (`.texyla-byte-counter`) with how many bytes are left: in English “{remaining} B left of {max} B”, and once exceeded “{over} B over the {max} B limit”, with the element gaining the `.texyla-byte-counter--over` class. The text is localized by the editor interface language (cs/en) and the numbers are formatted accordingly; the element also carries `data-used` and `data-remaining` attributes with the used and remaining byte counts (negative when exceeded).
+
+- **Actual UTF-8 bytes** of the textarea content are counted (`TextEncoder`), not characters: a Czech letter with a diacritic is 2 B, a CJK character 3 B, an emoji 4 B. What matters is the size in bytes as the database will see it, not the character count.
+- The counter is recalculated while typing (the `input` event, including toolbar and dialog edits) and on a programmatic `setValue()`.
+- The counter only **warns**. It enforces nothing: it does not block typing, form submission, or the preview, and it does not truncate the text. Enforcing the limit on save is the application's concern.
+- Without a limit, no counter is shown at all. An invalid attribute value (non-numeric, zero, negative) simply does not turn the counter on; initialization does not fail because of it. The PHP `$maxBytes` parameter below 1, by contrast, throws `InvalidArgumentException`.
+- The limit is **not sent to the endpoint**, and the endpoint neither knows nor enforces it; the endpoint's only limit is the request body size (see [JSON contract](json-contract.md)).
+- In preview mode the counter is hidden together with the textarea and the toolbar; after `destroy()` it disappears with the rest of the instance DOM.
 
 ## Toolbar
 
@@ -414,12 +436,15 @@ The instance creates this structure:
         <button class="texyla-toolbar__btn texyla-toolbar__btn--text">…</button>
     </div>
     <textarea data-texyla="1" …></textarea>
+    <div class="texyla-byte-counter" data-used="…" data-remaining="…">… B left of … B</div>
     <button class="texyla-preview-btn">Preview</button>
     <div class="texyla-preview" hidden>
         <div class="texyla-preview-rendered">…</div>
     </div>
 </div>
 ```
+
+The `.texyla-byte-counter` in the structure is present only when `data-texyla-max-bytes` is set.
 
 The theme is applied in two ways:
 
@@ -485,6 +510,7 @@ elements stay unstyled. All rules are written under
   `.texyla-toolbar__submenu-arrow`, `.texyla-toolbar__menu-panel`,
   `.texyla-toolbar__menu-item`, `.texyla-toolbar__menu-icon`,
   `.texyla-toolbar__menu-glyph`, `.texyla-toolbar__menu-label`.
+- **Byte counter:** `.texyla-byte-counter` and its `.texyla-byte-counter--over` variant for an exceeded limit (all three bundled themes style them).
 - **Preview:** `.texyla-preview-btn`, `.texyla-preview`,
   `.texyla-preview-rendered`, `.texyla-empty`, `.texyla-error`,
   `.texyla-preview-source-details`, `.texyla-preview-source-label`,

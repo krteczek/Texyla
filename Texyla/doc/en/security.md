@@ -1,6 +1,8 @@
 # Security
 
-Texyla is an editor and preview for Texy 4. **It is not a security filter** — safe HTML processing is provided by Texy and its Safe Mode. Texyla only passes configuration through and displays the result.
+Texyla is an editor and preview for the basic native Texy! 4 syntax. **It is not a security filter** — safe HTML processing is provided by Texy and its HTML policy. Texyla only passes configuration through and displays the result. It does not support the host application's own extensions or callbacks (see [Configuration](configuration.md)).
+
+The source text is what gets stored in the database, and the application generates HTML from it when rendering. The safety of storage and publishing is the application's concern; the endpoint exists for the preview and does not guarantee the safety of stored or published HTML.
 
 ## Division of responsibilities
 
@@ -16,13 +18,14 @@ Texyla is an editor and preview for Texy 4. **It is not a security filter** — 
 
 ## Security configuration
 
-The Endpoint uses the following constants. **All three are required** and must be defined before use:
+The Endpoint uses the following constants. **Both are required** and must be defined before use:
 
 | Constant | Type and range | Meaning |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= value < PHP_INT_MAX` | Maximum size of the entire HTTP body in bytes. |
-| `TEXYLA_MAX_INPUT_LENGTH` | `int`, `value >= 1` | Maximum text length in Unicode code points (not graphemes). |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= value < PHP_INT_MAX` | Maximum size of the entire HTTP body in bytes. The generated endpoint defines 160 KiB = 163840 B. The only size limit; there is no separate text-length limit. |
 | `TEXYLA_LOG_ERRORS` | `bool` | Whether to log errors via `error_log()`. |
+
+The former `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read since contract version 2, and the `INPUT_TOO_LARGE` code no longer occurs; an older generated endpoint defining it keeps working and the definition can be removed.
 
 A missing constant, a wrong type, or a value outside the range means HTTP 500. This is intentional — the security policy must never silently change to another one. A failure to load the security configuration is logged **always**, even when `TEXYLA_LOG_ERRORS` is `false` or not defined at all.
 
@@ -31,14 +34,15 @@ The constants are checked first, before the method and the Content-Type: a missi
 **Example definition** (in `texyla-endpoint.php` or the entry script):
 
 ```php
-define('TEXYLA_MAX_INPUT_LENGTH', 65536);
-define('TEXYLA_MAX_REQUEST_SIZE', 1048576);
+define('TEXYLA_MAX_REQUEST_SIZE', 163840);
 define('TEXYLA_LOG_ERRORS', false);
 ```
 
 ## Server ceiling
 
-The client sends the instance configuration because the endpoint does not know the host application's context. However, the server must be able to determine what is permissible on it. This is what the **server ceiling** is for: an array with the same shape as the instance configuration.
+The client sends the instance configuration because the endpoint does not know the host application's context. The configuration is decided by the application through its Texy instance and transferred through the textarea; the client can modify it, though, so the server must be able to determine what is permissible on it. This is what the **server ceiling** is for: an array in the shape of part of the instance configuration. The application configuration and the ceiling are separate things – the first says what the preview should look like, the second what is admissible on the server (see [Configuration](configuration.md)).
+
+The ceiling is **not extended** by the complete configuration transfer: it may contain only `allowedSyntax`, `config`, and `htmlPolicy`, and from `config` only the original eight keys (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). The new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`, `emoticons`) and the `urlPolicy` and `htmlOutput` blocks are not admissible in the ceiling – their presence is an invalid ceiling (HTTP 500) – and the ceiling does not restrict them in any way. The new fields are not a security boundary and there is no enforcement mechanism for them; they serve preview fidelity. The security boundary remains the ceiling over syntax, the original part of `config`, and the HTML policy.
 
 The ceiling is loaded by `Texyla\Config::loadServerConfig(?string $configDir = null)`. It is not a cascade that tries every source: **one** application directory is used — either `$configDir` passed as the argument or, only when the argument is `null`, the directory from the `TEXYLA_CONFIG_DIR` constant. An empty string `''` as `$configDir` suppresses the constant and no application directory is used. `Endpoint` does not pass the argument, so for `new Endpoint()` the constant decides.
 
@@ -89,7 +93,7 @@ The file shipped with Texyla contains a reasonable default ceiling. Allowed are 
 - The ceiling can only **narrow**, never widen (intersection, not merge).
 - What the ceiling does not mention remains up to the client.
 - An `allowedSyntax` or `htmlPolicy` key the client did not send at all is not filled in by the ceiling; missing `htmlPolicy` subkeys are not filled in either.
-- For `config`, the server value overrides the client value and is always enforced, even if the client omitted the `config` block or sent it invalidly.
+- For `config`, the server value overrides the client value and is always enforced, even if the client omitted the `config` block or sent it invalidly. This applies only to the eight ceiling keys; the other `config` keys and the `urlPolicy`/`htmlOutput` blocks stay up to the client and are validated structurally only.
 - Restrictions are reported with a warning, but not every one: `SERVER_RESTRICTED_SYNTAX` is issued for each removed syntax and `SERVER_RESTRICTED_HTML_POLICY` for each subkey actually narrowed, while `SERVER_FORCED_CONFIG` only when the client sent the key and its value differed. An omitted block or key is enforced silently, without a warning.
 - An invalid ceiling is a deployment error: `InvalidArgumentException` → HTTP 500.
 
@@ -120,6 +124,8 @@ HTML output safety is provided by **Texy** through `htmlPolicy`. Texyla only pas
 **Recommended default:** `allowedTags: false`, `allowedClasses: false`, `allowedStyles: false` (no HTML). The shipped ceiling already has it set this way.
 
 **Note:** If the host allows `allowedTags: true`, it allows **all** HTML tags (including `<script>`). That is **dangerous** — the host should list the allowed tags explicitly.
+
+The same holds for `urlPolicy`: the scheme patterns are decided by the application configuration and the ceiling cannot enforce them. A client can send the endpoint `linkPattern: null` (no restriction) even when the application put a strict pattern in the textarea. `urlPolicy` is therefore not a security boundary of the endpoint; the ceiling over `allowedSyntax` and `htmlPolicy` is. The pattern is validated structurally only (at most 1024 bytes, compilable), because it runs on the server against every URL.
 
 ## XSS protection
 
@@ -156,10 +162,11 @@ The security constants are checked before both of these (see above).
 
 ## Input limits
 
-The Endpoint uses two independent limits:
+The Endpoint has a single size limit:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — maximum size of the entire HTTP body in bytes.
-- `TEXYLA_MAX_INPUT_LENGTH` — maximum text length in Unicode code points (not graphemes; for example an emoji composed of several code points counts as several characters).
+- `TEXYLA_MAX_REQUEST_SIZE` — maximum size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration. The generated endpoint defines 160 KiB = 163840 B.
+
+There is no separate text-length limit and `TEXYLA_MAX_INPUT_LENGTH` is not used. The user-facing limit – the application's database field size – belongs on the textarea (`data-texyla-max-bytes`) for the editor's byte counter; the counter only warns, the limit is not sent to the endpoint, and the endpoint does not enforce it. The textarea is the one place of configuration: it carries the configuration from Texy and, optionally, the byte limit.
 
 **Note:** Reading the input is bounded — `PhpInputStream::read()` reads only `maxRequestSize + 1` bytes. If the input is larger, the Endpoint returns `413` without reading the whole body.
 
@@ -173,7 +180,7 @@ The Endpoint uses two independent limits:
 
 ## Deployment recommendations
 
-1. **Define the security constants** in `texyla-endpoint.php` (or the entry script).
+1. **Define the security constants** in `texyla-endpoint.php` (or the entry script) – the generated endpoint already contains the default body limit of 163840 B. After updating the library, run `publish` so that the JavaScript and the endpoint stay on the same contract version; a modified endpoint is not overwritten, the new version appears as `*.new`, and you must merge it.
 2. **Define the server ceiling** in `texyla-security.json` (or via `TEXYLA_CONFIG_DIR`).
 3. **Provide authentication and CSRF** at the application level.
 4. **Limit the rate** at the web server or application level.
@@ -188,11 +195,11 @@ The following items were audited and are resolved:
 
 | # | Area | Status |
 |---|---|---|
-| 1 | Input text length limit (`maxInputLength`) | ✅ Resolved — the text is not truncated, the request is rejected. |
+| 1 | Input size limit | ✅ Resolved — a single request-body limit (`TEXYLA_MAX_REQUEST_SIZE`, 163840 B by default); the text is not truncated, the request is rejected. The separate text-length limit was removed. |
 | 2 | Error logging (`error_log()`, prefix, disabling) | ✅ Resolved. |
 | 3 | HTML policy per editor | ✅ Resolved — the configuration is part of the request. |
 | 4 | Message structure in JSON (`messages.error`, `messages.warning`) | ✅ Resolved. |
-| 5 | HTTP request size limit (`maxRequestSize`) | ✅ Resolved — reading is bounded. |
+| 5 | HTTP request size limit (`maxRequestSize`) | ✅ Resolved — reading is bounded and the limit covers the text and the configuration. |
 | 6 | Repeated preview submission (button disabling) | ✅ Resolved — the JS disables the button during the request. |
 | 7 | DoS / DDoS (division of responsibilities) | ✅ Resolved — see the table above. |
 | 8 | Endpoint HTTP statuses and responses | ✅ Resolved — see `json-contract.md`. |

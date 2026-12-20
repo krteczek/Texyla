@@ -183,7 +183,7 @@ final class ServerCap
         }
 
         foreach ($server as $key => $value) {
-            if (!in_array($key, TexyConfigRules::TEXY_CONFIG_KEYS, true)) {
+            if (!in_array($key, TexyConfigRules::SERVER_CONFIG_KEYS, true)) {
                 throw new \InvalidArgumentException(
                     sprintf(
                         'Unknown server config option "config.%s".',

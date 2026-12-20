@@ -20,7 +20,7 @@ public/texyla/
 └── .texyla-manifest.json     file fingerprints (for safe updates)
 ```
 
-The endpoint is generated with the correct path to `vendor/autoload.php` for the place you publish to. You adjust the input limits and the ceiling settings (`TEXYLA_*`) right in it. The published copy of `texyla.js` has no trailing `//# sourceMappingURL=…` comment, because the source map is not published.
+The endpoint is generated with the correct path to `vendor/autoload.php` for the place you publish to, and with the default request-body limit of 160 KiB = 163840 B (`TEXYLA_MAX_REQUEST_SIZE`). You adjust the limit and the ceiling settings (`TEXYLA_*`) right in it. The former `TEXYLA_MAX_INPUT_LENGTH` constant is no longer generated or used; in an older modified endpoint you can remove it, but its definition does no harm. The published copy of `texyla.js` has no trailing `//# sourceMappingURL=…` comment, because the source map is not published.
 
 In your editor template, use:
 
@@ -131,7 +131,7 @@ The target sits in the webroot, so the manifest `.texyla-manifest.json` and any 
 
 ## Updating and version control
 
-Run `publish` again after every library update so that the JavaScript, the endpoint, and the PHP stay on the same version. Automate it in your application's `composer.json` — add the command, including all options, to both `post-install-cmd` (fresh install, CI, deploy) and `post-update-cmd`:
+Run `publish` again after every library update so that the JavaScript, the endpoint, and the PHP stay on the same version. Publish updates the JavaScript and the endpoint together, which is also required by the JSON contract version: old JS sends version 1, which the new endpoint rejects, and new JS sends version 2, which the old endpoint rejects. Publish will not overwrite a modified endpoint – it saves the new version next to it as `texyla-endpoint.php.new` and you must merge it manually, otherwise the preview stops working after the update. Automate it in your application's `composer.json` — add the command, including all options, to both `post-install-cmd` (fresh install, CI, deploy) and `post-update-cmd`:
 
 ```json
 "scripts": {

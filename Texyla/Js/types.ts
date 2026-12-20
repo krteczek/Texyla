@@ -55,16 +55,28 @@ export interface TexylaError {
   element?: HTMLTextAreaElement;
 }
 
+/** Definice jednoho locale v bloku `config.locales`. */
+export interface TexylaLocaleDefinition {
+  /** Uvozovky: otevírací a zavírací dvojité, pak jednoduché. */
+  quotes: [string, string, string, string];
+  /** Jednopísmenná slova, která nesmí končit řádek. */
+  oneLetterWords?: string;
+}
+
 /** Blok `config` z PHP `Config::extract()`. */
 export interface TexylaTexyConfig {
-  locale: string;
   typography: boolean;
+  locale: string;
+  locales: Record<string, TexylaLocaleDefinition>;
   hyphenation: boolean;
   hyphenationWordLimit: number;
   headingTop: number;
   headingIds: boolean;
   headingIdPrefix: string;
+  headingBalancing: 'dynamic' | 'fixed';
+  headingMoreMeansHigher: boolean;
   mergeLines: boolean;
+  emoticons: Record<string, string>;
 }
 
 /** Blok `htmlPolicy` z PHP `Config::extract()`. */
@@ -74,12 +86,43 @@ export interface TexylaHtmlPolicy {
   allowedStyles: boolean | string[];
 }
 
+/** Blok `urlPolicy` z PHP `Config::extract()`. Null = bez omezení schémat. */
+export interface TexylaUrlPolicy {
+  linkPattern: string | null;
+  imagePattern: string | null;
+}
+
+/** Blok `htmlOutput` z PHP `Config::extract()` (bez `imageBasePath`). */
+export interface TexylaHtmlOutput {
+  indent: boolean;
+  preserveSpaces: string[];
+  baseIndent: number;
+  lineWrap: number;
+  textAlignClasses: Record<string, string | null>;
+  verticalAlignClasses: Record<string, string | null>;
+  floatClasses: Record<string, string | null>;
+  obfuscateEmail: boolean;
+  imageParagraphTag: string;
+  shortenUrls: boolean;
+  emoticonClass: string | null;
+  figureTag: string;
+  figureClass: string | null;
+  horizontalRuleClasses: Record<string, string | null>;
+  passHtmlComments: boolean;
+  imageBaseUrl: string | null;
+  linkNoFollow: boolean;
+  linkBaseUrl: string | null;
+  phraseTags: Record<string, string>;
+}
+
 /** Celý payload z PHP `Config::extract()` (data-texyla-config). */
 export interface TexylaConfigPayload {
   allowedSyntax: string[];
   warnings: TexylaWarning[];
   config: TexylaTexyConfig;
   htmlPolicy: TexylaHtmlPolicy;
+  urlPolicy: TexylaUrlPolicy;
+  htmlOutput: TexylaHtmlOutput;
   /**
    * Volitelná mapa toolbaru z `data-texyla-toolbar`. Když chybí,
    * použije se mapa zabudovaná v balíčku.

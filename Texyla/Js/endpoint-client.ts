@@ -13,7 +13,7 @@ import { getEndpointRequestContentType } from './endpoint-content-type.js';
  */
 
 /** Podporovaná verze JSON kontraktu endpointu. */
-const SUPPORTED_CONTRACT_VERSION = 1;
+const SUPPORTED_CONTRACT_VERSION = 2;
 
 /** Limit čekání na odpověď endpointu; po něm se požadavek zruší. */
 export const ENDPOINT_TIMEOUT_MS = 15_000;
@@ -34,6 +34,8 @@ export interface EndpointRequest {
     allowedSyntax: string[];
     config: TexylaConfigPayload['config'];
     htmlPolicy: TexylaConfigPayload['htmlPolicy'];
+    urlPolicy: TexylaConfigPayload['urlPolicy'];
+    htmlOutput: TexylaConfigPayload['htmlOutput'];
   };
 }
 

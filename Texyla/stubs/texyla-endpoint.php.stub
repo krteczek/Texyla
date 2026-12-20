@@ -7,9 +7,9 @@ declare(strict_types=1);
 // Tento soubor můžete upravit. Další `publish` ho nepřepíše, pokud jste ho
 // změnili; novou verzi uloží vedle jako texyla-endpoint.php.new.
 
-// Bezpečnostní limity endpointu. Upravte podle potřeb instalace.
-define('TEXYLA_MAX_INPUT_LENGTH', 65536);
-define('TEXYLA_MAX_REQUEST_SIZE', 1048576);
+// Limit velikosti těla požadavku v bajtech (160 KiB). Text i konfigurace
+// se do něj musí vejít; upravte podle potřeb instalace.
+define('TEXYLA_MAX_REQUEST_SIZE', 163840);
 define('TEXYLA_LOG_ERRORS', false);
 
 require {{AUTOLOAD}};

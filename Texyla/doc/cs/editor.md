@@ -34,6 +34,7 @@ const editor = Texyla.init(document.querySelector('#novy-editor'));
 | `data-assets-version` | Volitelná verze assetů (`?v=…`) proti zastaralé cache. |
 | `data-lang` | Jazyk rozhraní editoru (`cs`, `en`). Bez atributu nebo při neznámé hodnotě v ručně psaném HTML se použije výchozí `cs`. Nesouvisí s typografickým `locale` Texy. |
 | `data-lang-switch` | Pokud je atribut přítomen, toolbar zobrazí tlačítko pro přepnutí jazyka. Hodnota se nekontroluje: i `data-lang-switch="false"` a `data-lang-switch="0"` tlačítko zapnou, protože se testuje jen přítomnost atributu. |
+| `data-texyla-max-bytes` | Volitelný limit počítadla bajtů: velikost databázového pole aplikace v bajtech jako kladné celé číslo. Připraví ho parametr `$maxBytes` metody `getAttributes()`, nebo ho aplikace napíše sama. Bez atributu (nebo s neplatnou hodnotou) se počítadlo nezobrazí. Viz „Počítadlo bajtů“ níže. |
 
 Atributy připraví `Texyla\Editor::getAttributes()`. U jazyka je rozdíl mezi
 ručním HTML a PHP důležitý: JavaScript neznámý `data-lang` tiše nahradí
@@ -51,6 +52,27 @@ Systémová tlačítka navíc porovnávají název přesně s `classic`, takže
 `Classic` nepoznají: tlačítko chyb nedostane ikonu `Error.svg` a tlačítko
 jazyka nedostane vlajku, obě zůstanou u znaku, respektive zkratky jazyka.
 Používejte proto malá písmena přesně podle názvu adresáře tématu.
+
+## Počítadlo bajtů
+
+Textarea je jedno místo nastavení editoru: nese konfiguraci získanou z Texy (`data-texyla-config`) a případně i limit bajtů (`data-texyla-max-bytes`). Aplikace do limitu předává velikost svého databázového pole, například přes parametr `$maxBytes` metody `Editor::getAttributes()` (viz [Veřejné API](api.md)), nebo atribut napíše sama:
+
+```php
+$attributes = Texyla\editor()->getAttributes(
+    $texy,
+    'texyla-endpoint.php',
+    maxBytes: 65535,   // velikost pole v databázi, v bajtech
+);
+```
+
+Je-li limit nastavený, editor pod textareou zobrazí počítadlo (`.texyla-byte-counter`), kolik bajtů zbývá: česky „Zbývá {zbývá} B z {limit} B“, po překročení „Překročeno o {přes} B (limit {limit} B)“ a prvek dostane třídu `.texyla-byte-counter--over`. Text je lokalizovaný podle jazyka rozhraní editoru (cs/en) a čísla se formátují podle něj; na prvku jsou i atributy `data-used` a `data-remaining` s počtem použitých a zbývajících bajtů (záporné při překročení).
+
+- Počítají se **skutečné UTF-8 bajty** obsahu textarey (`TextEncoder`), ne znaky: české písmeno s diakritikou jsou 2 B, znak CJK 3 B, emoji 4 B. Rozhoduje tedy velikost v bajtech, jak ji uvidí databáze, ne počet znaků.
+- Počítadlo se přepočítá při psaní (událost `input`, včetně úprav z toolbaru a dialogů) i při programovém `setValue()`.
+- Počítadlo jen **varuje**. Nic nevynucuje: psaní, odeslání formuláře ani náhled neblokuje a text neořezává. Vynucení limitu při uložení je starost aplikace.
+- Bez limitu se počítadlo nezobrazuje vůbec. Neplatná hodnota atributu (nečíselná, nula, záporná) počítadlo prostě nezapne; inicializace kvůli ní neselže. Naproti tomu PHP parametr `$maxBytes` menší než 1 vyhodí `InvalidArgumentException`.
+- Limit se **neposílá do endpointu** a endpoint ho nezná ani nevynucuje; jediný limit endpointu je velikost těla požadavku (viz [JSON kontrakt](json-contract.md)).
+- V režimu náhledu je počítadlo skryté spolu s textareou a toolbarem; po `destroy()` zmizí s ostatním DOM instance.
 
 ## Toolbar
 
@@ -380,12 +402,15 @@ Instance vytváří tuto strukturu:
         <button class="texyla-toolbar__btn texyla-toolbar__btn--text">…</button>
     </div>
     <textarea data-texyla="1" …></textarea>
+    <div class="texyla-byte-counter" data-used="…" data-remaining="…">Zbývá … B z … B</div>
     <button class="texyla-preview-btn">Náhled</button>
     <div class="texyla-preview" hidden>
         <div class="texyla-preview-rendered">…</div>
     </div>
 </div>
 ```
+
+Počítadlo `.texyla-byte-counter` ve struktuře je jen tehdy, když je nastavený `data-texyla-max-bytes`.
 
 Téma se aplikuje dvěma způsoby:
 
@@ -446,6 +471,7 @@ bez vzhledu. Všechna pravidla se píšou pod `.texyla-theme-<název>`:
   `.texyla-toolbar__submenu-arrow`, `.texyla-toolbar__menu-panel`,
   `.texyla-toolbar__menu-item`, `.texyla-toolbar__menu-icon`,
   `.texyla-toolbar__menu-glyph`, `.texyla-toolbar__menu-label`.
+- **Počítadlo bajtů:** `.texyla-byte-counter` a její varianta `.texyla-byte-counter--over` pro překročený limit (všechna tři témata v balíčku je stylují).
 - **Náhled:** `.texyla-preview-btn`, `.texyla-preview`,
   `.texyla-preview-rendered`, `.texyla-empty`, `.texyla-error`,
   `.texyla-preview-source-details`, `.texyla-preview-source-label`,

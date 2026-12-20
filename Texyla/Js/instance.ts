@@ -75,6 +75,8 @@ export class Instance implements TexylaEditor {
   private language: string;
   /** Zobrazit v toolbaru tlačítko přepnutí jazyka? */
   private readonly languageSwitch: boolean;
+  /** Velikost databázového pole v bajtech pro počítadlo, nebo null. */
+  private readonly maxBytes: number | null;
 
   private abortController: AbortController | null = null;
   private requestCounter = 0;
@@ -98,6 +100,11 @@ export class Instance implements TexylaEditor {
   private readonly originalHidden: boolean;
   /** Je náhled zobrazený? Textarea je kvůli němu skrytá. */
   private previewVisible = false;
+  /** Počítadlo bajtů pod textareou (jen když je nastavený maxBytes). */
+  private byteCounter: HTMLElement | null = null;
+  private readonly onTextareaInput = (): void => {
+    this.updateByteCounter();
+  };
 
   constructor(
     textarea: HTMLTextAreaElement,
@@ -118,6 +125,9 @@ export class Instance implements TexylaEditor {
     this.assetsVersion = textarea.getAttribute('data-assets-version');
     this.language = resolveLanguage(textarea.getAttribute('data-lang'));
     this.languageSwitch = textarea.hasAttribute('data-lang-switch');
+    this.maxBytes = parseMaxBytes(
+      textarea.getAttribute('data-texyla-max-bytes'),
+    );
     this.originalHidden = textarea.hidden;
   }
 
@@ -235,6 +245,16 @@ export class Instance implements TexylaEditor {
 
     this.buildSystemButtons(built.system, dialogs);
 
+    // Počítadlo bajtů pod textareou (jen s nastaveným limitem).
+    if (this.maxBytes !== null) {
+      const counter = document.createElement('div');
+      counter.className = 'texyla-byte-counter';
+      wrapper.appendChild(counter);
+      this.byteCounter = counter;
+      this.textarea.addEventListener('input', this.onTextareaInput);
+      this.updateByteCounter();
+    }
+
     // Tlačítko náhledu a panel náhledu pod textareou.
     const preview = new PreviewView(this.previewStrings());
     preview.button.addEventListener('click', () => {
@@ -262,6 +282,8 @@ export class Instance implements TexylaEditor {
     }
 
     this.preview = null;
+    this.textarea.removeEventListener('input', this.onTextareaInput);
+    this.byteCounter = null;
     this.closeMenus?.();
     this.closeMenus = null;
     this.errorsButton = null;
@@ -312,6 +334,7 @@ export class Instance implements TexylaEditor {
 
   setValue(text: string): void {
     this.textarea.value = text;
+    this.updateByteCounter();
   }
 
   focus(): void {
@@ -416,6 +439,10 @@ export class Instance implements TexylaEditor {
     preview.setVisible(visible);
     this.textarea.hidden = visible ? true : this.originalHidden;
 
+    if (this.byteCounter !== null) {
+      this.byteCounter.hidden = visible;
+    }
+
     if (this.toolbar !== null) {
       this.toolbar.hidden = visible;
     }
@@ -458,6 +485,8 @@ export class Instance implements TexylaEditor {
           allowedSyntax: this.config.allowedSyntax,
           config: this.config.config,
           htmlPolicy: this.config.htmlPolicy,
+          urlPolicy: this.config.urlPolicy,
+          htmlOutput: this.config.htmlOutput,
         },
       },
       signal,
@@ -558,6 +587,37 @@ export class Instance implements TexylaEditor {
 
   private hasEndpoint(): boolean {
     return this.endpoint !== null && this.endpoint !== '';
+  }
+
+  /**
+   * Přepočítá počítadlo bajtů podle skutečné UTF-8 délky textu
+   * (české písmeno 2 B, CJK 3 B, emoji 4 B) a ukáže zbývající místo.
+   * Jen zobrazuje a varuje – psaní ani náhled neblokuje.
+   */
+  private updateByteCounter(): void {
+    const counter = this.byteCounter;
+    const maxBytes = this.maxBytes;
+
+    if (counter === null || maxBytes === null) {
+      return;
+    }
+
+    const used = new TextEncoder().encode(this.textarea.value).length;
+    const remaining = maxBytes - used;
+    const translations = getTranslations(this.language);
+    const format = new Intl.NumberFormat(this.language);
+
+    counter.dataset.used = String(used);
+    counter.dataset.remaining = String(remaining);
+    counter.classList.toggle('texyla-byte-counter--over', remaining < 0);
+    counter.textContent =
+      remaining >= 0
+        ? (translations['counter.remaining'] ?? '{remaining} B left of {max} B')
+            .replace('{remaining}', format.format(remaining))
+            .replace('{max}', format.format(maxBytes))
+        : (translations['counter.over'] ?? '{over} B over the {max} B limit')
+            .replace('{over}', format.format(-remaining))
+            .replace('{max}', format.format(maxBytes));
   }
 
   private previewStrings(): PreviewStrings {
@@ -847,4 +907,18 @@ export class Instance implements TexylaEditor {
     this.errors.length = 0;
     this.refreshErrorsButton();
   }
+}
+
+/**
+ * Načte limit počítadla z atributu data-texyla-max-bytes.
+ * Neplatná hodnota počítadlo prostě nezapne.
+ */
+function parseMaxBytes(raw: string | null): number | null {
+  if (raw === null || !/^[0-9]+$/.test(raw.trim())) {
+    return null;
+  }
+
+  const value = Number(raw.trim());
+
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
 }

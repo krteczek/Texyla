@@ -13,12 +13,15 @@ since the 1.0.1 release.
 - [x] The demo lives entirely in the public directory `public/texyla/`. The former `public/index.php`, `public/endpoint.php`, and `public/assets/` are gone; publish provides the JS, themes, and endpoint for the demo.
 - [x] Selecting the editor interface language with the `data-lang` attribute and switching it with `data-lang-switch`, including localization of editor messages.
 - [x] Parameters for localized error and warning messages through `params`; `TexylaEditor.addError()` accepts optional `params`, and `INVALID_REQUEST` errors from the endpoint are translated by `params.reason`. The client preserves compatibility with the legacy `syntax` field.
+- [x] Complete transfer of the Texy! 4.0.1 configuration through the textarea to the endpoint: the whole `config` (including `locales`, `headingBalancing`, `headingMoreMeansHigher`, and `emoticons`), `htmlPolicy`, the new top-level `urlPolicy` block, and the whole `htmlOutput` except the server path `imageBasePath`. Closures, custom syntaxes, passes, and renderers are not transferred. The server ceiling is not extended – it still covers only `allowedSyntax`, the original eight `config` keys, and `htmlPolicy`.
+- [x] Byte counter in the editor: the application passes its database field size through the `$maxBytes` parameter of `Editor::getAttributes()` (or the `data-texyla-max-bytes` attribute), the editor counts actual UTF-8 bytes, shows the remaining space under the textarea (cs/en), and only warns when the limit is exceeded. Without a limit it is not shown, and it is not sent to the endpoint.
 
 ### Changed
 - [x] The toolbar button list now lives in `toolbar.json` (instead of `button-map.json`), closer to the original Texyla; the file is published into the target and the host can modify it.
 - [x] The `classic1` theme was removed; the remaining themes are `classic`, `light`, and `modern`.
 - [x] The `default` theme was renamed to `light` and `classic` is now the default theme; `light` and `modern` have their own Tabler SVG icons (MIT) and flags, and `modern` inverts the icons in dark mode.
-- [x] The endpoint consistently validates the request method, content type, body size, and input text length.
+- [x] The endpoint consistently validates the request method, content type, and body size.
+- [x] The endpoint JSON contract is now version 2 (PHP and JS); old JS with a new endpoint, and new JS with an old endpoint, do not work together – `publish` updates both together, but a modified endpoint must be merged from `*.new`.
 - [x] HTML tag and attribute names are compared regardless of case when restricted by the server ceiling.
 - [x] The `TEXYLA_ENTRY` entry guards were removed; internal PHP files are protected by living outside the public webroot.
 - [x] Updated the API, configuration, security, and JSON contract documentation, including the JavaScript API and `destroy()` in `api.md`; the README states that the package is on Packagist.
@@ -32,7 +35,7 @@ since the 1.0.1 release.
 - [x] Invalid server-ceiling values are no longer silently ignored: boolean `config` items must be booleans (not 0/1), `config.locale` must exist in Texy, and `htmlPolicy` is always validated, even when the client did not send it. An invalid ceiling is a deployment error (HTTP 500), as the documentation promises.
 - [x] Server `config` values are enforced even when the client omits the `config` block or sends it invalid; enforcement could previously be bypassed by omitting the block.
 - [x] Validation of the `locale`, `headingIdPrefix`, and `hyphenationWordLimit` values and the empty-string semantics when restricting HTML attributes.
-- [x] The client rejects endpoint responses with an unsupported JSON contract version; only version 1 is supported.
+- [x] The client rejects endpoint responses with an unsupported JSON contract version; only version 2 is supported.
 - [x] The preview no longer traps the user: the endpoint request has a 15-second timeout, the back button returns to the editor while loading, a repeated preview does not duplicate the same messages, and structured endpoint messages are shown even on HTTP errors.
 - [x] Modal dialogs keep focus inside (Tab cycles only through the dialog's elements) and Escape closes them even if focus escapes.
 - [x] Toolbar and dialog edits fire an `input` event and preserve the browser's native undo history.
@@ -40,7 +43,7 @@ since the 1.0.1 release.
 - [x] `destroy()` with an open preview restores the textarea's original `hidden` state instead of leaving it hidden.
 
 ### Security
-- [x] Tightened checks of HTTP request size and input text length.
+- [x] The endpoint's only size limit is the request body, 160 KiB = 163840 B by default in the generated endpoint (`TEXYLA_MAX_REQUEST_SIZE`). The separate text-length limit is removed: `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read (an older generated endpoint defining it keeps working) and the `INPUT_TOO_LARGE` code no longer occurs.
 - [x] Endpoint error responses do not reveal internal exception details.
 
 ### Internal changes

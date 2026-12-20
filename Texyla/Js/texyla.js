@@ -43,7 +43,7 @@
   }
 
   // Texyla/Js/endpoint-client.ts
-  var SUPPORTED_CONTRACT_VERSION = 1;
+  var SUPPORTED_CONTRACT_VERSION = 2;
   var ENDPOINT_TIMEOUT_MS = 15e3;
   var EndpointClientError = class extends Error {
     constructor(code, message) {
@@ -1451,7 +1451,6 @@
       "message.METHOD_NOT_ALLOWED": "Povolena je jen metoda POST.",
       "message.UNSUPPORTED_MEDIA_TYPE": "Po\u017Eadavek mus\xED m\xEDt Content-Type JSON.",
       "message.REQUEST_TOO_LARGE": "T\u011Blo po\u017Eadavku p\u0159ekra\u010Duje povolenou velikost.",
-      "message.INPUT_TOO_LARGE": "Vstupn\xED text p\u0159ekra\u010Duje povolenou d\xE9lku.",
       "message.INTERNAL_ERROR": "Do\u0161lo k vnit\u0159n\xED chyb\u011B.",
       "message.TEXY_INVALID_INPUT": "Neplatn\xFD vstupn\xED text.",
       "message.TEXY_ERROR": "Zpracov\xE1n\xED textu selhalo.",
@@ -1489,7 +1488,27 @@
       "message.INVALID_REQUEST.empty_body": "T\u011Blo po\u017Eadavku je pr\xE1zdn\xE9.",
       "message.INVALID_REQUEST.not_object": "Po\u017Eadavek mus\xED b\xFDt objekt JSON.",
       "message.INVALID_REQUEST.text_not_string": "Pole \u201Etext\u201C mus\xED b\xFDt \u0159et\u011Bzec.",
-      "message.INVALID_REQUEST.texy_config_not_object": "Pole \u201EtexyConfig\u201C mus\xED b\xFDt objekt."
+      "message.INVALID_REQUEST.texy_config_not_object": "Pole \u201EtexyConfig\u201C mus\xED b\xFDt objekt.",
+      "counter.remaining": "Zb\xFDv\xE1 {remaining} B z {max} B",
+      "counter.over": "P\u0159ekro\u010Deno o {over} B (limit {max} B)",
+      "message.INVALID_TEXY_CONFIG_VALUE.enum": "config.{option} mus\xED b\xFDt jedna z hodnot: {values}.",
+      "message.INVALID_TEXY_CONFIG_VALUE.locales": "config.locales mus\xED mapovat n\xE1zvy locale na objekty se seznamem \u010Dty\u0159 uvozovek a voliteln\xFDmi oneLetterWords.",
+      "message.INVALID_TEXY_CONFIG_VALUE.locales_locale": "config.locales mus\xED obsahovat efektivn\xED config.locale.",
+      "message.INVALID_TEXY_CONFIG_VALUE.map": "config.{option} mus\xED b\xFDt objekt mapuj\xEDc\xED \u0159et\u011Bzce na \u0159et\u011Bzce.",
+      "message.INVALID_URL_POLICY": "urlPolicy mus\xED b\xFDt objekt.",
+      "message.UNKNOWN_URL_POLICY_OPTION": "Nezn\xE1m\xE1 volba urlPolicy \u201E{option}\u201C byla ignorov\xE1na.",
+      "message.INVALID_URL_POLICY_VALUE.nullable_string": "urlPolicy.{option} mus\xED b\xFDt \u0159et\u011Bzec nebo null.",
+      "message.INVALID_URL_POLICY_VALUE.pattern_length": "urlPolicy.{option} sm\xED m\xEDt nejv\xFD\u0161e {max} bajt\u016F.",
+      "message.INVALID_URL_POLICY_VALUE.pattern": "urlPolicy.{option} mus\xED b\xFDt platn\xFD regul\xE1rn\xED v\xFDraz.",
+      "message.INVALID_HTML_OUTPUT": "htmlOutput mus\xED b\xFDt objekt.",
+      "message.UNKNOWN_HTML_OUTPUT_OPTION": "Nezn\xE1m\xE1 volba htmlOutput \u201E{option}\u201C byla ignorov\xE1na.",
+      "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} mus\xED b\xFDt boolean.",
+      "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo.",
+      "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od {min} do {max}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} mus\xED b\xFDt n\xE1zev HTML zna\u010Dky.",
+      "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} mus\xED b\xFDt seznam n\xE1zv\u016F zna\u010Dek.",
+      "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} mus\xED b\xFDt objekt mapuj\xEDc\xED \u0159et\u011Bzce na \u0159et\u011Bzce nebo null.",
+      "message.INVALID_HTML_OUTPUT_VALUE.nullable_string": "htmlOutput.{option} mus\xED b\xFDt \u0159et\u011Bzec nebo null."
     },
     en: {
       "button.bold": "Bold",
@@ -1652,7 +1671,6 @@
       "message.METHOD_NOT_ALLOWED": "Only POST is allowed.",
       "message.UNSUPPORTED_MEDIA_TYPE": "The request must have a JSON Content-Type.",
       "message.REQUEST_TOO_LARGE": "Request body exceeds the allowed size.",
-      "message.INPUT_TOO_LARGE": "Input text exceeds the allowed length.",
       "message.INTERNAL_ERROR": "An internal error occurred.",
       "message.TEXY_INVALID_INPUT": "Invalid input text.",
       "message.TEXY_ERROR": "Text processing failed.",
@@ -1690,7 +1708,27 @@
       "message.INVALID_REQUEST.empty_body": "The request body is empty.",
       "message.INVALID_REQUEST.not_object": "The request must be a JSON object.",
       "message.INVALID_REQUEST.text_not_string": 'The "text" field must be a string.',
-      "message.INVALID_REQUEST.texy_config_not_object": 'The "texyConfig" field must be an object.'
+      "message.INVALID_REQUEST.texy_config_not_object": 'The "texyConfig" field must be an object.',
+      "counter.remaining": "{remaining} B left of {max} B",
+      "counter.over": "{over} B over the {max} B limit",
+      "message.INVALID_TEXY_CONFIG_VALUE.enum": "config.{option} must be one of: {values}.",
+      "message.INVALID_TEXY_CONFIG_VALUE.locales": "config.locales must map locale names to objects with a list of four quotes and optional oneLetterWords.",
+      "message.INVALID_TEXY_CONFIG_VALUE.locales_locale": "config.locales must contain the effective config.locale.",
+      "message.INVALID_TEXY_CONFIG_VALUE.map": "config.{option} must be an object mapping strings to strings.",
+      "message.INVALID_URL_POLICY": "urlPolicy must be an object.",
+      "message.UNKNOWN_URL_POLICY_OPTION": 'Unknown urlPolicy option "{option}" was ignored.',
+      "message.INVALID_URL_POLICY_VALUE.nullable_string": "urlPolicy.{option} must be a string or null.",
+      "message.INVALID_URL_POLICY_VALUE.pattern_length": "urlPolicy.{option} must be at most {max} bytes.",
+      "message.INVALID_URL_POLICY_VALUE.pattern": "urlPolicy.{option} must be a valid regular expression.",
+      "message.INVALID_HTML_OUTPUT": "htmlOutput must be an object.",
+      "message.UNKNOWN_HTML_OUTPUT_OPTION": 'Unknown htmlOutput option "{option}" was ignored.',
+      "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} must be a boolean.",
+      "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} must be an integer.",
+      "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} must be an integer between {min} and {max}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} must be an HTML tag name.",
+      "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} must be a list of tag names.",
+      "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} must be an object mapping strings to strings or null.",
+      "message.INVALID_HTML_OUTPUT_VALUE.nullable_string": "htmlOutput.{option} must be a string or null."
     }
   };
 
@@ -3276,6 +3314,11 @@
       this.addedTexylaMarker = false;
       /** Je náhled zobrazený? Textarea je kvůli němu skrytá. */
       this.previewVisible = false;
+      /** Počítadlo bajtů pod textareou (jen když je nastavený maxBytes). */
+      this.byteCounter = null;
+      this.onTextareaInput = () => {
+        this.updateByteCounter();
+      };
       this.textarea = textarea;
       this.config = config;
       this.options = options;
@@ -3289,6 +3332,9 @@
       this.assetsVersion = textarea.getAttribute("data-assets-version");
       this.language = resolveLanguage(textarea.getAttribute("data-lang"));
       this.languageSwitch = textarea.hasAttribute("data-lang-switch");
+      this.maxBytes = parseMaxBytes(
+        textarea.getAttribute("data-texyla-max-bytes")
+      );
       this.originalHidden = textarea.hidden;
     }
     init() {
@@ -3374,6 +3420,14 @@
       this.toolbar = built.element;
       this.closeMenus = built.closeMenus;
       this.buildSystemButtons(built.system, dialogs);
+      if (this.maxBytes !== null) {
+        const counter = document.createElement("div");
+        counter.className = "texyla-byte-counter";
+        wrapper.appendChild(counter);
+        this.byteCounter = counter;
+        this.textarea.addEventListener("input", this.onTextareaInput);
+        this.updateByteCounter();
+      }
       const preview = new PreviewView(this.previewStrings());
       preview.button.addEventListener("click", () => {
         this.togglePreview();
@@ -3393,6 +3447,8 @@
         this.previewVisible = false;
       }
       this.preview = null;
+      this.textarea.removeEventListener("input", this.onTextareaInput);
+      this.byteCounter = null;
       this.closeMenus?.();
       this.closeMenus = null;
       this.errorsButton = null;
@@ -3433,6 +3489,7 @@
     }
     setValue(text) {
       this.textarea.value = text;
+      this.updateByteCounter();
     }
     focus() {
       this.textarea.focus();
@@ -3512,6 +3569,9 @@
       this.previewVisible = visible;
       preview.setVisible(visible);
       this.textarea.hidden = visible ? true : this.originalHidden;
+      if (this.byteCounter !== null) {
+        this.byteCounter.hidden = visible;
+      }
       if (this.toolbar !== null) {
         this.toolbar.hidden = visible;
       }
@@ -3545,7 +3605,9 @@
           texyConfig: {
             allowedSyntax: this.config.allowedSyntax,
             config: this.config.config,
-            htmlPolicy: this.config.htmlPolicy
+            htmlPolicy: this.config.htmlPolicy,
+            urlPolicy: this.config.urlPolicy,
+            htmlOutput: this.config.htmlOutput
           }
         },
         signal
@@ -3618,6 +3680,26 @@
     }
     hasEndpoint() {
       return this.endpoint !== null && this.endpoint !== "";
+    }
+    /**
+     * Přepočítá počítadlo bajtů podle skutečné UTF-8 délky textu
+     * (české písmeno 2 B, CJK 3 B, emoji 4 B) a ukáže zbývající místo.
+     * Jen zobrazuje a varuje – psaní ani náhled neblokuje.
+     */
+    updateByteCounter() {
+      const counter = this.byteCounter;
+      const maxBytes = this.maxBytes;
+      if (counter === null || maxBytes === null) {
+        return;
+      }
+      const used = new TextEncoder().encode(this.textarea.value).length;
+      const remaining = maxBytes - used;
+      const translations = getTranslations(this.language);
+      const format = new Intl.NumberFormat(this.language);
+      counter.dataset.used = String(used);
+      counter.dataset.remaining = String(remaining);
+      counter.classList.toggle("texyla-byte-counter--over", remaining < 0);
+      counter.textContent = remaining >= 0 ? (translations["counter.remaining"] ?? "{remaining} B left of {max} B").replace("{remaining}", format.format(remaining)).replace("{max}", format.format(maxBytes)) : (translations["counter.over"] ?? "{over} B over the {max} B limit").replace("{over}", format.format(-remaining)).replace("{max}", format.format(maxBytes));
     }
     previewStrings() {
       const translations = getTranslations(this.language);
@@ -3840,6 +3922,13 @@
       this.refreshErrorsButton();
     }
   };
+  function parseMaxBytes(raw) {
+    if (raw === null || !/^[0-9]+$/.test(raw.trim())) {
+      return null;
+    }
+    const value = Number(raw.trim());
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
 
   // Texyla/config/valid-syntax-keys.json
   var valid_syntax_keys_default = [
@@ -3940,19 +4029,30 @@
     }
     assertRequiredKeys(
       parsed,
-      ["allowedSyntax", "warnings", "config", "htmlPolicy"],
+      [
+        "allowedSyntax",
+        "warnings",
+        "config",
+        "htmlPolicy",
+        "urlPolicy",
+        "htmlOutput"
+      ],
       "data-texyla-config"
     );
     const allowedSyntax = parseAllowedSyntax(parsed.allowedSyntax);
     const warnings = parseWarnings(parsed.warnings);
     const config = parseConfig(parsed.config);
     const htmlPolicy = parseHtmlPolicy(parsed.htmlPolicy);
+    const urlPolicy = parseUrlPolicy(parsed.urlPolicy);
+    const htmlOutput = parseHtmlOutput(parsed.htmlOutput);
     const toolbar = parseToolbar(textarea);
     return {
       allowedSyntax,
       warnings,
       config,
       htmlPolicy,
+      urlPolicy,
+      htmlOutput,
       ...toolbar === void 0 ? {} : { toolbar }
     };
   }
@@ -4044,55 +4144,261 @@
     assertRequiredKeys(
       value,
       [
-        "locale",
         "typography",
+        "locale",
+        "locales",
         "hyphenation",
         "hyphenationWordLimit",
         "headingTop",
         "headingIds",
         "headingIdPrefix",
-        "mergeLines"
+        "headingBalancing",
+        "headingMoreMeansHigher",
+        "mergeLines",
+        "emoticons"
       ],
       "config"
     );
-    if (typeof value.locale !== "string") {
-      throw new Error("Texyla: config.locale mus\xED b\xFDt \u0159et\u011Bzec.");
-    }
-    if (typeof value.typography !== "boolean") {
-      throw new Error("Texyla: config.typography mus\xED b\xFDt boolean.");
-    }
-    if (typeof value.hyphenation !== "boolean") {
-      throw new Error("Texyla: config.hyphenation mus\xED b\xFDt boolean.");
-    }
-    if (!isSafeInteger(value.hyphenationWordLimit)) {
+    const typography = parseBoolean(value.typography, "config.typography");
+    const locale = parseString(value.locale, "config.locale");
+    const locales = parseLocales(value.locales);
+    const hyphenation = parseBoolean(value.hyphenation, "config.hyphenation");
+    const hyphenationWordLimit = parseInteger(
+      value.hyphenationWordLimit,
+      "config.hyphenationWordLimit"
+    );
+    const headingTop = parseInteger(value.headingTop, "config.headingTop");
+    const headingIds = parseBoolean(value.headingIds, "config.headingIds");
+    const headingIdPrefix = parseString(
+      value.headingIdPrefix,
+      "config.headingIdPrefix"
+    );
+    if (value.headingBalancing !== "dynamic" && value.headingBalancing !== "fixed") {
       throw new Error(
-        "Texyla: config.hyphenationWordLimit mus\xED b\xFDt bezpe\u010Dn\xE9 cel\xE9 \u010D\xEDslo."
+        'Texyla: config.headingBalancing mus\xED b\xFDt "dynamic" nebo "fixed".'
       );
     }
-    if (!isSafeInteger(value.headingTop)) {
-      throw new Error(
-        "Texyla: config.headingTop mus\xED b\xFDt bezpe\u010Dn\xE9 cel\xE9 \u010D\xEDslo."
-      );
-    }
-    if (typeof value.headingIds !== "boolean") {
-      throw new Error("Texyla: config.headingIds mus\xED b\xFDt boolean.");
-    }
-    if (typeof value.headingIdPrefix !== "string") {
-      throw new Error("Texyla: config.headingIdPrefix mus\xED b\xFDt \u0159et\u011Bzec.");
-    }
-    if (typeof value.mergeLines !== "boolean") {
-      throw new Error("Texyla: config.mergeLines mus\xED b\xFDt boolean.");
-    }
+    const headingMoreMeansHigher = parseBoolean(
+      value.headingMoreMeansHigher,
+      "config.headingMoreMeansHigher"
+    );
+    const mergeLines = parseBoolean(value.mergeLines, "config.mergeLines");
+    const emoticons = parseStringMap(value.emoticons, "config.emoticons", false);
     return {
-      locale: value.locale,
-      typography: value.typography,
-      hyphenation: value.hyphenation,
-      hyphenationWordLimit: value.hyphenationWordLimit,
-      headingTop: value.headingTop,
-      headingIds: value.headingIds,
-      headingIdPrefix: value.headingIdPrefix,
-      mergeLines: value.mergeLines
+      typography,
+      locale,
+      locales,
+      hyphenation,
+      hyphenationWordLimit,
+      headingTop,
+      headingIds,
+      headingIdPrefix,
+      headingBalancing: value.headingBalancing,
+      headingMoreMeansHigher,
+      mergeLines,
+      emoticons
     };
+  }
+  function parseLocales(value) {
+    const map = parseMapObject(value, "config.locales");
+    const result = {};
+    for (const [locale, definition] of Object.entries(map)) {
+      if (locale.length === 0 || !isObject2(definition)) {
+        throw new Error(
+          "Texyla: config.locales mus\xED mapovat n\xE1zvy locale na objekty."
+        );
+      }
+      assertRequiredKeys(definition, ["quotes"], `config.locales.${locale}`);
+      const quotes = definition.quotes;
+      if (!Array.isArray(quotes) || quotes.length !== 4 || quotes.some((quote) => typeof quote !== "string")) {
+        throw new Error(
+          `Texyla: config.locales.${locale}.quotes mus\xED b\xFDt seznam \u010Dty\u0159 \u0159et\u011Bzc\u016F.`
+        );
+      }
+      const entry = {
+        quotes
+      };
+      if (definition.oneLetterWords !== void 0) {
+        entry.oneLetterWords = parseString(
+          definition.oneLetterWords,
+          `config.locales.${locale}.oneLetterWords`
+        );
+      }
+      result[locale] = entry;
+    }
+    return result;
+  }
+  function parseUrlPolicy(value) {
+    if (!isObject2(value)) {
+      throw new Error("Texyla: urlPolicy mus\xED b\xFDt objekt.");
+    }
+    assertRequiredKeys(value, ["linkPattern", "imagePattern"], "urlPolicy");
+    return {
+      linkPattern: parseNullableString(
+        value.linkPattern,
+        "urlPolicy.linkPattern"
+      ),
+      imagePattern: parseNullableString(
+        value.imagePattern,
+        "urlPolicy.imagePattern"
+      )
+    };
+  }
+  var TAG_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9-]*$/;
+  function parseHtmlOutput(value) {
+    if (!isObject2(value)) {
+      throw new Error("Texyla: htmlOutput mus\xED b\xFDt objekt.");
+    }
+    assertRequiredKeys(
+      value,
+      [
+        "indent",
+        "preserveSpaces",
+        "baseIndent",
+        "lineWrap",
+        "textAlignClasses",
+        "verticalAlignClasses",
+        "floatClasses",
+        "obfuscateEmail",
+        "imageParagraphTag",
+        "shortenUrls",
+        "emoticonClass",
+        "figureTag",
+        "figureClass",
+        "horizontalRuleClasses",
+        "passHtmlComments",
+        "imageBaseUrl",
+        "linkNoFollow",
+        "linkBaseUrl",
+        "phraseTags"
+      ],
+      "htmlOutput"
+    );
+    return {
+      indent: parseBoolean(value.indent, "htmlOutput.indent"),
+      preserveSpaces: parseTagList(
+        value.preserveSpaces,
+        "htmlOutput.preserveSpaces"
+      ),
+      baseIndent: parseInteger(value.baseIndent, "htmlOutput.baseIndent"),
+      lineWrap: parseInteger(value.lineWrap, "htmlOutput.lineWrap"),
+      textAlignClasses: parseStringMap(
+        value.textAlignClasses,
+        "htmlOutput.textAlignClasses",
+        true
+      ),
+      verticalAlignClasses: parseStringMap(
+        value.verticalAlignClasses,
+        "htmlOutput.verticalAlignClasses",
+        true
+      ),
+      floatClasses: parseStringMap(
+        value.floatClasses,
+        "htmlOutput.floatClasses",
+        true
+      ),
+      obfuscateEmail: parseBoolean(
+        value.obfuscateEmail,
+        "htmlOutput.obfuscateEmail"
+      ),
+      imageParagraphTag: parseTagName(
+        value.imageParagraphTag,
+        "htmlOutput.imageParagraphTag"
+      ),
+      shortenUrls: parseBoolean(value.shortenUrls, "htmlOutput.shortenUrls"),
+      emoticonClass: parseNullableString(
+        value.emoticonClass,
+        "htmlOutput.emoticonClass"
+      ),
+      figureTag: parseTagName(value.figureTag, "htmlOutput.figureTag"),
+      figureClass: parseNullableString(
+        value.figureClass,
+        "htmlOutput.figureClass"
+      ),
+      horizontalRuleClasses: parseStringMap(
+        value.horizontalRuleClasses,
+        "htmlOutput.horizontalRuleClasses",
+        true
+      ),
+      passHtmlComments: parseBoolean(
+        value.passHtmlComments,
+        "htmlOutput.passHtmlComments"
+      ),
+      imageBaseUrl: parseNullableString(
+        value.imageBaseUrl,
+        "htmlOutput.imageBaseUrl"
+      ),
+      linkNoFollow: parseBoolean(value.linkNoFollow, "htmlOutput.linkNoFollow"),
+      linkBaseUrl: parseNullableString(
+        value.linkBaseUrl,
+        "htmlOutput.linkBaseUrl"
+      ),
+      phraseTags: parsePhraseTags(value.phraseTags)
+    };
+  }
+  function parsePhraseTags(value) {
+    const map = parseMapObject(value, "htmlOutput.phraseTags");
+    const result = {};
+    for (const [phrase, tag] of Object.entries(map)) {
+      result[phrase] = parseTagName(tag, `htmlOutput.phraseTags.${phrase}`);
+    }
+    return result;
+  }
+  function parseTagList(value, path) {
+    if (!Array.isArray(value)) {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt seznam n\xE1zv\u016F zna\u010Dek.`);
+    }
+    return value.map((item, index) => parseTagName(item, `${path}[${index}]`));
+  }
+  function parseTagName(value, path) {
+    if (typeof value !== "string" || !TAG_NAME_PATTERN.test(value)) {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt n\xE1zev HTML zna\u010Dky.`);
+    }
+    return value;
+  }
+  function parseStringMap(value, path, nullable) {
+    const map = parseMapObject(value, path);
+    const result = {};
+    for (const [key, item] of Object.entries(map)) {
+      if (key.length === 0) {
+        throw new Error(`Texyla: ${path} obsahuje pr\xE1zdn\xFD kl\xED\u010D.`);
+      }
+      result[key] = nullable ? parseNullableString(item, `${path}.${key}`) : parseString(item, `${path}.${key}`);
+    }
+    return result;
+  }
+  function parseMapObject(value, path) {
+    if (Array.isArray(value) && value.length === 0) {
+      return {};
+    }
+    if (!isObject2(value)) {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt objekt.`);
+    }
+    return value;
+  }
+  function parseBoolean(value, path) {
+    if (typeof value !== "boolean") {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt boolean.`);
+    }
+    return value;
+  }
+  function parseString(value, path) {
+    if (typeof value !== "string") {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt \u0159et\u011Bzec.`);
+    }
+    return value;
+  }
+  function parseNullableString(value, path) {
+    if (value !== null && typeof value !== "string") {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt \u0159et\u011Bzec nebo null.`);
+    }
+    return value;
+  }
+  function parseInteger(value, path) {
+    if (!isSafeInteger(value)) {
+      throw new Error(`Texyla: ${path} mus\xED b\xFDt bezpe\u010Dn\xE9 cel\xE9 \u010D\xEDslo.`);
+    }
+    return value;
   }
   function parseHtmlPolicy(value) {
     if (!isObject2(value)) {

@@ -22,7 +22,7 @@ configuration:
 These snippets do not by themselves form a complete endpoint: they assume the Composer autoloader has been loaded and, for `handle()`, that the required constants are defined (see below).
 
 The ceiling can only narrow the configuration; anything it restricts is reported as a
-warning. For details see [Security](security.md).
+warning. The ceiling may contain only `allowedSyntax`, `config` (from it only the original eight keys), and `htmlPolicy`; it cannot enforce the new `urlPolicy` and `htmlOutput` blocks or the new `config` keys (see [Configuration](configuration.md)). For details see [Security](security.md).
 
 ### `handle(): void`
 
@@ -35,8 +35,7 @@ On its own, `(new Texyla\Endpoint())->handle();` does not work as a complete end
 
 declare(strict_types=1);
 
-define('TEXYLA_MAX_INPUT_LENGTH', 65536);
-define('TEXYLA_MAX_REQUEST_SIZE', 1048576);
+define('TEXYLA_MAX_REQUEST_SIZE', 163840);
 define('TEXYLA_LOG_ERRORS', false);
 
 require __DIR__ . '/../../vendor/autoload.php';
@@ -44,21 +43,21 @@ require __DIR__ . '/../../vendor/autoload.php';
 (new Texyla\Endpoint())->handle();
 ```
 
-**All three** constants are required:
+**Both** constants are required:
 
-- `TEXYLA_MAX_INPUT_LENGTH` — a positive integer, the maximum input text length in characters,
-- `TEXYLA_MAX_REQUEST_SIZE` — a positive integer smaller than `PHP_INT_MAX`, the maximum request body size in bytes,
+- `TEXYLA_MAX_REQUEST_SIZE` — a positive integer smaller than `PHP_INT_MAX`, the maximum request body size in bytes. The generated endpoint defines it as 160 KiB = 163840 B; the text and the configuration must both fit in the limit. It is the only size limit – there is no separate text-length limit.
 - `TEXYLA_LOG_ERRORS` — a `bool`, whether internal errors are logged.
+
+The former `TEXYLA_MAX_INPUT_LENGTH` constant is not used since contract version 2: the endpoint neither requires nor reads it. An older generated endpoint that still defines it keeps working unchanged; the extra definition is harmless and can be removed. The user-facing limit (the database field size) belongs on the textarea for the byte counter, not in the endpoint (see [Editor](editor.md)).
 
 The optional `TEXYLA_CONFIG_DIR` constant sets the directory containing `texyla-security.json`; if defined, it must be a non-empty string.
 
 **Behaviour:**
 
-- First it checks all three required constants. A missing or invalid constant means a 500 response (`INTERNAL_ERROR`) — the check runs **before the HTTP method check**, so, for example, a missing constant with a GET request returns 500, not 405.
+- First it checks both required constants. A missing or invalid constant means a 500 response (`INTERNAL_ERROR`) — the check runs **before the HTTP method check**, so, for example, a missing constant with a GET request returns 500, not 405.
 - Then it checks the method (POST only, otherwise 405) and the request `Content-Type` (otherwise 415).
 - Reads JSON from `php://input` (max `TEXYLA_MAX_REQUEST_SIZE` bytes).
-- Validates the basic request.
-- Checks `TEXYLA_MAX_INPUT_LENGTH`.
+- Validates the basic request, including the contract version (2).
 - Intersects the configuration with the server ceiling (`Config::constrain()`).
 - Applies the configuration (`Config::apply()`).
 - Renders the text through Texy 4.
@@ -69,7 +68,7 @@ The optional `TEXYLA_CONFIG_DIR` constant sets the directory containing `texyla-
 ### `render(string $text, array $texyConfig, ?array $serverConfig = null): string`
 
 A public method for server-side rendering with the same configuration that the
-preview uses. With the same configuration and the same effective ceiling, the result matches the preview; if you disable the ceiling for the call with the `[]` parameter, the result may differ from the preview.
+preview uses. With the same configuration and the same effective ceiling, the result matches the preview within the scope of the transferable configuration (see [Configuration](configuration.md)); if you disable the ceiling for the call with the `[]` parameter, the result may differ from the preview. Server-only items (`imageBasePath`, closures), which are not transferred to the preview, are not seen by `render()` either, just as at the endpoint – if you render directly with your own Texy instance that has them, the result may differ from the preview.
 
 The third parameter sets the ceiling for this call only:
 
@@ -84,7 +83,7 @@ $html = (new Texyla\Endpoint())->render($text, $texyConfig, []); // no ceiling
 
 Unlike `handle()`, the `render()` method:
 
-- **does not check the required constants** (`TEXYLA_MAX_INPUT_LENGTH`, `TEXYLA_MAX_REQUEST_SIZE`, and `TEXYLA_LOG_ERRORS` need not be defined) **or any limits** — it does not limit the text length and does not deal with the method or `Content-Type`. Limiting untrusted input before the call is the caller's responsibility,
+- **does not check the required constants** (`TEXYLA_MAX_REQUEST_SIZE` and `TEXYLA_LOG_ERRORS` need not be defined) **or any limits** — it does not limit the text length and does not deal with the method or `Content-Type`. Limiting untrusted input before the call is the caller's responsibility,
 - **discards the messages from `Config::constrain()` and `Config::apply()`**: warnings about ceiling restrictions and errors and warnings about invalid configuration items are not returned, logged, or thrown as an exception. Invalid configuration items are ignored and rendering continues with the valid, or safe default, values; the return value gives no indication that the configuration was changed,
 - does not convert errors into a JSON response, but passes them to the caller as exceptions (see below).
 
@@ -100,7 +99,7 @@ Unlike `handle()`, the `render()` method:
 ## Placement
 
 The endpoint is part of the host application. It can live anywhere the
-application exposes it. The `vendor/bin/texyla publish` command generates it as `public/texyla/texyla-endpoint.php` (see [Publishing](publish.md)), including the required constant definitions and the autoloader loading. The
+application exposes it. The `vendor/bin/texyla publish` command generates it as `public/texyla/texyla-endpoint.php` (see [Publishing](publish.md)), including the required constant definitions (the default body limit of 163840 B) and the autoloader loading. Publish updates the JavaScript and the endpoint together so that they stay on the same JSON contract version; it will not overwrite a modified endpoint, though, and saves the new version next to it as `*.new`. The
 library is loaded from `vendor/autoload.php` outside the document root.
 
 The library (`Texyla/PHP/`) does not belong in the document root; only the endpoint and static assets are public. The document root should point to `public/` (or another directory that contains only public files). The files in `Texyla/PHP/` contain only class definitions, so protection comes from this placement and not from a check inside the code.

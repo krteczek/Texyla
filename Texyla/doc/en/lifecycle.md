@@ -64,7 +64,7 @@ Initialization prerequisites:
 
 - The first parameter must be an `HTMLTextAreaElement`; `null` or another type throws a `TypeError`.
 - The textarea must have a parent element (`parentNode` must not be `null`), because the editor wrapper is inserted before it. A detached textarea without a parent ends initialization with an exception; the surrounding application must insert it into the DOM first.
-- The `data-texyla-config` attribute is required and must contain a valid configuration according to the contract (a JSON object with the `allowedSyntax`, `warnings`, `config`, and `htmlPolicy` blocks). A missing attribute, invalid JSON, or an invalid structure throws an exception; no default configuration is silently substituted. If the `data-texyla-toolbar` attribute is present, it must likewise contain valid JSON and a valid toolbar map.
+- The `data-texyla-config` attribute is required and must contain a valid configuration according to the contract (a JSON object with the `allowedSyntax`, `warnings`, `config`, `htmlPolicy`, `urlPolicy`, and `htmlOutput` blocks). A missing attribute, invalid JSON, or an invalid structure throws an exception; no default configuration is silently substituted. If the `data-texyla-toolbar` attribute is present, it must likewise contain valid JSON and a valid toolbar map.
 - The `data-endpoint` attribute, by contrast, may be missing (its value is then `null`) and may also be empty: initialization proceeds, the instance reports a `MISSING_ENDPOINT` warning, and only the preview will not work.
 - The other attributes (`data-theme`, `data-assets-base`, `data-assets-version`, `data-lang`, `data-lang-switch`, etc.) are read when the instance is created; changing them later does not affect the running instance (see 4.3).
 

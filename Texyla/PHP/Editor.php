@@ -17,6 +17,8 @@ final class Editor
      * Všechny hodnoty jsou escapované pro HTML atributový kontext.
      *
      * @param array<string, mixed>|null $toolbar volitelná mapa z publikovaného toolbar.json
+     * @param int|null $maxBytes velikost databázového pole v bajtech pro počítadlo
+     *     v editoru; null počítadlo nezobrazí
      *
      * @return array<string, string>
      */
@@ -29,6 +31,7 @@ final class Editor
         ?string $language = null,
         bool $languageSwitch = false,
         ?array $toolbar = null,
+        ?int $maxBytes = null,
     ): array {
         $config = Config::extract($texy);
 
@@ -60,6 +63,18 @@ final class Editor
 
         if ($languageSwitch) {
             $attributes['data-lang-switch'] = '1';
+        }
+
+        // Velikost databázového pole pro počítadlo bajtů v editoru.
+        // Čistě klientská informace, endpoint ji nepotřebuje.
+        if ($maxBytes !== null) {
+            if ($maxBytes < 1) {
+                throw new \InvalidArgumentException(
+                    'Max bytes must be a positive integer.',
+                );
+            }
+
+            $attributes['data-texyla-max-bytes'] = (string) $maxBytes;
         }
 
         return $attributes;

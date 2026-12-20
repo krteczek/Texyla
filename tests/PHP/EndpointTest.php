@@ -137,7 +137,7 @@ final class EndpointTest extends TestCase
     public function testSuccessWithEmptyText(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => '',
             'texyConfig' => (object) [],
         ]);
@@ -162,7 +162,7 @@ final class EndpointTest extends TestCase
     public function testSuccessWithHeading(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => "Nadpis\n======",
             'texyConfig' => (object) [
                 'allowedSyntax' => ['heading/underlined'],
@@ -182,7 +182,7 @@ final class EndpointTest extends TestCase
     public function testHeadingBlockedByDefault(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => "Nadpis\n======",
             'texyConfig' => (object) [],
         ]);
@@ -219,7 +219,7 @@ final class EndpointTest extends TestCase
     public function testEmptyTexyConfigIsAccepted(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => 'Testovací text',
             'texyConfig' => (object) [],
         ]);
@@ -240,7 +240,7 @@ final class EndpointTest extends TestCase
     {
         // Kontrakt vyžaduje objekt; "[]" není "{}".
         $output = $this->runEndpointWithRawBody(
-            '{"version":1,"text":"x","texyConfig":[]}',
+            '{"version":2,"text":"x","texyConfig":[]}',
         );
 
         self::assertSame(400, $output->statusCode);
@@ -253,7 +253,7 @@ final class EndpointTest extends TestCase
     public function testTexyConfigAsJsonListIsRejected(): void
     {
         $output = $this->runEndpointWithRawBody(
-            '{"version":1,"text":"x","texyConfig":["phrase/strong"]}',
+            '{"version":2,"text":"x","texyConfig":["phrase/strong"]}',
         );
 
         self::assertSame(400, $output->statusCode);
@@ -292,7 +292,7 @@ final class EndpointTest extends TestCase
     public function testMissingTextIsAcceptedAsEmptyString(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'texyConfig' => (object) [],
         ]);
 
@@ -308,7 +308,7 @@ final class EndpointTest extends TestCase
     public function testMissingTexyConfig(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => '',
         ]);
 
@@ -322,7 +322,7 @@ final class EndpointTest extends TestCase
     public function testInvalidAllowedSyntaxStructureReturns422(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => 'Testovací text',
             'texyConfig' => (object) [
                 'allowedSyntax' => 'heading',
@@ -350,7 +350,7 @@ final class EndpointTest extends TestCase
     public function testUnknownConfigOptionProducesWarning(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => 'Testovací text',
             'texyConfig' => (object) [
                 'unknownOption' => true,
@@ -380,7 +380,7 @@ final class EndpointTest extends TestCase
     public function testMultipleWarningsArePreserved(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => 'Testovací text',
             'texyConfig' => (object) [
                 'unknownOption' => true,
@@ -423,35 +423,32 @@ final class EndpointTest extends TestCase
         $this->assertErrorCode($response, 'REQUEST_TOO_LARGE');
     }
 
-    public function testInputTextExceedingLimitReturns413(): void
+    public function testLongTextWithinBodyLimitIsAccepted(): void
     {
+        // Samostatný limit délky textu od kontraktu V2 není; rozhoduje
+        // jen strop těla požadavku.
         $output = $this->runEndpoint([
-            'version' => 1,
-            'text' => str_repeat('a', TEXYLA_MAX_INPUT_LENGTH + 1),
-            'texyConfig' => (object) [],
-        ]);
-
-        self::assertSame(413, $output->statusCode);
-
-        $response = $this->decodeResponse($output);
-
-        $this->assertErrorCode($response, 'INPUT_TOO_LARGE');
-    }
-
-    public function testInputLengthUsesCharactersInsteadOfBytes(): void
-    {
-        $text = str_repeat('á', 1000);
-
-        $output = $this->runEndpoint([
-            'version' => 1,
-            'text' => $text,
+            'version' => 2,
+            'text' => str_repeat('a', 100000),
             'texyConfig' => (object) [],
         ]);
 
         self::assertSame(200, $output->statusCode);
+        $this->assertSuccessfulResponse($this->decodeResponse($output));
+    }
 
-        $response = $this->assertSuccessfulResponse(
+    public function testVersionOneIsRejected(): void
+    {
+        $output = $this->runEndpoint([
+            'version' => 1,
+            'text' => 'x',
+            'texyConfig' => (object) [],
+        ]);
+
+        self::assertSame(400, $output->statusCode);
+        $this->assertErrorCode(
             $this->decodeResponse($output),
+            'UNSUPPORTED_VERSION',
         );
     }
 
@@ -474,7 +471,7 @@ final class EndpointTest extends TestCase
     public function testEmptyTextSkipsConfigValidation(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => '',
             'texyConfig' => (object) [
                 'allowedSyntax' => 'invalid',
@@ -500,7 +497,7 @@ final class EndpointTest extends TestCase
     public function testWhitespaceOnlyTextSkipsConfigValidation(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => "   \n\t \r\n ",
             'texyConfig' => (object) [
                 'allowedSyntax' => 'invalid',
@@ -527,7 +524,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint(
             request: [
-                'version' => 1,
+                'version' => 2,
                 'text' => '**tucne**',
                 'texyConfig' => (object) [
                     'allowedSyntax' => ['phrase/strong', 'phrase/em'],
@@ -598,7 +595,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint(
             request: [
-                'version' => 1,
+                'version' => 2,
                 'text' => '//kurziva//',
                 'texyConfig' => (object) [
                     'allowedSyntax' => ['phrase/em'],
@@ -621,7 +618,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint(
             request: [
-                'version' => 1,
+                'version' => 2,
                 'text' => '<script>alert(1)</script>',
                 'texyConfig' => (object) [
                     'allowedSyntax' => ['html/tag'],
@@ -657,7 +654,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint(
             request: [
-                'version' => 1,
+                'version' => 2,
                 'text' => 'text',
                 'texyConfig' => (object) [
                     'config' => (object) ['typography' => false],
@@ -684,7 +681,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint(
             request: [
-                'version' => 1,
+                'version' => 2,
                 'text' => 'text',
                 'texyConfig' => (object) [],
             ],
@@ -701,7 +698,7 @@ final class EndpointTest extends TestCase
     public function testDefaultServerConfigRestrictsRawHtml(): void
     {
         $output = $this->runEndpoint([
-            'version' => 1,
+            'version' => 2,
             'text' => '<script>alert(1)</script>',
             'texyConfig' => (object) [
                 'allowedSyntax' => ['html/tag'],
@@ -731,7 +728,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint(
             request: [
-                'version' => 1,
+                'version' => 2,
                 'text' => '<script>alert(1)</script>',
                 'texyConfig' => (object) [
                     'allowedSyntax' => ['html/tag'],
@@ -759,7 +756,7 @@ final class EndpointTest extends TestCase
     public function testRejectsGetMethod(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
+            ['version' => 2, 'text' => '', 'texyConfig' => (object) []],
             'GET',
         );
 
@@ -771,7 +768,7 @@ final class EndpointTest extends TestCase
     public function testRejectsWrongContentType(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
+            ['version' => 2, 'text' => '', 'texyConfig' => (object) []],
             'POST',
             'application/json',
         );
@@ -784,7 +781,7 @@ final class EndpointTest extends TestCase
     public function testRejectsTextPlainContentType(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
+            ['version' => 2, 'text' => '', 'texyConfig' => (object) []],
             'POST',
             'text/plain',
         );
@@ -795,7 +792,7 @@ final class EndpointTest extends TestCase
     public function testAcceptsExactJsonContentType(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
+            ['version' => 2, 'text' => '', 'texyConfig' => (object) []],
             'POST',
             'application/json; charset=utf-8',
         );
@@ -806,7 +803,7 @@ final class EndpointTest extends TestCase
     public function testResponseHeaders(): void
     {
         $output = $this->runEndpoint(
-            ['version' => 1, 'text' => '', 'texyConfig' => (object) []],
+            ['version' => 2, 'text' => '', 'texyConfig' => (object) []],
         );
 
         self::assertSame(200, $output->statusCode);
@@ -829,7 +826,7 @@ final class EndpointTest extends TestCase
     {
         $output = $this->runEndpoint(
             request: [
-                'version' => 1,
+                'version' => 2,
                 'text' => '<script>alert(1)</script>',
                 'texyConfig' => (object) [
                     'allowedSyntax' => ['html/tag'],
@@ -870,11 +867,11 @@ final class EndpointTest extends TestCase
             'prázdné tělo' => ['', 'empty_body'],
             'pole místo objektu' => ['[]', 'not_object'],
             'text není řetězec' => [
-                '{"version":1,"text":5,"texyConfig":{}}',
+                '{"version":2,"text":5,"texyConfig":{}}',
                 'text_not_string',
             ],
             'chybí texyConfig' => [
-                '{"version":1,"text":""}',
+                '{"version":2,"text":""}',
                 'texy_config_not_object',
             ],
         ];

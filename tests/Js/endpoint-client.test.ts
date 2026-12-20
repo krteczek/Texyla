@@ -27,11 +27,37 @@ const VALID_TEXY_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic' as const,
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] as [string, string, string, string] } },
+    emoticons: {},
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkPattern: null, imagePattern: null },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -45,7 +71,7 @@ describe('endpoint-client', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        version: 1,
+        version: 2,
         success: true,
         html: '<p>hello</p>',
         messages: { error: [], warning: [] },
@@ -86,7 +112,7 @@ describe('endpoint-client', () => {
       ok: false,
       status: 422,
       json: async () => ({
-        version: 1,
+        version: 2,
         success: true,
         html: '<p>hello</p>',
         messages: {
@@ -118,7 +144,7 @@ describe('endpoint-client', () => {
       .rejects.toBeInstanceOf(EndpointClientError);
   });
 
-  it.each([0, 2, 1.5])(
+  it.each([0, 1, 3, 1.5])(
     'nepodporovaná verze kontraktu %s → EndpointClientError',
     async (version) => {
       const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
@@ -152,7 +178,7 @@ describe('endpoint-client', () => {
       ok: false,
       status: 400,
       json: async () => ({
-        version: 1,
+        version: 2,
         success: false,
         html: null,
         messages: {
@@ -278,7 +304,7 @@ describe('endpoint-client: params ve zprávách', () => {
     const { requestPreview } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ version: 1, success: true, html: '<p>x</p>', messages }),
+      json: async () => ({ version: 2, success: true, html: '<p>x</p>', messages }),
     }) as any;
 
     return requestPreview('http://localhost/endpoint', makeRequest(), new AbortController().signal);

@@ -1,6 +1,16 @@
 # Konfigurace
 
-Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializovatelná data** – žádné callbacky, vlastní renderery ani AST průchody.
+Texyla přenáší konfiguraci Texy! 4.0.1 přes JSON. JSON obsahuje **jen serializovatelná data** – žádné callbacky, vlastní renderery ani AST průchody. Přenáší se celá přenositelná konfigurace: `allowedSyntax` (jen nativní syntaxe), celé `config`, `htmlPolicy`, `urlPolicy` a celý `htmlOutput` (kromě `imageBasePath`, viz níže).
+
+## Rozsah a odpovědnost
+
+Texyla je editor pro **základní nativní syntaxi Texy! 4**. Nepodporuje vlastní rozšíření ani callbacky hostitelské aplikace (vlastní syntaxe, passy, renderery, closure handlery) a nemá pro ně žádnou infrastrukturu – endpoint je soběstačný a nepřijímá spustitelný kód.
+
+Konfiguraci určuje **hostitelská aplikace**: nastaví si vlastní instanci Texy, Texyla z ní konfiguraci extrahuje, přenese přes textareu a endpoint ji na čerstvé instanci Texy znovu aplikuje (viz „Předávání přes textareu a aplikace na endpointu“ níže). Texyla konfiguraci nevymýšlí ani nedoplňuje vlastní politikou.
+
+Do databáze se ukládá **zdrojový text** a HTML z něj generuje aplikace při renderu. Bezpečnost uložení a publikování (co smí uživatel uložit, komu se výsledek zobrazí, zda je výsledné HTML pro daný kontext bezpečné) je starost aplikace. Endpoint slouží k náhledu a **negarantuje bezpečnost uloženého ani publikovaného HTML**.
+
+Shoda náhledu se skutečným renderem platí **v rozsahu přenositelné konfigurace** popsané v tomto dokumentu a je krytá testy. Server-only položky (`imageBasePath`, closure, vlastní syntaxe/passy/renderery), které se nepřenášejí, shodu ovlivnit mohou; stejně tak serverový strop, pokud při renderu v aplikaci platí jiný než na endpointu (viz [Bezpečnost](security.md)).
 
 ## Struktura
 
@@ -13,11 +23,18 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
     ],
     "warnings": [],
     "config": {
-        "locale": "cs",
         "typography": true,
+        "locale": "cs",
+        "locales": { "cs": { "quotes": ["„", "“", "‚", "‘"], "oneLetterWords": "ksvzouiKSVZOUIA" } },
         "hyphenation": false,
+        "hyphenationWordLimit": 20,
         "headingTop": 3,
-        "mergeLines": true
+        "headingIds": false,
+        "headingIdPrefix": "toc-",
+        "headingBalancing": "dynamic",
+        "headingMoreMeansHigher": true,
+        "mergeLines": true,
+        "emoticons": { ":-)": "🙂" }
     },
     "htmlPolicy": {
         "allowedTags": {
@@ -27,9 +44,23 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
         },
         "allowedClasses": false,
         "allowedStyles": false
+    },
+    "urlPolicy": {
+        "linkPattern": "~https?:|ftp:|mailto:~A",
+        "imagePattern": "~https?:~A"
+    },
+    "htmlOutput": {
+        "indent": true,
+        "lineWrap": 80,
+        "obfuscateEmail": true,
+        "linkNoFollow": false
     }
 }
 ```
+
+Příklad `htmlOutput` je zkrácený; `Config::extract()` vždy vypíše všechny přenášené klíče všech bloků. Jednotlivé bloky a klíče, které v konfiguraci pro `Config::apply()` chybí, se nedoplňují z výchozí konfigurace Texyly: `allowedSyntax` a `htmlPolicy` se resetují na zakázané (viz níže) a chybějící klíče `config`, `urlPolicy` a `htmlOutput` si ponechají hodnoty předané instance Texy (na endpointu tedy výchozí hodnoty čerstvé instance Texy).
+
+Validace je jen **strukturální**: kontrolují se typy a tvary hodnot a meze, bez nichž by Texy při renderu selhala (například `headingTop` 1–6). Texyla nad přenášenou konfigurací neuplatňuje žádné vlastní policy limity – velikost map a řetězců omezuje jen limit těla požadavku na endpointu (viz [JSON kontrakt](json-contract.md)). Jedinou výjimkou je délka regexu v `urlPolicy`, který se na serveru spouští na každou URL (viz `urlPolicy` níže). Neplatná položka se vyřadí, ohlásí se jako chyba konfigurace (`messages.error`, na endpointu HTTP 422) a platné položky se použijí dál; neznámý klíč se ignoruje s varováním.
 
 ## `allowedSyntax`
 
@@ -65,20 +96,26 @@ Texyla přenáší konfiguraci Texy 4 přes JSON. JSON obsahuje **jen serializov
 
 ## `config`
 
-Nastavení chování Texy 4. Podporované vlastnosti:
+Nastavení chování Texy 4 (`$texy->config`). Přenášejí se všechny serializovatelné vlastnosti:
 
 | Vlastnost | Typ | Význam |
 |---|---|---|
-| `locale` | `string` | Typografický jazyk Texy (`cs`, `en`, …). Musí být klíčem z `Config::$locales` Texy, jinak chyba `INVALID_TEXY_CONFIG_VALUE`. Nesouvisí s jazykem rozhraní editoru (`data-lang`). |
 | `typography` | `bool` | Typografické úpravy (uvozovky, pomlčky) |
+| `locale` | `string` | Typografický jazyk Texy (`cs`, `en`, …). Musí být klíčem účinné mapy `locales`, jinak chyba `INVALID_TEXY_CONFIG_VALUE`. Nesouvisí s jazykem rozhraní editoru (`data-lang`). |
+| `locales` | `object` | Mapa locale → `{quotes: [4 řetězce], oneLetterWords?: string}`. `quotes` jsou otevírací a zavírací dvojité, pak jednoduché uvozovky; `oneLetterWords` jsou jednopísmenná slova, která nesmějí zůstat na konci řádku. Mapa musí obsahovat účinné `locale`. |
 | `hyphenation` | `bool` | Dělení dlouhých slov |
 | `hyphenationWordLimit` | `int` | Limit pro dělení slov, celé číslo 0 až 1000 |
 | `headingTop` | `int` | Nevyšší úroveň nadpisu (1–6) |
 | `headingIds` | `bool` | Generovat `id` pro nadpisy |
 | `headingIdPrefix` | `string` | Prefix pro `id` nadpisů, nejvýše 64 znaků |
-| `mergeLines` | `bool` | Slučovat řádky do odstavců |
+| `headingBalancing` | `string` | Jak se počítají úrovně nadpisů: `"dynamic"` (z pořadí stylů nadpisů v dokumentu) nebo `"fixed"` (z podtrhávacího znaku, respektive počtu `#`). Odpovídá případům `Dynamic` a `Fixed` enumu `Texy\HeadingBalancing`, který není backed, proto se přenáší jako řetězec. |
+| `headingMoreMeansHigher` | `bool` | U obklopených nadpisů znamená víc `####` vyšší nadpis |
+| `mergeLines` | `bool` | Slučovat řádky do odstavců; `false` dělá z každého konce řádku zalomení |
+| `emoticons` | `object` | Mapa emotikon → náhrada (emoji nebo obrázek), například `{":-)": "🙂"}`; klíče i hodnoty jsou řetězce |
 
-**Validace:** `headingTop` musí být 1–6. Ostatní hodnoty musí odpovídat typu.
+**Validace:** `headingTop` musí být 1–6, `hyphenationWordLimit` 0–1000, `headingIdPrefix` nejvýše 64 znaků a `headingBalancing` jen `"dynamic"` nebo `"fixed"`. `locales` se aplikuje před validací `locale` bez ohledu na pořadí klíčů v JSON; mapa bez účinného `locale` se neaplikuje a ohlásí se jako chyba. Ostatní hodnoty musí odpovídat typu.
+
+Closure vlastnosti `config` (`linkResolver`, `directiveHandler`, `delimitedBlockHandler`) se nepřenášejí – viz „Co se nepřenáší“ níže.
 
 ## `htmlPolicy`
 
@@ -118,19 +155,88 @@ U `allowedClasses` a `allowedStyles` klient posílá `false`, `true`, nebo sezna
 
 **Pozn.:** Prázdné `allowedTags` znamená „žádné tagy“. Výstup `Config::extract()` ho serializuje jako prázdný objekt `{}`; klientské `[]` se přijme stejně jako `{}`.
 
-## Co JSON nepodporuje
+## `urlPolicy`
 
-Tyto věci **nelze** přenést přes JSON, protože nejsou serializovatelné:
+Politika URL schémat (`$texy->urlPolicy`) jako samostatný top-level blok:
 
-- **Renderer handlery** (closure) – `$texy->htmlOutput->addRenderer(...)`
-- **Vlastní AST průchody** – `$texy->addPass(...)`
-- **Vlastní syntaxe** – `$texy->addInlineSyntax(...)`, `$texy->addBlockSyntax(...)`
+| Vlastnost | Typ | Význam |
+|---|---|---|
+| `linkPattern` | `?string` | Regulární výraz povolených schémat odkazů, například `"~https?:\|ftp:\|mailto:~A"`. `null` = bez omezení. |
+| `imagePattern` | `?string` | Regulární výraz povolených schémat obrázků, například `"~https?:~A"`. `null` = bez omezení. |
 
-Pokud je hostitelská aplikace používá, **náhled se bude lišit od skutečného renderování**. To je vědomé omezení bezpečnostního modelu – endpoint je soběstačný a nepřijímá spustitelný kód.
+Relativní URL (bez schématu) projdou vždy, bez ohledu na vzor – tak se chová samotná Texy.
+
+Vzor je jediná položka kontraktu s délkovým limitem: nejvýše 1024 bajtů a musí být kompilovatelný, protože se na serveru spouští na každou URL. Neplatný vzor (špatný typ, příliš dlouhý, nekompilovatelný) se neaplikuje a ohlásí se jako chyba konfigurace v `messages.error`; na endpointu to znamená HTTP 422 a HTML může být k dispozici (stejný model jako ostatní chyby konfigurace, viz [JSON kontrakt](json-contract.md)).
+
+`urlPolicy` **není součástí serverového stropu** a strop ji nemůže vynutit ani omezit (viz „Konfigurace aplikace vs. serverový strop“ níže). Je to součást konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice endpointu.
+
+## `htmlOutput`
+
+Nastavení HTML výstupu (`$texy->htmlOutput`). Přenášejí se všechny vlastnosti kromě `imageBasePath`:
+
+| Vlastnost | Typ | Význam |
+|---|---|---|
+| `indent` | `bool` | Odsazovat HTML kód |
+| `preserveSpaces` | `list<string>` | Tagy, jejichž obsah si ponechá bílé znaky doslova |
+| `baseIndent` | `int` | Základní úroveň odsazení, 0–100 |
+| `lineWrap` | `int` | Šířka zalomení řádků HTML (bez odsazení) |
+| `textAlignClasses` | `object` | Mapa `left`/`right`/`center`/`justify` → `?string`: třídy místo `style="text-align"`; `null` ponechá styl |
+| `verticalAlignClasses` | `object` | Mapa `top`/`middle`/`bottom` → `?string`: třídy místo `style="vertical-align"`; `null` ponechá styl |
+| `floatClasses` | `object` | Mapa `left`/`right` → `?string`: třídy místo `style="float"` u obrázků a figur; `null` ponechá styl |
+| `obfuscateEmail` | `bool` | Obfuskovat e-mailové adresy |
+| `imageParagraphTag` | `string` | Prvek místo `<p>` pro odstavec obsahující jen obrázky |
+| `shortenUrls` | `bool` | Zkracovat URL na čitelnější tvar |
+| `emoticonClass` | `?string` | CSS třída pro emotikony |
+| `figureTag` | `string` | Prvek obalující obrázek s popiskem; `figure` dá popisek do `figcaption`, jiný prvek do `p` |
+| `figureClass` | `?string` | Třída každé figury; plovoucí figura dostane i třídu svého floatu |
+| `horizontalRuleClasses` | `object` | Mapa typ čáry → `?string`: výchozí CSS třída pro horizontální čáry |
+| `passHtmlComments` | `bool` | Propouštět HTML komentáře do výstupu |
+| `imageBaseUrl` | `?string` | Základní URL předřazená relativním URL obrázků |
+| `linkNoFollow` | `bool` | Vždy `rel="nofollow"` pro absolutní odkazy |
+| `linkBaseUrl` | `?string` | Základní URL předřazená relativním URL odkazů |
+| `phraseTags` | `object` | Mapa typ fráze → HTML tag, plus `code` pro inline kód. Klíče jsou hodnoty `Texy\Nodes\PhraseType` (`strong`, `emphasis`, `strong-emphasis`, `inserted`, `deleted`, `superscript`, `subscript`, `abbreviation`, `quote`, `span`) a `code`; hodnoty jsou názvy tagů. |
+
+**Validace:** Jen strukturální – typy hodnot, tvary map a seznamů, názvy tagů a rozsah `baseIndent` 0–100. Žádné policy limity: například `imageBaseUrl` a `linkBaseUrl` se nekontrolují proti žádnému seznamu povolených adres.
+
+`htmlOutput` **není součástí serverového stropu** a strop ho nemůže vynutit ani omezit. Stejně jako `urlPolicy` je to konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice.
+
+## Co se nepřenáší
+
+Tyto položky JSON neobsahuje a endpoint je nikdy nedostane:
+
+| Položka | Proč |
+|---|---|
+| `htmlOutput.imageBasePath` | Cesta na serverovém disku, ze které Texy čte rozměry obrázků. Do prohlížeče nepatří a endpoint ji nepotřebuje; náhled proto může u obrázků bez uvedených rozměrů dopadnout jinak než render v aplikaci, která cestu nastavenou má. |
+| `htmlOutput` renderery (`addRenderer()`, interní `userRenderers`) | Closure – spustitelný kód, neserializovatelný. |
+| `config.linkResolver` | Closure řešící odkazy podle jména. |
+| `config.directiveHandler` | Closure obsluhující direktivy `{{name ...}}`. |
+| `config.delimitedBlockHandler` | Closure obsluhující ohraničené bloky `/--type`. |
+| Vlastní syntaxe (`addInlineSyntax()`, `addBlockSyntax()`) | Mimo registr nativních syntaxí; v `extract()` se vyřadí s varováním, v `apply()` ignorují s varováním. |
+| Vlastní passy a renderery (`addPass()`, vlastní AST průchody) | Closure a infrastruktura aplikace; Texyla pro ně nemá žádný přenosový mechanismus. |
+
+Pokud je hostitelská aplikace používá, **náhled se může lišit od skutečného renderování**. To je vědomé vymezení rozsahu (viz „Rozsah a odpovědnost“ výše), ne chyba přenosu.
+
+## Předávání přes textareu a aplikace na endpointu
+
+1. Aplikace si nastaví instanci Texy podle svých pravidel.
+2. `Texyla\Editor::getAttributes()` z ní přes `Config::extract()` a `Config::toJson()` připraví atribut `data-texyla-config` na textareu (viz [Veřejné API](api.md)). Textarea je **jedno místo nastavení** editoru: nese konfiguraci získanou z Texy a případně i limit bajtů pro počítadlo (`data-texyla-max-bytes`, viz [Editor](editor.md)).
+3. JavaScript konfiguraci z textarey přečte, zvaliduje její tvar a při náhledu ji pošle endpointu v poli `texyConfig` požadavku kontraktu verze 2 (bez `warnings` a bez limitu bajtů; viz [JSON kontrakt](json-contract.md)).
+4. Endpoint konfiguraci protne se serverovým stropem (`Config::constrain()`), aplikuje ji přes `Config::apply()` na čerstvou instanci Texy a text vyrenderuje.
+
+Klientská konfigurace je vstup, ne bezpečnostní autorita: kdokoli může endpointu poslat jinou konfiguraci, než jakou aplikace vložila do textarey. Co je na serveru přípustné, určuje serverový strop, ne textarea.
+
+## Konfigurace aplikace vs. serverový strop
+
+Jsou to dvě různé věci a nesmějí se zaměňovat:
+
+- **Konfigurace aplikace** (bloky výše) říká, jak má náhled vypadat, aby odpovídal renderu aplikace. Určuje ji aplikace přes svou instanci Texy a přenáší se přes textareu.
+- **Serverový strop** (`texyla-security.json`, případně `serverConfig` v konstruktoru endpointu) říká, co je na tomto serveru přípustné, a klientskou konfiguraci může jen zúžit. Podrobnosti viz [Bezpečnost](security.md).
+
+Strop se novými bloky **nerozšiřuje**: smí obsahovat jen `allowedSyntax`, `config` a `htmlPolicy`, a z bloku `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`, `emoticons`) ani bloky `urlPolicy` a `htmlOutput` strop vynutit nemůže a v souboru stropu jsou neplatné. Nová pole nejsou bezpečnostní hranice a neexistuje pro ně žádný vynucovací mechanismus – slouží věrnosti náhledu. Bezpečnostní hranicí zůstává strop nad syntaxí, původní částí `config` a HTML politikou.
 
 ## Sdílení konfigurace mezi náhledem a renderováním
 
-Pro zajištění shody použijte `Config::extract()` (z vaší Texy instance) a `Config::apply()` (pro renderování):
+Pro shodu v rozsahu přenositelné konfigurace použijte `Config::extract()` (z vaší Texy instance) a tentýž výsledek pro renderování:
 
 ```php
 // V aplikaci
@@ -138,14 +244,14 @@ $texy = new Texy\Texy();
 $texy->allowedSyntax['phrase/strong'] = true;
 // ... další nastavení
 
-// Pro náhled
+// Pro náhled (přes Editor::getAttributes(), nebo přímo)
 $config = Texyla\Config::extract($texy);
 
 // Pro skutečné renderování
 $html = (new Texyla\Endpoint())->render($text, $config);
 ```
 
-Tím je garantováno, že náhled i skutečné renderování používají stejnou konfiguraci.
+Tím náhled i render používají stejnou přenositelnou konfiguraci. Shoda přesto není absolutní záruka: server-only položky z oddílu „Co se nepřenáší“ (zejména `imageBasePath` a closure) a případný odlišný serverový strop při renderu výsledek ovlivnit mohou. Renderujete-li přímo vlastní instancí Texy s closure nebo `imageBasePath`, náhled tyto vlivy neuvidí.
 
 ## `valid-syntax-keys.json`
 
@@ -177,4 +283,3 @@ Definuje Content-Type hlavičky pro HTTP komunikaci mezi JS a PHP endpointem.
 - TS: `getEndpointRequestContentType()` / `getEndpointResponseContentType()` (v `endpoint-content-type.ts`)
 
 **Důležité:** Dodávaná hodnota je `application/json; charset=utf-8` a JS klient ji posílá. Endpoint porovnává Content-Type požadavku s hodnotou `request` z tohoto souboru a jiný odmítne (HTTP 415); loader ale přesnou hodnotu nevynucuje — kontroluje jen přítomnost klíčů a to, že jsou řetězce, jinak vyhodí `RuntimeException`.
-

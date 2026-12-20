@@ -226,6 +226,18 @@
    Tlačítko náhledu / editace
    ========================================================= */
 
+.texyla-theme-classic .texyla-byte-counter {
+    margin: 2px 4px;
+    color: var(--texyla-muted);
+    font: 11px/1.4 Tahoma, Verdana, Arial, sans-serif;
+    text-align: right;
+}
+
+.texyla-theme-classic .texyla-byte-counter--over {
+    color: #b00020;
+    font-weight: bold;
+}
+
 .texyla-theme-classic .texyla-preview-btn {
     display: inline-block;
 

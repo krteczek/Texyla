@@ -12,12 +12,15 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 - [x] Demo je celé ve veřejném adresáři `public/texyla/`. Původní `public/index.php`, `public/endpoint.php` a `public/assets/` zanikly; JS, motivy a endpoint do dema dodává publish.
 - [x] Volba jazyka uživatelského rozhraní atributem `data-lang` a přepínání jazyka editoru pomocí `data-lang-switch`, včetně lokalizace zpráv editoru.
 - [x] Parametry lokalizovaných chybových a varovných zpráv prostřednictvím `params`; `TexylaEditor.addError()` přijímá volitelné `params` a chyby `INVALID_REQUEST` z endpointu se překládají podle `params.reason`. Klient zachovává kompatibilitu se starším polem `syntax`.
+- [x] Kompletní přenos konfigurace Texy! 4.0.1 přes textareu na endpoint: celé `config` (včetně `locales`, `headingBalancing`, `headingMoreMeansHigher` a `emoticons`), `htmlPolicy`, nový top-level blok `urlPolicy` a celý `htmlOutput` kromě serverové cesty `imageBasePath`. Closure, vlastní syntaxe, passy a renderery se nepřenášejí. Serverový strop se nerozšiřuje – dál kryje jen `allowedSyntax`, původních osm klíčů `config` a `htmlPolicy`.
+- [x] Počítadlo bajtů v editoru: aplikace předá velikost svého databázového pole parametrem `$maxBytes` metody `Editor::getAttributes()` (nebo atributem `data-texyla-max-bytes`), editor počítá skutečné UTF-8 bajty, ukazuje zbývající místo pod textareou (cs/en) a při překročení jen varuje. Bez limitu se nezobrazuje a do endpointu se neposílá.
 
 ### Změněno
 - [x] Seznam tlačítek toolbaru je nově v `toolbar.json` (místo `button-map.json`), věrněji podle původní Texyly; soubor se publikuje do cíle a hostitel ho může upravovat.
 - [x] Motiv `classic1` byl odstraněn; zůstávají motivy `classic`, `light` a `modern`.
 - [x] Téma `default` se přejmenovalo na `light` a `classic` je nově výchozí téma; `light` a `modern` mají vlastní Tabler SVG ikony (MIT) a vlajky, `modern` v tmavém režimu ikony invertuje.
-- [x] Endpoint důsledně kontroluje metodu požadavku, typ obsahu, velikost těla a délku vstupního textu.
+- [x] Endpoint důsledně kontroluje metodu požadavku, typ obsahu a velikost těla.
+- [x] JSON kontrakt endpointu je nově verze 2 (PHP i JS); starý JS a nový endpoint, ani nový JS a starý endpoint, spolu nefungují – `publish` aktualizuje obojí spolu, upravený endpoint je ale třeba sloučit z `*.new`.
 - [x] Názvy HTML tagů a atributů se při omezení serverovým stropem porovnávají bez ohledu na velikost písmen.
 - [x] Odstraněny vstupní guardy `TEXYLA_ENTRY`; ochrana interních PHP souborů je založena na jejich umístění mimo veřejný webroot.
 - [x] Dokumentace API, konfigurace, bezpečnostního modelu a JSON kontraktu aktualizována, včetně JavaScriptového API a `destroy()` v `api.md`; README uvádí, že balíček je na Packagistu.
@@ -31,7 +34,7 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 - [x] Neplatné hodnoty serverového stropu se už tiše neignorují: booleovské položky `config` musí být boolean (ne 0/1), `config.locale` musí existovat v Texy a `htmlPolicy` se validuje vždy, i když ji klient neposlal. Neplatný strop je chyba nasazení (HTTP 500), jak slibuje dokumentace.
 - [x] Serverové hodnoty `config` se vynucují i tehdy, když klient blok `config` vynechá nebo pošle neplatně; dřív šlo vynucení obejít vynecháním bloku.
 - [x] Validace hodnot `locale`, `headingIdPrefix` a `hyphenationWordLimit` a sémantika prázdného řetězce při omezování HTML atributů.
-- [x] Klient odmítá odpovědi endpointu s nepodporovanou verzí JSON kontraktu; podporovaná je pouze verze 1.
+- [x] Klient odmítá odpovědi endpointu s nepodporovanou verzí JSON kontraktu; podporovaná je pouze verze 2.
 - [x] Náhled už neuvězní uživatele: požadavek na endpoint má timeout 15 sekund, během načítání jde tlačítkem zpět do editoru, opakovaný náhled neduplikuje stejné zprávy a strukturované zprávy endpointu se zobrazují i při HTTP chybách.
 - [x] Modální dialogy drží fokus uvnitř (Tab cyklí jen mezi prvky dialogu) a Escape je zavře, i když fokus uteče ven.
 - [x] Úpravy z toolbaru a dialogů vysílají událost `input` a zachovávají nativní undo historii prohlížeče.
@@ -39,7 +42,7 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 - [x] `destroy()` při otevřeném náhledu obnoví původní stav `hidden` textarey místo toho, aby ji nechal skrytou.
 
 ### Bezpečnost
-- [x] Zpřísněna kontrola velikosti HTTP požadavků a délky vstupního textu.
+- [x] Jediný limit velikosti endpointu je tělo požadavku, ve vygenerovaném endpointu výchozí 160 KiB = 163840 B (`TEXYLA_MAX_REQUEST_SIZE`). Samostatný limit délky textu je zrušen: `TEXYLA_MAX_INPUT_LENGTH` se nevyžaduje ani nečte (starší vygenerovaný endpoint s její definicí funguje dál) a kód `INPUT_TOO_LARGE` už nevzniká.
 - [x] Chybové odpovědi endpointu neodhalují interní podrobnosti výjimek.
 
 ### Interní změny

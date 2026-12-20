@@ -73,6 +73,8 @@ final class Config
      *     warnings: list<array{code: string, message: string, syntax: string}>,
      *     config: array<string, mixed>,
      *     htmlPolicy: array<string, mixed>,
+     *     urlPolicy: array{linkPattern: ?string, imagePattern: ?string},
+     *     htmlOutput: array<string, mixed>,
      * }
      */
     public static function extract(Texy $texy): array

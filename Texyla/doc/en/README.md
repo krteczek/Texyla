@@ -14,7 +14,7 @@ See the [Demo](../../../public/texyla/index.php) – the document root is `publi
 ## Documentation structure
 
 - [Public API](api.md) – `Texyla\editor()`, `Texyla\Editor`, `Texyla\Config`, `Texyla\Endpoint`, and the JavaScript API `window.Texyla`
-- [JSON contract](json-contract.md) – communication between JS and PHP (version 1)
+- [JSON contract](json-contract.md) – communication between JS and PHP (version 2)
 - [Configuration](configuration.md) – how to configure Texy through JSON
 - [Editor and toolbar](editor.md) – the JavaScript part, buttons, themes, and preview
 - [Endpoint](endpoint.md) – the HTTP endpoint for AJAX preview and its placement

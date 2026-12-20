@@ -189,6 +189,18 @@
    Náhled
    ========================================================= */
 
+.texyla-theme-modern .texyla-byte-counter {
+    margin: 4px 2px 0;
+    color: var(--texyla-muted);
+    font-size: 12px;
+    text-align: right;
+}
+
+.texyla-theme-modern .texyla-byte-counter--over {
+    color: #d32f2f;
+    font-weight: 600;
+}
+
 .texyla-theme-modern .texyla-preview-btn {
     display: inline-block;
     height: var(--texyla-button-size);

@@ -14,7 +14,7 @@ Viz [Demo](../../../public/texyla/index.php) – document root je `public/`, dem
 ## Struktura dokumentace
 
 - [Veřejné API](api.md) – `Texyla\editor()`, `Texyla\Editor`, `Texyla\Config`, `Texyla\Endpoint` a JavaScriptové API `window.Texyla`
-- [JSON kontrakt](json-contract.md) – komunikace JS ↔ PHP (verze 1)
+- [JSON kontrakt](json-contract.md) – komunikace JS ↔ PHP (verze 2)
 - [Konfigurace](configuration.md) – jak nastavit Texy přes JSON
 - [Editor a toolbar](editor.md) – JS část, tlačítka, témata a náhled
 - [Endpoint](endpoint.md) – HTTP endpoint pro AJAX náhled a jeho umístění

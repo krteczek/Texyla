@@ -64,7 +64,7 @@ Předpoklady inicializace:
 
 - První parametr musí být `HTMLTextAreaElement`; `null` nebo jiný typ vyvolá `TypeError`.
 - Textarea musí mít rodičovský element (`parentNode` nesmí být `null`), protože se před ni vkládá wrapper editoru. Odpojená (detached) textarea bez rodiče inicializaci ukončí výjimkou; okolní aplikace ji musí nejprve vložit do DOM.
-- Atribut `data-texyla-config` je povinný a musí obsahovat platnou konfiguraci podle kontraktu (JSON objekt s bloky `allowedSyntax`, `warnings`, `config` a `htmlPolicy`). Chybějící atribut, neplatný JSON nebo neplatná struktura vyvolají výjimku; žádná výchozí konfigurace se tiše nenahrazuje. Je-li přítomen atribut `data-texyla-toolbar`, musí rovněž obsahovat platný JSON a platnou mapu toolbaru.
+- Atribut `data-texyla-config` je povinný a musí obsahovat platnou konfiguraci podle kontraktu (JSON objekt s bloky `allowedSyntax`, `warnings`, `config`, `htmlPolicy`, `urlPolicy` a `htmlOutput`). Chybějící atribut, neplatný JSON nebo neplatná struktura vyvolají výjimku; žádná výchozí konfigurace se tiše nenahrazuje. Je-li přítomen atribut `data-texyla-toolbar`, musí rovněž obsahovat platný JSON a platnou mapu toolbaru.
 - Atribut `data-endpoint` naproti tomu chybět smí (jeho hodnota je pak `null`) a smí být i prázdný: inicializace proběhne, instance ohlásí varování `MISSING_ENDPOINT` a pouze náhled nebude fungovat.
 - Ostatní atributy (`data-theme`, `data-assets-base`, `data-assets-version`, `data-lang`, `data-lang-switch` apod.) se čtou při vytvoření instance; jejich pozdější změna už běžící instanci neovlivní (viz 4.3).
 

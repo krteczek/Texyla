@@ -130,6 +130,18 @@
    Náhled
    ========================================================= */
 
+.texyla-theme-light .texyla-byte-counter {
+    margin: 2px 4px;
+    color: #888;
+    font-size: 11px;
+    text-align: right;
+}
+
+.texyla-theme-light .texyla-byte-counter--over {
+    color: #b00020;
+    font-weight: bold;
+}
+
 .texyla-theme-light .texyla-preview-btn {
     display: block;
     margin: 4px;

@@ -1,7 +1,7 @@
 {
   "description": "Společná fixtura integračního testu lokalizované zprávy: PHP endpoint musí pro request+serverConfig vrátit expectedMessage a editor ji musí zobrazit jako expectedDisplay.",
   "request": {
-    "version": 1,
+    "version": 2,
     "text": "**tucne**",
     "texyConfig": {
       "allowedSyntax": ["phrase/strong", "phrase/em"]

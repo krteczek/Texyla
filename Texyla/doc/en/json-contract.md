@@ -1,4 +1,4 @@
-# JSON contract (version 1)
+# JSON contract (version 2)
 
 Communication between the JavaScript part of Texyla and the PHP Endpoint takes place via JSON.
 
@@ -6,31 +6,33 @@ Communication between the JavaScript part of Texyla and the PHP Endpoint takes p
 
 ```json
 {
-    "version": 1,
+    "version": 2,
     "text": "Current textarea content",
     "texyConfig": {
         "allowedSyntax": ["phrase/strong", "phrase/em"],
         "config": {},
-        "htmlPolicy": {}
+        "htmlPolicy": {},
+        "urlPolicy": { "linkPattern": null, "imagePattern": null },
+        "htmlOutput": {}
     }
 }
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | `int` | Contract version. Currently `1`. It must be the integer `1`; `"1"`, `1.0`, and `true` are not accepted. |
+| `version` | `int` | Contract version. Currently `2`. It must be the integer `2`; `"2"`, `2.0`, and `true` are not accepted. |
 | `text` | `string` | Source text from the textarea. If `text` is missing or empty, it is treated as an empty string. `null` is an error. |
 | `texyConfig` | `object` | Texy configuration for the specific editor (see `configuration.md`). It must be a JSON object. |
 
 **Note:** `texyConfig` corresponds to the configuration passed to a specific editor instance via `data-texyla-config` (the output of `Config::toJson()`). Each editor can have its own configuration.
 
-**Note:** `warnings` are not part of the request — they are only output from `Config::extract()` for editor initialization.
+**Note:** `warnings` are not part of the request — they are only output from `Config::extract()` for editor initialization. The byte-counter limit (`data-texyla-max-bytes`) is not sent either; it is purely client-side (see [Editor](editor.md)).
 
 **Note:** Extra top-level fields of the request are silently ignored.
 
 **Errors:** A missing `texyConfig`, invalid JSON, an invalid basic request format, or an unsupported contract version mean HTTP 400. Missing `text` is not an error by itself (it is treated as an empty string). An explicit `text: null` is an error (HTTP 400).
 
-`texyConfig` must be an object: `[]`, `null`, a string, or a missing field are rejected with HTTP 400, the `INVALID_REQUEST` code, and `params.reason` equal to `texy_config_not_object`. Nested `"config": []` and `"htmlPolicy": []`, by contrast, are accepted as an empty object.
+`texyConfig` must be an object: `[]`, `null`, a string, or a missing field are rejected with HTTP 400, the `INVALID_REQUEST` code, and `params.reason` equal to `texy_config_not_object`. Nested `"config": []`, `"htmlPolicy": []`, `"urlPolicy": []`, and `"htmlOutput": []`, by contrast, are accepted as an empty object.
 
 **Content-Type:** The request must have `Content-Type: application/json; charset=utf-8` (exactly). A different Content-Type → HTTP 415.
 
@@ -61,16 +63,18 @@ In a complete response, this structure is in the `messages` field. Each message 
 
 - `code` is a stable message identifier. Clients translate the message by it.
 - `message` is an English fallback text shown when the client has no translation.
-- `params` is **optional** and holds the variable parts of the message (strings or numbers). It is absent when the message has no variable part. Clients substitute the values for `{name}` in the translation. The `reason` item distinguishes variants of the same code; for example `INVALID_TEXY_CONFIG_VALUE` has `reason` set to `boolean`, `string`, `locale`, `max_length` or `range`.
+- `params` is **optional** and holds the variable parts of the message (strings or numbers). It is absent when the message has no variable part. Clients substitute the values for `{name}` in the translation. The `reason` item distinguishes variants of the same code; for example `INVALID_TEXY_CONFIG_VALUE` has `reason` set to `boolean`, `string`, `locale`, `max_length`, `range`, `enum`, `locales`, `locales_locale`, or `map`.
 
 Parameters of individual codes:
 
 | Code | `params` |
 |---|---|
 | `INVALID_REQUEST` | `reason`: `empty_body`, `not_object`, `text_not_string`, or `texy_config_not_object` |
-| `UNKNOWN_CONFIG_OPTION`, `UNKNOWN_TEXY_CONFIG_OPTION`, `UNKNOWN_HTML_POLICY_OPTION` | `option` — the name of the unknown key |
+| `UNKNOWN_CONFIG_OPTION`, `UNKNOWN_TEXY_CONFIG_OPTION`, `UNKNOWN_HTML_POLICY_OPTION`, `UNKNOWN_URL_POLICY_OPTION`, `UNKNOWN_HTML_OUTPUT_OPTION` | `option` — the name of the unknown key (a path for nested maps, for example `phraseTags.foo`) |
 | `UNKNOWN_SYNTAX`, `SERVER_RESTRICTED_SYNTAX` | `syntax` — the syntax name |
-| `INVALID_TEXY_CONFIG_VALUE` | `reason` (`boolean`, `string`, `locale`, `max_length`, `range`); depending on the variant also `option`, for `locale` the `locales` list, for `max_length` the `max` value, for `range` the `min` and `max` values |
+| `INVALID_TEXY_CONFIG_VALUE` | `reason` (`boolean`, `string`, `locale`, `max_length`, `range`, `enum`, `locales`, `locales_locale`, `map`); depending on the variant also `option`, for `locale` the `locales` list, for `max_length` the `max` value, for `range` the `min` and `max` values, for `enum` the `values` list |
+| `INVALID_URL_POLICY_VALUE` | `reason` (`nullable_string`, `pattern_length`, `pattern`) and `option`; for `pattern_length` also `max` |
+| `INVALID_HTML_OUTPUT_VALUE` | `reason` (`boolean`, `integer`, `range`, `tag`, `list`, `map`, `nullable_string`) and `option`; for `range` also `min` and `max` |
 | `INVALID_HTML_POLICY_VALUE` | `reason`: `allowed_tags` or `bool_or_array` (the latter also with `option`) |
 | `INVALID_HTML_POLICY_TAG`, `INVALID_HTML_POLICY_TAG_VALUE`, `INVALID_HTML_POLICY_ATTRIBUTE` | `tag` — the tag name |
 | `INVALID_HTML_POLICY_ITEM` | `path` — the path to the item, e.g. `htmlPolicy.allowedClasses` |
@@ -82,7 +86,7 @@ Other codes have no `params`.
 
 ```json
 {
-    "version": 1,
+    "version": 2,
     "success": true,
     "html": "<p>Resulting HTML</p>",
     "messages": {
@@ -98,7 +102,7 @@ Warnings alone (`messages.warning`) do not change the status: a response with on
 
 ```json
 {
-    "version": 1,
+    "version": 2,
     "success": true,
     "html": "<p>Resulting HTML</p>",
     "messages": {
@@ -120,7 +124,7 @@ Warnings alone (`messages.warning`) do not change the status: a response with on
 
 ```json
 {
-    "version": 1,
+    "version": 2,
     "success": false,
     "html": null,
     "messages": {
@@ -141,7 +145,7 @@ When an error prevents HTML from being created, `success` is set to `false` and 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | `int` | Contract version (always `1`). |
+| `version` | `int` | Contract version (always `2`). |
 | `success` | `bool` | `true` if text processing was completed and HTML is available; `false` if it was not completed. |
 | `html` | `string \| null` | Resulting HTML (or `null` on error). |
 | `messages.error` | `array` | List of error messages in the form `{code, message}` or `{code, message, params}`. |
@@ -156,7 +160,7 @@ When an error prevents HTML from being created, `success` is set to `false` and 
 | 200 | OK | Both the request and the configuration are processed. HTML is available. Warnings alone do not change the status. |
 | 400 | Bad Request | Invalid JSON, an invalid basic request, missing configuration, an unsupported version, `null` in `text`, or a Texy error. No further processing takes place. |
 | 405 | Method Not Allowed | A method other than POST. |
-| 413 | Content Too Large | The limit for the entire HTTP request or the limit for text length was exceeded. The text is not truncated; the request is rejected and HTML is `null`. |
+| 413 | Content Too Large | The limit for the entire HTTP body size was exceeded. The text is not truncated; the request is rejected and HTML is `null`. |
 | 415 | Unsupported Media Type | A Content-Type other than `application/json; charset=utf-8`. |
 | 422 | Unprocessable Content | Some configuration items are invalid. Invalid items are discarded, processing continues, and HTML may be available. |
 | 500 | Internal Server Error | Unexpected internal error, including a missing or invalid security configuration and a broken server ceiling. HTML is `null`; the client does not receive internal details or an exception trace. |
@@ -175,16 +179,15 @@ The Endpoint sends these headers:
 
 Empty or missing `text` is treated as an empty string. In that case, the Endpoint **does not run Texy** and returns HTTP 200, `success: true`, and `html: ""`.
 
-**Note:** Empty text (even whitespace only) **skips configuration validation** — `Config::apply()` is not called. Before that, however, all other checks run: the security constants, the method, the Content-Type, the limits, request parsing, and loading the server ceiling. Whitespace longer than the text-length limit therefore ends with HTTP 413, and a broken ceiling file with HTTP 500, even for empty text.
+**Note:** Empty text (even whitespace only) **skips configuration validation** — `Config::apply()` is not called. Before that, however, all other checks run: the security constants, the method, the Content-Type, the limits, request parsing, and loading the server ceiling. Whitespace that does not fit in the request-body limit therefore ends with HTTP 413, and a broken ceiling file with HTTP 500, even for empty text.
 
-## Exceeding limits
+## Exceeding the limit
 
-The Endpoint uses two independent limits:
+The Endpoint has a single size limit: `TEXYLA_MAX_REQUEST_SIZE` limits the size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration. The generated endpoint defines it as 160 KiB = 163840 B; the text and the configuration must both fit in it.
 
-- `TEXYLA_MAX_REQUEST_SIZE` limits the size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration.
-- `TEXYLA_MAX_INPUT_LENGTH` limits the length of the text itself in Unicode code points (not graphemes).
+There is no separate text-length limit. The former `TEXYLA_MAX_INPUT_LENGTH` constant is not used since contract version 2: the endpoint neither requires nor reads it, and the `INPUT_TOO_LARGE` code no longer occurs. An older generated endpoint that still defines the constant keeps working unchanged – the extra definition is harmless and can be removed. The limit that matters to the user (the application's database field size) belongs on the textarea as `data-texyla-max-bytes` for the editor's byte counter; it is not sent to the endpoint and the endpoint does not enforce it (see [Editor](editor.md)).
 
-If either limit is exceeded, the request is rejected with HTTP 413. Text is never silently truncated and Texy is not run.
+If the body limit is exceeded, the request is rejected with HTTP 413. Text is never silently truncated and Texy is not run.
 
 ## Error codes
 
@@ -196,7 +199,7 @@ Codes are machine-readable message identifiers. The specific list may be extende
 |---|---|
 | `INVALID_REQUEST` | A required part of the basic request is missing or has an incorrect type. The variant is given by `params.reason`: `empty_body`, `not_object`, `text_not_string`, `texy_config_not_object`. |
 | `INVALID_JSON` | The request body is not valid JSON. |
-| `UNSUPPORTED_VERSION` | Unsupported or missing contract version. The version must be the integer `1`. |
+| `UNSUPPORTED_VERSION` | Unsupported or missing contract version. The version must be the integer `2`. |
 
 ### Method and Content-Type errors (HTTP 405, 415)
 
@@ -219,7 +222,6 @@ Codes are machine-readable message identifiers. The specific list may be extende
 | Code | Meaning |
 |---|---|
 | `REQUEST_TOO_LARGE` | The entire HTTP body exceeded the allowed size. |
-| `INPUT_TOO_LARGE` | The text exceeded the allowed length. |
 
 ### Configuration errors (HTTP 422)
 
@@ -237,6 +239,10 @@ These codes go into `messages.error`; the response has HTTP 422 and HTML may be 
 | `INVALID_HTML_POLICY_TAG_VALUE` | Invalid value in `allowedTags`. |
 | `INVALID_HTML_POLICY_ATTRIBUTE` | Invalid attribute in `allowedTags`. |
 | `INVALID_HTML_POLICY_ITEM` | Invalid item in `allowedClasses`/`allowedStyles`. |
+| `INVALID_URL_POLICY` | `urlPolicy` is not an object. |
+| `INVALID_URL_POLICY_VALUE` | Invalid value in `urlPolicy` (wrong type, a pattern longer than 1024 bytes, or a regex that does not compile). |
+| `INVALID_HTML_OUTPUT` | `htmlOutput` is not an object. |
+| `INVALID_HTML_OUTPUT_VALUE` | Invalid value in `htmlOutput` (e.g. `baseIndent` outside 0–100 or an invalid tag name). |
 
 ### Configuration and server-ceiling warnings (HTTP 200)
 
@@ -247,6 +253,8 @@ These codes go into `messages.warning`. Warnings alone do not change the status 
 | `UNKNOWN_CONFIG_OPTION` | Unknown top-level configuration key; ignored. |
 | `UNKNOWN_TEXY_CONFIG_OPTION` | Unknown key in `config`; ignored. |
 | `UNKNOWN_HTML_POLICY_OPTION` | Unknown key in `htmlPolicy`; ignored. |
+| `UNKNOWN_URL_POLICY_OPTION` | Unknown key in `urlPolicy`; ignored. |
+| `UNKNOWN_HTML_OUTPUT_OPTION` | Unknown key in `htmlOutput` or in its maps (`phraseTags`, the class maps); ignored. A client-sent `imageBasePath` is such an unknown key – it is never applied. |
 | `UNKNOWN_SYNTAX` | Unknown syntax in `allowedSyntax`; ignored. |
 | `SERVER_RESTRICTED_SYNTAX` | The syntax was removed by the server ceiling. |
 | `SERVER_RESTRICTED_HTML_POLICY` | The HTML policy was narrowed by the server ceiling. |
@@ -263,6 +271,7 @@ These codes go into `messages.warning`. Warnings alone do not change the status 
 ## Versioning
 
 - Both the request and the response contain the `version` field.
-- The current contract version is `1`.
+- The current contract version is `2`. Version 2 brought the complete configuration transfer (new `config` keys, the `urlPolicy` and `htmlOutput` blocks) and removed the separate text-length limit.
 - The version is incremented on an incompatible change to the contract.
-- An unsupported request version is rejected with HTTP 400 and the `UNSUPPORTED_VERSION` code.
+- An unsupported request version is rejected with HTTP 400 and the `UNSUPPORTED_VERSION` code. The client likewise rejects a response with a version it does not support.
+- The JavaScript and the endpoint must therefore be the same version: old JS sends version 1, which the new endpoint rejects, and new JS sends version 2, which the old endpoint rejects. The `vendor/bin/texyla publish` command updates both together; it will not overwrite a modified endpoint, though, and saves the new version next to it as `*.new`, so you must merge it manually (see [Publishing](publish.md)).

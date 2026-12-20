@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Texyla;
 
+use Texy\HeadingBalancing;
 use Texy\Texy;
 
 /**
@@ -44,6 +45,8 @@ final class ConfigApplier
             'allowedSyntax',
             'config',
             'htmlPolicy',
+            'urlPolicy',
+            'htmlOutput',
         ];
 
         foreach ($config as $key => $_value) {
@@ -77,6 +80,22 @@ final class ConfigApplier
             self::applyHtmlPolicy(
                 $texy,
                 $config['htmlPolicy'],
+                $messages,
+            );
+        }
+
+        if (array_key_exists('urlPolicy', $config)) {
+            self::applyUrlPolicy(
+                $texy,
+                $config['urlPolicy'],
+                $messages,
+            );
+        }
+
+        if (array_key_exists('htmlOutput', $config)) {
+            self::applyHtmlOutput(
+                $texy,
+                $config['htmlOutput'],
                 $messages,
             );
         }
@@ -172,6 +191,14 @@ final class ConfigApplier
 
         $knownOptions = TexyConfigRules::TEXY_CONFIG_KEYS;
 
+        // locales musí platit dřív, než se validuje locale, bez ohledu
+        // na pořadí klíčů v JSON.
+        if (array_key_exists('locales', $value)) {
+            $locales = $value['locales'];
+            unset($value['locales']);
+            $value = ['locales' => $locales] + $value;
+        }
+
         foreach ($value as $key => $optionValue) {
             if (!is_string($key) || !in_array($key, $knownOptions, true)) {
                 ConfigMessages::addWarning(
@@ -188,6 +215,7 @@ final class ConfigApplier
                 'typography',
                 'hyphenation',
                 'headingIds',
+                'headingMoreMeansHigher',
                 'mergeLines',
             ], true)) {
                 if (!is_bool($optionValue)) {
@@ -250,6 +278,72 @@ final class ConfigApplier
                 }
 
                 $texy->config->$key = $optionValue;
+
+                continue;
+            }
+
+            if ($key === 'locales') {
+                $locales = self::validateLocales($optionValue, $messages);
+
+                if ($locales !== null) {
+                    // Efektivní locale po aplikaci celého bloku: hodnota
+                    // z bloku, jinak současná. Mapa bez ní by shodila
+                    // Texy validaci při renderu (500 místo chyby klienta),
+                    // proto se taková mapa neaplikuje.
+                    $effectiveLocale = $value['locale'] ?? $texy->config->locale;
+
+                    if (!is_string($effectiveLocale) || !array_key_exists($effectiveLocale, $locales)) {
+                        ConfigMessages::addError(
+                            $messages,
+                            'INVALID_TEXY_CONFIG_VALUE',
+                            'config.locales must contain the effective config.locale.',
+                            ['reason' => 'locales_locale', 'option' => 'locales'],
+                        );
+                    } else {
+                        $texy->config->locales = $locales;
+                    }
+                }
+
+                continue;
+            }
+
+            if ($key === 'emoticons') {
+                $emoticons = self::validateStringMap(
+                    $optionValue,
+                    'config.emoticons',
+                    'INVALID_TEXY_CONFIG_VALUE',
+                    'emoticons',
+                    false,
+                    $messages,
+                );
+
+                if ($emoticons !== null) {
+                    /** @var array<string, string> $emoticons */
+                    $texy->config->emoticons = $emoticons;
+                }
+
+                continue;
+            }
+
+            if ($key === 'headingBalancing') {
+                $balancing = match ($optionValue) {
+                    'dynamic' => HeadingBalancing::Dynamic,
+                    'fixed' => HeadingBalancing::Fixed,
+                    default => null,
+                };
+
+                if ($balancing === null) {
+                    ConfigMessages::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        'config.headingBalancing must be "dynamic" or "fixed".',
+                        ['reason' => 'enum', 'option' => 'headingBalancing', 'values' => 'dynamic, fixed'],
+                    );
+
+                    continue;
+                }
+
+                $texy->config->headingBalancing = $balancing;
 
                 continue;
             }
@@ -388,6 +482,579 @@ final class ConfigApplier
                 $texy->htmlPolicy->allowedStyles = $validated;
             }
         }
+    }
+
+    /**
+     * Aplikuje URL politiku na sdílenou instanci `$texy->urlPolicy`
+     * (tatáž instance, kterou drží i `htmlPolicy` a renderer).
+     *
+     * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     */
+    private static function applyUrlPolicy(
+        Texy $texy,
+        mixed $value,
+        array &$messages,
+    ): void {
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            ConfigMessages::addError(
+                $messages,
+                'INVALID_URL_POLICY',
+                'urlPolicy must be an object.',
+            );
+
+            return;
+        }
+
+        foreach ($value as $key => $optionValue) {
+            if (!in_array($key, ['linkPattern', 'imagePattern'], true)) {
+                ConfigMessages::addWarning(
+                    $messages,
+                    'UNKNOWN_URL_POLICY_OPTION',
+                    sprintf('Unknown urlPolicy option "%s" was ignored.', (string) $key),
+                    ['option' => (string) $key],
+                );
+
+                continue;
+            }
+
+            if ($optionValue !== null && !is_string($optionValue)) {
+                ConfigMessages::addError(
+                    $messages,
+                    'INVALID_URL_POLICY_VALUE',
+                    sprintf('urlPolicy.%s must be a string or null.', $key),
+                    ['reason' => 'nullable_string', 'option' => $key],
+                );
+
+                continue;
+            }
+
+            if (is_string($optionValue) && strlen($optionValue) > TexyConfigRules::MAX_URL_PATTERN_LENGTH) {
+                ConfigMessages::addError(
+                    $messages,
+                    'INVALID_URL_POLICY_VALUE',
+                    sprintf(
+                        'urlPolicy.%s must be at most %d bytes.',
+                        $key,
+                        TexyConfigRules::MAX_URL_PATTERN_LENGTH,
+                    ),
+                    ['reason' => 'pattern_length', 'option' => $key, 'max' => TexyConfigRules::MAX_URL_PATTERN_LENGTH],
+                );
+
+                continue;
+            }
+
+            if (is_string($optionValue) && !self::isCompilablePattern($optionValue)) {
+                ConfigMessages::addError(
+                    $messages,
+                    'INVALID_URL_POLICY_VALUE',
+                    sprintf('urlPolicy.%s must be a valid regular expression.', $key),
+                    ['reason' => 'pattern', 'option' => $key],
+                );
+
+                continue;
+            }
+
+            $texy->urlPolicy->$key = $optionValue;
+        }
+    }
+
+    /**
+     * Ověří, že vzor jde zkompilovat stejně, jak ho spouští Texy
+     * (Regexp přidává modifikátor `u`).
+     */
+    private static function isCompilablePattern(string $pattern): bool
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            $result = preg_match($pattern . 'u', '');
+        } finally {
+            restore_error_handler();
+        }
+
+        return $result !== false;
+    }
+
+    /**
+     * Aplikuje blok htmlOutput. `imageBasePath` se nepřenáší – když ho
+     * klient pošle, je to neznámá volba a ignoruje se s varováním.
+     *
+     * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     */
+    private static function applyHtmlOutput(
+        Texy $texy,
+        mixed $value,
+        array &$messages,
+    ): void {
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            ConfigMessages::addError(
+                $messages,
+                'INVALID_HTML_OUTPUT',
+                'htmlOutput must be an object.',
+            );
+
+            return;
+        }
+
+        foreach ($value as $key => $optionValue) {
+            if (!is_string($key) || !in_array($key, TexyConfigRules::HTML_OUTPUT_KEYS, true)) {
+                ConfigMessages::addWarning(
+                    $messages,
+                    'UNKNOWN_HTML_OUTPUT_OPTION',
+                    sprintf('Unknown htmlOutput option "%s" was ignored.', (string) $key),
+                    ['option' => (string) $key],
+                );
+
+                continue;
+            }
+
+            if (in_array($key, [
+                'indent',
+                'obfuscateEmail',
+                'shortenUrls',
+                'passHtmlComments',
+                'linkNoFollow',
+            ], true)) {
+                if (!is_bool($optionValue)) {
+                    self::htmlOutputError($messages, $key, 'boolean', sprintf('htmlOutput.%s must be a boolean.', $key));
+                    continue;
+                }
+
+                $texy->htmlOutput->$key = $optionValue;
+                continue;
+            }
+
+            if ($key === 'baseIndent' || $key === 'lineWrap') {
+                if (!is_int($optionValue)) {
+                    self::htmlOutputError($messages, $key, 'integer', sprintf('htmlOutput.%s must be an integer.', $key));
+                    continue;
+                }
+
+                if (
+                    $key === 'baseIndent'
+                    && ($optionValue < TexyConfigRules::MIN_BASE_INDENT || $optionValue > TexyConfigRules::MAX_BASE_INDENT)
+                ) {
+                    ConfigMessages::addError(
+                        $messages,
+                        'INVALID_HTML_OUTPUT_VALUE',
+                        sprintf(
+                            'htmlOutput.baseIndent must be an integer between %d and %d.',
+                            TexyConfigRules::MIN_BASE_INDENT,
+                            TexyConfigRules::MAX_BASE_INDENT,
+                        ),
+                        ['reason' => 'range', 'option' => 'baseIndent', 'min' => TexyConfigRules::MIN_BASE_INDENT, 'max' => TexyConfigRules::MAX_BASE_INDENT],
+                    );
+                    continue;
+                }
+
+                $texy->htmlOutput->$key = $optionValue;
+                continue;
+            }
+
+            if ($key === 'preserveSpaces') {
+                $tags = self::validateTagList($optionValue, $key, $messages);
+
+                if ($tags !== null) {
+                    $texy->htmlOutput->preserveSpaces = $tags;
+                }
+
+                continue;
+            }
+
+            if ($key === 'imageParagraphTag' || $key === 'figureTag') {
+                if (!is_string($optionValue) || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $optionValue) !== 1) {
+                    self::htmlOutputError($messages, $key, 'tag', sprintf('htmlOutput.%s must be an HTML tag name.', $key));
+                    continue;
+                }
+
+                $texy->htmlOutput->$key = $optionValue;
+                continue;
+            }
+
+            if (in_array($key, [
+                'emoticonClass',
+                'figureClass',
+                'imageBaseUrl',
+                'linkBaseUrl',
+            ], true)) {
+                if ($optionValue !== null && !is_string($optionValue)) {
+                    self::htmlOutputError($messages, $key, 'nullable_string', sprintf('htmlOutput.%s must be a string or null.', $key));
+                    continue;
+                }
+
+                $texy->htmlOutput->$key = $optionValue;
+                continue;
+            }
+
+            if ($key === 'phraseTags') {
+                $tags = self::validatePhraseTags($optionValue, $messages);
+
+                if ($tags !== null) {
+                    $texy->htmlOutput->phraseTags = $tags;
+                }
+
+                continue;
+            }
+
+            // Třídové mapy: textAlignClasses, verticalAlignClasses,
+            // floatClasses, horizontalRuleClasses.
+            $knownKeys = match ($key) {
+                'textAlignClasses' => ['left', 'right', 'center', 'justify'],
+                'verticalAlignClasses' => ['top', 'middle', 'bottom'],
+                'floatClasses' => ['left', 'right'],
+                default => null,
+            };
+
+            $map = self::validateStringMap(
+                $optionValue,
+                'htmlOutput.' . $key,
+                'INVALID_HTML_OUTPUT_VALUE',
+                $key,
+                true,
+                $messages,
+                $knownKeys,
+            );
+
+            if ($map !== null) {
+                // Třídové mapy mají v Texy pevný tvar; chybějící klíč
+                // znamená totéž co null (renderer čte přes ?? null).
+                match ($key) {
+                    'textAlignClasses' => $texy->htmlOutput->textAlignClasses = [
+                        'left' => $map['left'] ?? null,
+                        'right' => $map['right'] ?? null,
+                        'center' => $map['center'] ?? null,
+                        'justify' => $map['justify'] ?? null,
+                    ],
+                    'verticalAlignClasses' => $texy->htmlOutput->verticalAlignClasses = [
+                        'top' => $map['top'] ?? null,
+                        'middle' => $map['middle'] ?? null,
+                        'bottom' => $map['bottom'] ?? null,
+                    ],
+                    'floatClasses' => $texy->htmlOutput->floatClasses = [
+                        'left' => $map['left'] ?? null,
+                        'right' => $map['right'] ?? null,
+                    ],
+                    default => $texy->htmlOutput->horizontalRuleClasses = $map,
+                };
+            }
+        }
+    }
+
+    /**
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     */
+    private static function htmlOutputError(
+        array &$messages,
+        string $option,
+        string $reason,
+        string $message,
+    ): void {
+        ConfigMessages::addError(
+            $messages,
+            'INVALID_HTML_OUTPUT_VALUE',
+            $message,
+            ['reason' => $reason, 'option' => $option],
+        );
+    }
+
+    /**
+     * Zvaliduje seznam názvů značek.
+     *
+     * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     *
+     * @return list<string>|null
+     */
+    private static function validateTagList(
+        mixed $value,
+        string $option,
+        array &$messages,
+    ): ?array {
+        if (!is_array($value) || !array_is_list($value)) {
+            self::htmlOutputError($messages, $option, 'list', sprintf('htmlOutput.%s must be a list of tag names.', $option));
+
+            return null;
+        }
+
+        $result = [];
+
+        foreach ($value as $item) {
+            if (!is_string($item) || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $item) !== 1) {
+                self::htmlOutputError($messages, $option, 'tag', sprintf('htmlOutput.%s must contain only HTML tag names.', $option));
+
+                return null;
+            }
+
+            $result[] = $item;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Zvaliduje mapu phraseTags: známý klíč fráze → název značky.
+     *
+     * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     *
+     * @return array<string, string>|null
+     */
+    private static function validatePhraseTags(
+        mixed $value,
+        array &$messages,
+    ): ?array {
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            self::htmlOutputError($messages, 'phraseTags', 'map', 'htmlOutput.phraseTags must be an object.');
+
+            return null;
+        }
+
+        $knownKeys = [
+            'strong',
+            'emphasis',
+            'strong-emphasis',
+            'inserted',
+            'deleted',
+            'superscript',
+            'subscript',
+            'span',
+            'abbreviation',
+            'quote',
+            'code',
+        ];
+
+        $result = [];
+
+        foreach ($value as $phrase => $tag) {
+            if (!is_string($phrase) || !in_array($phrase, $knownKeys, true)) {
+                ConfigMessages::addWarning(
+                    $messages,
+                    'UNKNOWN_HTML_OUTPUT_OPTION',
+                    sprintf('Unknown htmlOutput.phraseTags key "%s" was ignored.', (string) $phrase),
+                    ['option' => 'phraseTags.' . (string) $phrase],
+                );
+
+                continue;
+            }
+
+            if (!is_string($tag) || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1) {
+                self::htmlOutputError(
+                    $messages,
+                    'phraseTags',
+                    'tag',
+                    sprintf('htmlOutput.phraseTags.%s must be an HTML tag name.', $phrase),
+                );
+
+                return null;
+            }
+
+            $result[$phrase] = $tag;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Zvaliduje mapu řetězec → řetězec (případně null).
+     *
+     * Neplatná položka znamená chybu a celá mapa se neaplikuje, aby
+     * nevznikl napůl převzatý stav. Neznámý klíč z $knownKeys se jen
+     * varovně ignoruje.
+     *
+     * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     * @param list<string>|null $knownKeys
+     *
+     * @return array<string, ?string>|null
+     */
+    private static function validateStringMap(
+        mixed $value,
+        string $path,
+        string $errorCode,
+        string $option,
+        bool $nullable,
+        array &$messages,
+        ?array $knownKeys = null,
+    ): ?array {
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            ConfigMessages::addError(
+                $messages,
+                $errorCode,
+                sprintf('%s must be an object.', $path),
+                ['reason' => 'map', 'option' => $option],
+            );
+
+            return null;
+        }
+
+        $result = [];
+
+        foreach ($value as $mapKey => $mapValue) {
+            // Číselný klíč z JSON objektu se v PHP poli změní na int;
+            // pro mapy je to pořád tentýž klíč.
+            $mapKey = (string) $mapKey;
+
+            if ($knownKeys !== null && !in_array($mapKey, $knownKeys, true)) {
+                ConfigMessages::addWarning(
+                    $messages,
+                    'UNKNOWN_HTML_OUTPUT_OPTION',
+                    sprintf('Unknown %s key "%s" was ignored.', $path, $mapKey),
+                    ['option' => $option . '.' . $mapKey],
+                );
+
+                continue;
+            }
+
+            if ($mapKey === '' || (!is_string($mapValue) && !($nullable && $mapValue === null))) {
+                ConfigMessages::addError(
+                    $messages,
+                    $errorCode,
+                    sprintf(
+                        '%s must map non-empty strings to %s.',
+                        $path,
+                        $nullable ? 'strings or null' : 'strings',
+                    ),
+                    ['reason' => 'map', 'option' => $option],
+                );
+
+                return null;
+            }
+
+            $result[$mapKey] = $mapValue;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Zvaliduje mapu locales: locale → {quotes: 4 řetězce, oneLetterWords?}.
+     *
+     * @param mixed $value
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     *
+     * @return array<string, array{quotes: list<string>, oneLetterWords?: string}>|null
+     */
+    private static function validateLocales(
+        mixed $value,
+        array &$messages,
+    ): ?array {
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            ConfigMessages::addError(
+                $messages,
+                'INVALID_TEXY_CONFIG_VALUE',
+                'config.locales must be an object.',
+                ['reason' => 'locales', 'option' => 'locales'],
+            );
+
+            return null;
+        }
+
+        $result = [];
+
+        foreach ($value as $locale => $definition) {
+            if (
+                !is_string($locale)
+                || $locale === ''
+                || !is_array($definition)
+                || (array_is_list($definition) && $definition !== [])
+            ) {
+                self::localesError($messages);
+
+                return null;
+            }
+
+            foreach (array_keys($definition) as $definitionKey) {
+                if (!in_array($definitionKey, ['quotes', 'oneLetterWords'], true)) {
+                    ConfigMessages::addWarning(
+                        $messages,
+                        'UNKNOWN_TEXY_CONFIG_OPTION',
+                        sprintf(
+                            'Unknown config.locales.%s option "%s" was ignored.',
+                            $locale,
+                            (string) $definitionKey,
+                        ),
+                        ['option' => 'locales.' . $locale . '.' . (string) $definitionKey],
+                    );
+
+                    unset($definition[$definitionKey]);
+                }
+            }
+
+            $quotes = $definition['quotes'] ?? null;
+
+            if (!is_array($quotes) || !array_is_list($quotes) || count($quotes) !== 4) {
+                self::localesError($messages);
+
+                return null;
+            }
+
+            $quoteList = [];
+
+            foreach ($quotes as $quote) {
+                if (!is_string($quote)) {
+                    self::localesError($messages);
+
+                    return null;
+                }
+
+                $quoteList[] = $quote;
+            }
+
+            $entry = ['quotes' => $quoteList];
+
+            if (array_key_exists('oneLetterWords', $definition)) {
+                if (!is_string($definition['oneLetterWords'])) {
+                    self::localesError($messages);
+
+                    return null;
+                }
+
+                $entry['oneLetterWords'] = $definition['oneLetterWords'];
+            }
+
+            $result[$locale] = $entry;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     */
+    private static function localesError(array &$messages): void
+    {
+        ConfigMessages::addError(
+            $messages,
+            'INVALID_TEXY_CONFIG_VALUE',
+            'config.locales must map locale names to objects with a list of four quotes and optional oneLetterWords.',
+            ['reason' => 'locales', 'option' => 'locales'],
+        );
     }
 
     /**

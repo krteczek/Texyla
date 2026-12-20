@@ -1,6 +1,8 @@
 # Bezpečnost
 
-Texyla je editor a náhled pro Texy 4. **Není bezpečnostní filtr** — bezpečné zpracování HTML zajišťuje Texy a jeho Safe Mode. Texyla jen zprostředkovává konfiguraci a zobrazuje výsledek.
+Texyla je editor a náhled pro základní nativní syntaxi Texy! 4. **Není bezpečnostní filtr** — bezpečné zpracování HTML zajišťuje Texy a jeho HTML politika. Texyla jen zprostředkovává konfiguraci a zobrazuje výsledek. Vlastní rozšíření a callbacky hostitelské aplikace nepodporuje (viz [Konfigurace](configuration.md)).
+
+Do databáze se ukládá zdrojový text a HTML z něj generuje aplikace při renderu. Bezpečnost uložení a publikování je starost aplikace; endpoint slouží k náhledu a negarantuje bezpečnost uloženého ani publikovaného HTML.
 
 ## Rozdělení odpovědností
 
@@ -16,13 +18,14 @@ Texyla je editor a náhled pro Texy 4. **Není bezpečnostní filtr** — bezpe�
 
 ## Bezpečnostní konfigurace
 
-Endpoint používá tyto konstanty. **Všechny tři jsou povinné** a musí být definované před použitím:
+Endpoint používá tyto konstanty. **Obě jsou povinné** a musí být definované před použitím:
 
 | Konstanta | Typ a rozsah | Význam |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= hodnota < PHP_INT_MAX` | Max. velikost celého HTTP těla v bajtech. |
-| `TEXYLA_MAX_INPUT_LENGTH` | `int`, `hodnota >= 1` | Max. délka textu v Unicode code pointech (ne grafémech). |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= hodnota < PHP_INT_MAX` | Max. velikost celého HTTP těla v bajtech. Vygenerovaný endpoint definuje 160 KiB = 163840 B. Jediný limit velikosti; samostatný limit délky textu neexistuje. |
 | `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat chyby přes `error_log()`. |
+
+Dřívější `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nevyžaduje ani nečte a kód `INPUT_TOO_LARGE` už nevzniká; starší vygenerovaný endpoint s její definicí funguje dál a definici lze odstranit.
 
 Chybějící konstanta, špatný typ nebo hodnota mimo rozsah znamenají HTTP 500. To je záměr — bezpečnostní politika se nikdy nesmí tiše změnit na jinou. Selhání načtení bezpečnostní konfigurace se loguje **vždy**, i když je `TEXYLA_LOG_ERRORS` `false` nebo vůbec není definované.
 
@@ -31,14 +34,15 @@ Konstanty se kontrolují jako první, ještě před metodou a Content-Type: chyb
 **Příklad definice** (v `texyla-endpoint.php` nebo vstupním skriptu):
 
 ```php
-define('TEXYLA_MAX_INPUT_LENGTH', 65536);
-define('TEXYLA_MAX_REQUEST_SIZE', 1048576);
+define('TEXYLA_MAX_REQUEST_SIZE', 163840);
 define('TEXYLA_LOG_ERRORS', false);
 ```
 
 ## Serverový strop
 
-Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Server ale musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve stejném tvaru, jako má konfigurace instance.
+Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Konfiguraci určuje aplikace přes svou instanci Texy a přenáší se přes textareu; klient ji ale může pozměnit, takže server musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve tvaru části konfigurace instance. Konfigurace aplikace a strop jsou oddělené věci – první říká, jak má náhled vypadat, druhý, co je na serveru přípustné (viz [Konfigurace](configuration.md)).
+
+Strop se kompletním přenosem konfigurace **nerozšiřuje**: smí obsahovat jen `allowedSyntax`, `config` a `htmlPolicy`, a z `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`, `emoticons`) ani bloky `urlPolicy` a `htmlOutput` ve stropu nejsou přípustné – jejich přítomnost je neplatný strop (HTTP 500) – a strop je nijak neomezuje. Nová pole nejsou bezpečnostní hranice a neexistuje pro ně vynucovací mechanismus; slouží věrnosti náhledu. Bezpečnostní hranicí zůstává strop nad syntaxí, původní částí `config` a HTML politikou.
 
 Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`. Není to kaskáda, která by zkoušela všechny zdroje: použije se **jeden** adresář aplikace — buď `$configDir` předaný jako argument, nebo, jen když je argument `null`, adresář z konstanty `TEXYLA_CONFIG_DIR`. Prázdný řetězec `''` jako `$configDir` konstantu potlačí a žádný adresář aplikace se nepoužije. `Endpoint` argument nepředává, takže pro `new Endpoint()` rozhoduje konstanta.
 
@@ -89,7 +93,7 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop. Povolené jsou b�
 - Strop může jen **zúžit**, nikdy rozšířit (průnik, ne sloučení).
 - Co strop nezmíní, zůstává na klientovi.
 - Klíč `allowedSyntax` nebo `htmlPolicy`, který klient vůbec neposlal, se stropem nedoplňuje; stejně tak se nedoplňují chybějící podklíče `htmlPolicy`.
-- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně.
+- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně. Platí jen pro osm klíčů stropu; ostatní klíče `config` a bloky `urlPolicy`/`htmlOutput` zůstávají na klientovi a validují se jen strukturálně.
 - Omezení se hlásí varováním, ale ne každé: `SERVER_RESTRICTED_SYNTAX` vznikne za každou odebranou syntaxi a `SERVER_RESTRICTED_HTML_POLICY` za každý skutečně zúžený podklíč, zatímco `SERVER_FORCED_CONFIG` jen tehdy, když klient klíč poslal a jeho hodnota se lišila. Vynechaný blok nebo klíč se vynutí tiše, bez varování.
 - Neplatný strop je chyba nasazení: `InvalidArgumentException` → HTTP 500.
 
@@ -120,6 +124,8 @@ Bezpečnost HTML výstupu zajišťuje **Texy** prostřednictvím `htmlPolicy`. T
 **Doporučený výchozí stav:** `allowedTags: false`, `allowedClasses: false`, `allowedStyles: false` (žádné HTML). Dodávaný strop to tak už má nastavené.
 
 **Pozn.:** Pokud hostitel povolí `allowedTags: true`, povolí **všechny** HTML tagy (včetně `<script>`). To je **nebezpečné** — hostitel by měl explicitně uvést povolené tagy.
+
+Totéž platí pro `urlPolicy`: vzory schémat určuje konfigurace aplikace a strop je nemůže vynutit. Klient může endpointu poslat `linkPattern: null` (bez omezení) i tehdy, když aplikace v textaree poslala vzor přísný. `urlPolicy` proto není bezpečnostní hranice endpointu; tou je strop nad `allowedSyntax` a `htmlPolicy`. Vzor se validuje jen strukturálně (nejvýše 1024 bajtů, kompilovatelný), protože se spouští na serveru na každou URL.
 
 ## Ochrana proti XSS
 
@@ -156,10 +162,11 @@ Bezpečnostní konstanty se přitom kontrolují ještě před obojím (viz výš
 
 ## Omezení vstupu
 
-Endpoint používá dva nezávislé limity:
+Endpoint má jediný limit velikosti:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — max. velikost celého HTTP těla v bajtech.
-- `TEXYLA_MAX_INPUT_LENGTH` — max. délka textu v Unicode code pointech (ne grafémech; například emoji složené z více code pointů se počítá za víc znaků).
+- `TEXYLA_MAX_REQUEST_SIZE` — max. velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace. Vygenerovaný endpoint definuje 160 KiB = 163840 B.
+
+Samostatný limit délky textu neexistuje a `TEXYLA_MAX_INPUT_LENGTH` se nepoužívá. Limit pro uživatele – velikost databázového pole aplikace – patří na textareu (`data-texyla-max-bytes`) pro počítadlo bajtů v editoru; počítadlo jen varuje, do endpointu se limit neposílá a endpoint ho nevynucuje. Jedno místo nastavení je textarea: nese konfiguraci z Texy i případný limit bajtů.
 
 **Pozn.:** Čtení vstupu je omezené — `PhpInputStream::read()` čte jen `maxRequestSize + 1` bajtů. Pokud je vstup větší, Endpoint vrátí `413` bez načtení celého těla.
 
@@ -173,7 +180,7 @@ Endpoint používá dva nezávislé limity:
 
 ## Doporučení pro nasazení
 
-1. **Definujte bezpečnostní konstanty** v `texyla-endpoint.php` (nebo vstupním skriptu).
+1. **Definujte bezpečnostní konstanty** v `texyla-endpoint.php` (nebo vstupním skriptu) – vygenerovaný endpoint už obsahuje výchozí limit těla 163840 B. Po aktualizaci knihovny spusťte `publish`, aby JavaScript a endpoint zůstaly na stejné verzi kontraktu; upravený endpoint se nepřepíše, nová verze vznikne jako `*.new` a musíte ji sloučit.
 2. **Definujte serverový strop** v `texyla-security.json` (nebo přes `TEXYLA_CONFIG_DIR`).
 3. **Zajistěte autentizaci a CSRF** na úrovni aplikace.
 4. **Omezte rate limiting** na úrovni webserveru nebo aplikace.
@@ -188,11 +195,11 @@ Následující body byly auditovány a jsou vyřešeny:
 
 | # | Oblast | Stav |
 |---|---|---|
-| 1 | Omezení délky vstupního textu (`maxInputLength`) | ✅ Vyřešeno — text se nezkracuje, požadavek se odmítne. |
+| 1 | Omezení velikosti vstupu | ✅ Vyřešeno — jediný limit těla požadavku (`TEXYLA_MAX_REQUEST_SIZE`, výchozí 163840 B); text se nezkracuje, požadavek se odmítne. Samostatný limit délky textu byl zrušen. |
 | 2 | Logování chyb (`error_log()`, prefix, vypnutí) | ✅ Vyřešeno. |
 | 3 | HTML policy pro jednotlivé editory | ✅ Vyřešeno — konfigurace je součástí requestu. |
 | 4 | Struktura zpráv v JSON (`messages.error`, `messages.warning`) | ✅ Vyřešeno. |
-| 5 | Omezení velikosti HTTP požadavku (`maxRequestSize`) | ✅ Vyřešeno — čtení je omezené. |
+| 5 | Omezení velikosti HTTP požadavku (`maxRequestSize`) | ✅ Vyřešeno — čtení je omezené a limit kryje text i konfiguraci. |
 | 6 | Opakované odesílání náhledu (deaktivace tlačítka) | ✅ Vyřešeno — JS deaktivuje tlačítko během požadavku. |
 | 7 | DoS / DDoS (rozdělení odpovědností) | ✅ Vyřešeno — viz tabulka výše. |
 | 8 | HTTP statusy a odpovědi Endpointu | ✅ Vyřešeno — viz `json-contract.md`. |

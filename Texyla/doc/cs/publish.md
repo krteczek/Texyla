@@ -20,7 +20,7 @@ public/texyla/
 └── .texyla-manifest.json     otisky souborů (pro bezpečné aktualizace)
 ```
 
-Endpoint se vygeneruje se správnou cestou k `vendor/autoload.php` podle toho, kam publikujete. Limity vstupu a nastavení stropu (`TEXYLA_*`) si v něm upravíte přímo. Publikovaná kopie `texyla.js` nemá na konci komentář `//# sourceMappingURL=…`, protože source mapa se nepublikuje.
+Endpoint se vygeneruje se správnou cestou k `vendor/autoload.php` podle toho, kam publikujete, a s výchozím limitem těla požadavku 160 KiB = 163840 B (`TEXYLA_MAX_REQUEST_SIZE`). Limit a nastavení stropu (`TEXYLA_*`) si v něm upravíte přímo. Dřívější konstanta `TEXYLA_MAX_INPUT_LENGTH` se už negeneruje ani nepoužívá; ve starším upraveném endpointu ji můžete odstranit, její definice ale ničemu nevadí. Publikovaná kopie `texyla.js` nemá na konci komentář `//# sourceMappingURL=…`, protože source mapa se nepublikuje.
 
 V šabloně editoru pak uvedete:
 
@@ -131,7 +131,7 @@ Cíl leží ve webrootu, takže manifest `.texyla-manifest.json` i zbytky `*.new
 
 ## Aktualizace a verzování
 
-Po každé aktualizaci knihovny spusťte `publish` znovu, aby JavaScript, endpoint a PHP zůstaly ve stejné verzi. Zautomatizujete to v `composer.json` aplikace — přidejte příkaz včetně všech voleb jak do `post-install-cmd` (čerstvá instalace, CI, deploy), tak do `post-update-cmd`:
+Po každé aktualizaci knihovny spusťte `publish` znovu, aby JavaScript, endpoint a PHP zůstaly ve stejné verzi. Publish aktualizuje JavaScript i endpoint spolu, což je nutné i kvůli verzi JSON kontraktu: starý JS pošle verzi 1, kterou nový endpoint odmítne, a nový JS verzi 2, kterou odmítne starý endpoint. Upravený endpoint publish nepřepíše – novou verzi uloží vedle jako `texyla-endpoint.php.new` a musíte ji sloučit ručně, jinak náhled po aktualizaci přestane fungovat. Zautomatizujete to v `composer.json` aplikace — přidejte příkaz včetně všech voleb jak do `post-install-cmd` (čerstvá instalace, CI, deploy), tak do `post-update-cmd`:
 
 ```json
 "scripts": {

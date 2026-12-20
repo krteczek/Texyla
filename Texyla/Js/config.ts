@@ -1,8 +1,11 @@
 
 import type {
   TexylaConfigPayload,
+  TexylaHtmlOutput,
   TexylaHtmlPolicy,
+  TexylaLocaleDefinition,
   TexylaTexyConfig,
+  TexylaUrlPolicy,
   TexylaWarning,
 } from './types.js';
 import { getValidSyntaxKeys } from './syntax-registry.js';
@@ -39,7 +42,14 @@ export function readConfigFromTextarea(
 
   assertRequiredKeys(
     parsed,
-    ['allowedSyntax', 'warnings', 'config', 'htmlPolicy'],
+    [
+      'allowedSyntax',
+      'warnings',
+      'config',
+      'htmlPolicy',
+      'urlPolicy',
+      'htmlOutput',
+    ],
     'data-texyla-config',
   );
 
@@ -47,6 +57,8 @@ export function readConfigFromTextarea(
   const warnings = parseWarnings(parsed.warnings);
   const config = parseConfig(parsed.config);
   const htmlPolicy = parseHtmlPolicy(parsed.htmlPolicy);
+  const urlPolicy = parseUrlPolicy(parsed.urlPolicy);
+  const htmlOutput = parseHtmlOutput(parsed.htmlOutput);
   const toolbar = parseToolbar(textarea);
 
   return {
@@ -54,6 +66,8 @@ export function readConfigFromTextarea(
     warnings,
     config,
     htmlPolicy,
+    urlPolicy,
+    htmlOutput,
     ...(toolbar === undefined ? {} : { toolbar }),
   };
 }
@@ -188,64 +202,347 @@ function parseConfig(value: unknown): TexylaTexyConfig {
   assertRequiredKeys(
     value,
     [
-      'locale',
       'typography',
+      'locale',
+      'locales',
       'hyphenation',
       'hyphenationWordLimit',
       'headingTop',
       'headingIds',
       'headingIdPrefix',
+      'headingBalancing',
+      'headingMoreMeansHigher',
       'mergeLines',
+      'emoticons',
     ],
     'config',
   );
 
-  if (typeof value.locale !== 'string') {
-    throw new Error('Texyla: config.locale musí být řetězec.');
-  }
+  const typography = parseBoolean(value.typography, 'config.typography');
+  const locale = parseString(value.locale, 'config.locale');
+  const locales = parseLocales(value.locales);
+  const hyphenation = parseBoolean(value.hyphenation, 'config.hyphenation');
+  const hyphenationWordLimit = parseInteger(
+    value.hyphenationWordLimit,
+    'config.hyphenationWordLimit',
+  );
+  const headingTop = parseInteger(value.headingTop, 'config.headingTop');
+  const headingIds = parseBoolean(value.headingIds, 'config.headingIds');
+  const headingIdPrefix = parseString(
+    value.headingIdPrefix,
+    'config.headingIdPrefix',
+  );
 
-  if (typeof value.typography !== 'boolean') {
-    throw new Error('Texyla: config.typography musí být boolean.');
-  }
-
-  if (typeof value.hyphenation !== 'boolean') {
-    throw new Error('Texyla: config.hyphenation musí být boolean.');
-  }
-
-  if (!isSafeInteger(value.hyphenationWordLimit)) {
+  if (
+    value.headingBalancing !== 'dynamic' &&
+    value.headingBalancing !== 'fixed'
+  ) {
     throw new Error(
-      'Texyla: config.hyphenationWordLimit musí být bezpečné celé číslo.',
+      'Texyla: config.headingBalancing musí být "dynamic" nebo "fixed".',
     );
   }
 
-  if (!isSafeInteger(value.headingTop)) {
-    throw new Error(
-      'Texyla: config.headingTop musí být bezpečné celé číslo.',
-    );
-  }
-
-  if (typeof value.headingIds !== 'boolean') {
-    throw new Error('Texyla: config.headingIds musí být boolean.');
-  }
-
-  if (typeof value.headingIdPrefix !== 'string') {
-    throw new Error('Texyla: config.headingIdPrefix musí být řetězec.');
-  }
-
-  if (typeof value.mergeLines !== 'boolean') {
-    throw new Error('Texyla: config.mergeLines musí být boolean.');
-  }
+  const headingMoreMeansHigher = parseBoolean(
+    value.headingMoreMeansHigher,
+    'config.headingMoreMeansHigher',
+  );
+  const mergeLines = parseBoolean(value.mergeLines, 'config.mergeLines');
+  const emoticons = parseStringMap(value.emoticons, 'config.emoticons', false);
 
   return {
-    locale: value.locale,
-    typography: value.typography,
-    hyphenation: value.hyphenation,
-    hyphenationWordLimit: value.hyphenationWordLimit,
-    headingTop: value.headingTop,
-    headingIds: value.headingIds,
-    headingIdPrefix: value.headingIdPrefix,
-    mergeLines: value.mergeLines,
+    typography,
+    locale,
+    locales,
+    hyphenation,
+    hyphenationWordLimit,
+    headingTop,
+    headingIds,
+    headingIdPrefix,
+    headingBalancing: value.headingBalancing,
+    headingMoreMeansHigher,
+    mergeLines,
+    emoticons,
   };
+}
+
+/**
+ * Zvaliduje mapu locales: locale → {quotes: 4 řetězce, oneLetterWords?}.
+ * Prázdné pole představuje prázdnou mapu (PHP serializace).
+ */
+function parseLocales(
+  value: unknown,
+): Record<string, TexylaLocaleDefinition> {
+  const map = parseMapObject(value, 'config.locales');
+  const result: Record<string, TexylaLocaleDefinition> = {};
+
+  for (const [locale, definition] of Object.entries(map)) {
+    if (locale.length === 0 || !isObject(definition)) {
+      throw new Error(
+        'Texyla: config.locales musí mapovat názvy locale na objekty.',
+      );
+    }
+
+    assertRequiredKeys(definition, ['quotes'], `config.locales.${locale}`);
+
+    const quotes = definition.quotes;
+
+    if (
+      !Array.isArray(quotes) ||
+      quotes.length !== 4 ||
+      quotes.some((quote) => typeof quote !== 'string')
+    ) {
+      throw new Error(
+        `Texyla: config.locales.${locale}.quotes musí být seznam čtyř řetězců.`,
+      );
+    }
+
+    const entry: TexylaLocaleDefinition = {
+      quotes: quotes as [string, string, string, string],
+    };
+
+    if (definition.oneLetterWords !== undefined) {
+      entry.oneLetterWords = parseString(
+        definition.oneLetterWords,
+        `config.locales.${locale}.oneLetterWords`,
+      );
+    }
+
+    result[locale] = entry;
+  }
+
+  return result;
+}
+
+/**
+ * Zvaliduje blok urlPolicy. Vzory se tu nekompilují – to je práce
+ * serveru, který je spouští.
+ */
+function parseUrlPolicy(value: unknown): TexylaUrlPolicy {
+  if (!isObject(value)) {
+    throw new Error('Texyla: urlPolicy musí být objekt.');
+  }
+
+  assertRequiredKeys(value, ['linkPattern', 'imagePattern'], 'urlPolicy');
+
+  return {
+    linkPattern: parseNullableString(
+      value.linkPattern,
+      'urlPolicy.linkPattern',
+    ),
+    imagePattern: parseNullableString(
+      value.imagePattern,
+      'urlPolicy.imagePattern',
+    ),
+  };
+}
+
+const TAG_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9-]*$/;
+
+/**
+ * Zvaliduje blok htmlOutput včetně tvaru názvů značek.
+ */
+function parseHtmlOutput(value: unknown): TexylaHtmlOutput {
+  if (!isObject(value)) {
+    throw new Error('Texyla: htmlOutput musí být objekt.');
+  }
+
+  assertRequiredKeys(
+    value,
+    [
+      'indent',
+      'preserveSpaces',
+      'baseIndent',
+      'lineWrap',
+      'textAlignClasses',
+      'verticalAlignClasses',
+      'floatClasses',
+      'obfuscateEmail',
+      'imageParagraphTag',
+      'shortenUrls',
+      'emoticonClass',
+      'figureTag',
+      'figureClass',
+      'horizontalRuleClasses',
+      'passHtmlComments',
+      'imageBaseUrl',
+      'linkNoFollow',
+      'linkBaseUrl',
+      'phraseTags',
+    ],
+    'htmlOutput',
+  );
+
+  return {
+    indent: parseBoolean(value.indent, 'htmlOutput.indent'),
+    preserveSpaces: parseTagList(
+      value.preserveSpaces,
+      'htmlOutput.preserveSpaces',
+    ),
+    baseIndent: parseInteger(value.baseIndent, 'htmlOutput.baseIndent'),
+    lineWrap: parseInteger(value.lineWrap, 'htmlOutput.lineWrap'),
+    textAlignClasses: parseStringMap(
+      value.textAlignClasses,
+      'htmlOutput.textAlignClasses',
+      true,
+    ),
+    verticalAlignClasses: parseStringMap(
+      value.verticalAlignClasses,
+      'htmlOutput.verticalAlignClasses',
+      true,
+    ),
+    floatClasses: parseStringMap(
+      value.floatClasses,
+      'htmlOutput.floatClasses',
+      true,
+    ),
+    obfuscateEmail: parseBoolean(
+      value.obfuscateEmail,
+      'htmlOutput.obfuscateEmail',
+    ),
+    imageParagraphTag: parseTagName(
+      value.imageParagraphTag,
+      'htmlOutput.imageParagraphTag',
+    ),
+    shortenUrls: parseBoolean(value.shortenUrls, 'htmlOutput.shortenUrls'),
+    emoticonClass: parseNullableString(
+      value.emoticonClass,
+      'htmlOutput.emoticonClass',
+    ),
+    figureTag: parseTagName(value.figureTag, 'htmlOutput.figureTag'),
+    figureClass: parseNullableString(
+      value.figureClass,
+      'htmlOutput.figureClass',
+    ),
+    horizontalRuleClasses: parseStringMap(
+      value.horizontalRuleClasses,
+      'htmlOutput.horizontalRuleClasses',
+      true,
+    ),
+    passHtmlComments: parseBoolean(
+      value.passHtmlComments,
+      'htmlOutput.passHtmlComments',
+    ),
+    imageBaseUrl: parseNullableString(
+      value.imageBaseUrl,
+      'htmlOutput.imageBaseUrl',
+    ),
+    linkNoFollow: parseBoolean(value.linkNoFollow, 'htmlOutput.linkNoFollow'),
+    linkBaseUrl: parseNullableString(
+      value.linkBaseUrl,
+      'htmlOutput.linkBaseUrl',
+    ),
+    phraseTags: parsePhraseTags(value.phraseTags),
+  };
+}
+
+function parsePhraseTags(value: unknown): Record<string, string> {
+  const map = parseMapObject(value, 'htmlOutput.phraseTags');
+  const result: Record<string, string> = {};
+
+  for (const [phrase, tag] of Object.entries(map)) {
+    result[phrase] = parseTagName(tag, `htmlOutput.phraseTags.${phrase}`);
+  }
+
+  return result;
+}
+
+function parseTagList(value: unknown, path: string): string[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`Texyla: ${path} musí být seznam názvů značek.`);
+  }
+
+  return value.map((item, index) => parseTagName(item, `${path}[${index}]`));
+}
+
+function parseTagName(value: unknown, path: string): string {
+  if (typeof value !== 'string' || !TAG_NAME_PATTERN.test(value)) {
+    throw new Error(`Texyla: ${path} musí být název HTML značky.`);
+  }
+
+  return value;
+}
+
+/**
+ * Zvaliduje mapu řetězec → řetězec (případně null).
+ * Prázdné pole představuje prázdnou mapu (PHP serializace).
+ */
+function parseStringMap(
+  value: unknown,
+  path: string,
+  nullable: false,
+): Record<string, string>;
+function parseStringMap(
+  value: unknown,
+  path: string,
+  nullable: true,
+): Record<string, string | null>;
+function parseStringMap(
+  value: unknown,
+  path: string,
+  nullable: boolean,
+): Record<string, string | null> {
+  const map = parseMapObject(value, path);
+  const result: Record<string, string | null> = {};
+
+  for (const [key, item] of Object.entries(map)) {
+    if (key.length === 0) {
+      throw new Error(`Texyla: ${path} obsahuje prázdný klíč.`);
+    }
+
+    result[key] = nullable
+      ? parseNullableString(item, `${path}.${key}`)
+      : parseString(item, `${path}.${key}`);
+  }
+
+  return result;
+}
+
+/** Objekt mapy; prázdné pole z PHP serializace znamená prázdnou mapu. */
+function parseMapObject(
+  value: unknown,
+  path: string,
+): Record<string, unknown> {
+  if (Array.isArray(value) && value.length === 0) {
+    return {};
+  }
+
+  if (!isObject(value)) {
+    throw new Error(`Texyla: ${path} musí být objekt.`);
+  }
+
+  return value;
+}
+
+function parseBoolean(value: unknown, path: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw new Error(`Texyla: ${path} musí být boolean.`);
+  }
+
+  return value;
+}
+
+function parseString(value: unknown, path: string): string {
+  if (typeof value !== 'string') {
+    throw new Error(`Texyla: ${path} musí být řetězec.`);
+  }
+
+  return value;
+}
+
+function parseNullableString(value: unknown, path: string): string | null {
+  if (value !== null && typeof value !== 'string') {
+    throw new Error(`Texyla: ${path} musí být řetězec nebo null.`);
+  }
+
+  return value;
+}
+
+function parseInteger(value: unknown, path: string): number {
+  if (!isSafeInteger(value)) {
+    throw new Error(`Texyla: ${path} musí být bezpečné celé číslo.`);
+  }
+
+  return value;
 }
 
 /**

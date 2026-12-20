@@ -14,7 +14,7 @@ final class SecurityConfigurationTest extends TestCase
         $config = SecurityConfiguration::fromConstants();
 
         self::assertSame(TEXYLA_MAX_REQUEST_SIZE, $config->getMaxRequestSize());
-        self::assertSame(TEXYLA_MAX_INPUT_LENGTH, $config->getMaxInputLength());
+        self::assertSame(163840, $config->getMaxRequestSize());
         self::assertSame(TEXYLA_LOG_ERRORS, $config->shouldLogErrors());
     }
 }

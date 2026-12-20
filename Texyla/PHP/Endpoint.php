@@ -14,7 +14,7 @@ use Texyla\Http\ResponseEmitter;
 
 final class Endpoint
 {
-    private const CONTRACT_VERSION = 1;
+    private const CONTRACT_VERSION = 2;
 
     /**
      * @param array<string, mixed>|null $serverConfig
@@ -65,13 +65,9 @@ final class Endpoint
                 return;
             }
 
-            // 4. Parsování requestu.
+            // 4. Parsování requestu. Samostatný limit délky textu není:
+            // velikost celého těla hlídá krok 3.
             $request = $this->parseRequest($raw);
-
-            if ($this->getCharacterLength($request->text) > $securityConfig->getMaxInputLength()) {
-                $this->emitError(413, 'INPUT_TOO_LARGE', 'Input text exceeds the allowed length.', $messages);
-                return;
-            }
 
             // 5. Renderování (s explicitním serverConfig).
             $html = $this->renderWithMessages(
@@ -161,15 +157,6 @@ final class Endpoint
         } catch (\Texy\Exception $e) {
             throw new EndpointException('TEXY_ERROR', 'Text processing failed.', $e->getMessage());
         }
-    }
-
-    private function getCharacterLength(string $text): int
-    {
-        $length = preg_match_all('/./us', $text);
-        if ($length === false) {
-            throw new \RuntimeException('Unable to determine input text length.');
-        }
-        return $length;
     }
 
     private function logError(\Throwable $error, ?SecurityConfiguration $securityConfig): void

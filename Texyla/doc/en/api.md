@@ -14,7 +14,7 @@ $editor = Texyla\editor();
 
 Prepares HTML attributes for `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null, ?int $maxBytes = null): array<string, string>`
 
 Returns a map of HTML attribute → value. The values are escaped for the HTML attribute context.
 
@@ -51,8 +51,9 @@ Usage in a template:
 | `$language` | `?string` | Editor UI language: any 2–3 letter code (e.g. `cs`, `en`), trimmed and lowercased; `null`, the empty string, and whitespace only omit the attribute and the library default is used. Any other shape throws `InvalidArgumentException` |
 | `$languageSwitch` | `bool` | Show a language switch button in the toolbar (only `true` adds the attribute) |
 | `$toolbar` | `?array` | Optional toolbar map from the published `toolbar.json`; `null` omits the attribute |
+| `$maxBytes` | `?int` | The application's database field size in bytes for the editor's byte counter; `null` (the default) shows no counter. A positive integer, otherwise `InvalidArgumentException`. The application passes its field size; the editor counts actual UTF-8 bytes and only warns when the limit is exceeded, enforces nothing, and the limit is not sent to the endpoint (see [Editor](editor.md)). The application may also write the `data-texyla-max-bytes` attribute itself without this parameter. |
 
-**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` and, depending on the parameters, `data-texyla-toolbar`, `data-assets-version`, `data-lang`, `data-lang-switch`.
+**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` and, depending on the parameters, `data-texyla-toolbar`, `data-assets-version`, `data-lang`, `data-lang-switch`, `data-texyla-max-bytes`.
 
 ## `Texyla\Config`
 
@@ -80,16 +81,18 @@ Returns:
             'syntax' => 'blog/mention',
         ],
     ],
-    'config' => ['locale' => 'cs', 'typography' => true, ...],
+    'config' => ['typography' => true, 'locale' => 'cs', 'locales' => [...], 'headingBalancing' => 'dynamic', 'emoticons' => [...], ...],
     'htmlPolicy' => ['allowedTags' => [...], 'allowedClasses' => false, ...],
+    'urlPolicy' => ['linkPattern' => null, 'imagePattern' => null],
+    'htmlOutput' => ['indent' => true, 'lineWrap' => 80, ...],
 ]
 ```
 
-**Note:** `allowedSyntax` contains **only syntaxes from `valid-syntax-keys.json`**. Other enabled syntaxes (user-defined) are moved to `warnings`. Messages are always in English; the client translates them by code and parameters.
+**Note:** `allowedSyntax` contains **only syntaxes from `valid-syntax-keys.json`**. Other enabled syntaxes (user-defined) are moved to `warnings`. Messages are always in English; the client translates them by code and parameters. `config` contains all serializable properties including `locales`, `headingBalancing` (the string `dynamic`/`fixed`), and `emoticons`; `htmlOutput` all of them except `imageBasePath`. Closures and custom syntaxes/passes/renderers are not transferred (see [Configuration](configuration.md)).
 
 ### `apply(Texy $texy, array $config): array`
 
-Applies the configuration to a Texy instance. **Default state: syntaxes and the HTML policy are disabled** (all of `allowedSyntax` is `false`, all of `htmlPolicy` is `false`) and only what is in `$config` is enabled. The `config` block is not reset this way: keys missing from `$config['config']` keep the values from the passed Texy instance (with a reused instance, the values from the previous call).
+Applies the configuration to a Texy instance. **Default state: syntaxes and the HTML policy are disabled** (all of `allowedSyntax` is `false`, all of `htmlPolicy` is `false`) and only what is in `$config` is enabled. The `config`, `urlPolicy`, and `htmlOutput` blocks are not reset this way: keys missing from them keep the values from the passed Texy instance (with a reused instance, the values from the previous call). Validation is structural only; an invalid `urlPolicy` pattern (longer than 1024 bytes or not compilable) is not applied and is reported as an error.
 
 ```php
 $messages = Texyla\Config::apply($texy, $config);
@@ -112,7 +115,7 @@ $messages = Texyla\Config::apply($texy, $config);
 
 ### `constrain(array $requested, array $server): array`
 
-Intersects the client configuration with the server ceiling. The ceiling has the same shape as the instance configuration and can only **narrow** it, never widen it. Its purpose is to let the host application determine what is permissible on its server without Texyla making that decision on its behalf.
+Intersects the client configuration with the server ceiling. The ceiling has the shape of part of the instance configuration – it may contain only `allowedSyntax`, `config`, and `htmlPolicy`, and from `config` only the original eight keys – and can only **narrow** it, never widen it. The `urlPolicy` and `htmlOutput` blocks and the new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`, `emoticons`) are not admissible in the ceiling (an invalid ceiling, `InvalidArgumentException`) and the ceiling does not restrict them in any way; they are not a security boundary. Its purpose is to let the host application determine what is permissible on its server without Texyla making that decision on its behalf.
 
 ```php
 $result = Texyla\Config::constrain($clientConfig, $serverConfig);
@@ -122,7 +125,8 @@ $result = Texyla\Config::constrain($clientConfig, $serverConfig);
 
 **Rules:**
 - `allowedSyntax` — intersection (the client may only have what the server allows). A key the client did not send at all is not added from the ceiling.
-- `config` — the server overrides the client, even if the client omitted the `config` block or sent it invalidly. An invalid shape of the client's `config` block is reported as an `INVALID_TEXY_CONFIG` error in `messages.error`.
+- `config` — the server overrides the client, even if the client omitted the `config` block or sent it invalidly. An invalid shape of the client's `config` block is reported as an `INVALID_TEXY_CONFIG` error in `messages.error`. This applies only to the eight ceiling keys; the other `config` keys stay up to the client.
+- `urlPolicy` and `htmlOutput` — the ceiling does not touch them; they pass as the client sent them and are validated by `apply()`.
 - `htmlPolicy` — intersection per key. A subkey the client did not send is neither added nor warned about.
 
 **Warnings:** Not every restriction is reported. A removed syntax produces a `SERVER_RESTRICTED_SYNTAX` warning and a changed `htmlPolicy` value a `SERVER_RESTRICTED_HTML_POLICY` warning. `SERVER_FORCED_CONFIG`, however, is only produced when the client sent that `config` key and its value differed from the server's; an omitted key or block is enforced silently.
@@ -208,9 +212,8 @@ Processes an **HTTP request** and sends a JSON response. Call it **only from an 
 2. Checks the method (POST) → `405` for any other.
 3. Checks the Content-Type against the `request` value from `endpoint-content-type.json` → `415` for any other.
 4. Reads the input (max `TEXYLA_MAX_REQUEST_SIZE` bytes) → `413` when exceeded.
-5. Parses the JSON → `400` on error.
-6. Checks `text` (max `TEXYLA_MAX_INPUT_LENGTH` characters) → `413` when exceeded.
-7. Renders the text through Texy 4 and sends the JSON response (see `json-contract.md`); a non-empty `messages.error` means HTTP `422`, warnings alone `200`.
+5. Parses the JSON and checks the basic request, including the contract version (2) → `400` on error. There is no separate text-length limit; size is guarded by the body limit only.
+6. Renders the text through Texy 4 and sends the JSON response (see `json-contract.md`); a non-empty `messages.error` means HTTP `422`, warnings alone `200`.
 
 **Note:** `handle()` reads `php://input`, checks `$_SERVER`, and sends headers. **Do not call it from a PHP application** — use `render()` for that.
 
@@ -238,19 +241,20 @@ The PHP files in `Texyla/PHP/` contain only class definitions and no code that w
 
 ## Security configuration
 
-The endpoint uses these constants. **All three are required** and must be defined before `handle()` is used:
+The endpoint uses these constants. **Both are required** and must be defined before `handle()` is used:
 
 | Constant | Type | Meaning |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max size of the whole HTTP body in bytes, `1 <= value < PHP_INT_MAX`. |
-| `TEXYLA_MAX_INPUT_LENGTH` | `int` | Max text length in characters, at least `1`. |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max size of the whole HTTP body in bytes, `1 <= value < PHP_INT_MAX`. The generated endpoint defines 160 KiB = 163840 B. The only size limit; there is no separate text-length limit. |
 | `TEXYLA_LOG_ERRORS` | `bool` | Whether to log internal errors through `error_log()`. |
+
+The former `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read since contract version 2; an older generated endpoint defining it keeps working and the definition can be removed.
 
 **Note:** The constants are checked first, before the method and the Content-Type: a missing or invalid constant (including `TEXYLA_LOG_ERRORS`) means HTTP 500, even for a non-POST request. A failure to load the security configuration is always logged, regardless of `TEXYLA_LOG_ERRORS`; other internal errors are logged only when `TEXYLA_LOG_ERRORS = true`.
 
 ## Server ceiling (optional)
 
-The instance configuration is sent by the client, because the endpoint does not know the host application's context. The server must still be able to determine what is permissible on it. That is what the **server ceiling** is for: an array in the same shape as the instance configuration.
+The instance configuration is sent by the client, because the endpoint does not know the host application's context. The server must still be able to determine what is permissible on it. That is what the **server ceiling** is for: an array in the shape of part of the instance configuration (only `allowedSyntax`, `config`, and `htmlPolicy`). The application configuration is decided by the application through its Texy instance and transferred through the textarea; the ceiling is separate from it and contains neither the new `urlPolicy`/`htmlOutput` blocks nor the new `config` keys (see [Configuration](configuration.md)).
 
 The ceiling is loaded by `Texyla\Config::loadServerConfig(?string $configDir = null)`; the exact rules for file selection, the `{}` vs. `[]` shape, and exceptions are described in the `loadServerConfig()` section above. In short: the application directory is determined either by the argument or by the `TEXYLA_CONFIG_DIR` constant (not by both in sequence); if the file is missing there, the bundled one is used; if it exists and is broken, the endpoint returns HTTP 500 — the security policy must never silently change into a different one.
 
@@ -275,7 +279,7 @@ The file bundled with Texyla contains a sensible default ceiling: common formatt
 - The ceiling can only **narrow**, never widen (intersection, not merge).
 - Whatever the ceiling does not mention stays up to the client.
 - An `allowedSyntax` key or an `htmlPolicy` subkey the client did not send at all is neither added from the ceiling nor warned about.
-- For `config`, the server value overrides the client's and is always enforced, even if the client omitted the `config` block or sent it invalidly.
+- For `config`, the server value overrides the client's and is always enforced, even if the client omitted the `config` block or sent it invalidly. The ceiling may enforce only the original eight `config` keys; `urlPolicy`, `htmlOutput`, and the new `config` keys are invalid in the ceiling.
 - Warnings are produced only for actually removed syntaxes and changed values; enforcing an omitted `config` key is silent (see the `constrain()` section for details).
 - An invalid ceiling is a deployment error: a structural file error is a `RuntimeException`, invalid values an `InvalidArgumentException` from `constrain()` — both mean HTTP 500 in the endpoint.
 
