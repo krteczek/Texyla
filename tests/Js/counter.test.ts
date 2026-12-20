@@ -114,6 +114,16 @@ describe('počítadlo bajtů', () => {
     expect(el?.classList.contains('texyla-byte-counter--over')).toBe(false);
   });
 
+  it('kombinované znaky počítá po bajtech, ne po grafémech', async () => {
+    const Texyla = await loadLibrary();
+    // e (1 B) + U+0301 kombinující čárka (2 B) = 3 B, jeden grafém.
+    Texyla.init(makeTextarea('100', 'e\u0301'));
+
+    const el = counter();
+    expect(el?.dataset.used).toBe('3');
+    expect(el?.dataset.remaining).toBe('97');
+  });
+
   it('překročení limitu varuje, ale neblokuje', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea('5', 'ááá'));
