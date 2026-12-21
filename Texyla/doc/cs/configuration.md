@@ -187,6 +187,8 @@ U `allowedClasses` a `allowedStyles` klient posílá `false`, `true`, nebo sezna
 
 **Pozn.:** Prázdné `allowedTags` znamená „žádné tagy“. Výstup `Config::extract()` ho serializuje jako prázdný objekt `{}`; klientské `[]` se přijme stejně jako `{}`.
 
+Nativní tvary Texy, které kontrakt nepřenáší, `Config::extract()` normalizuje: seznamový prvek (`['strong', 'em', 'a' => ['href']]`) se převede na mapu a klíč `'*'` (globální atributy povolené na každém prvku) se rozpustí do atributů jednotlivých tagů; totéž platí pro `allowedTags` opsané do serverového stropu. Klientský vstup s `'*'` nebo seznamovým tvarem se dál odmítá. Rozpuštění `'*'` je věrné pro tagy uvedené v mapě; modifikátory na generovaných prvcích mimo mapu o globální atributy přijdou.
+
 ## `urlPolicy`
 
 Politika URL schémat (`$texy->urlPolicy`) jako samostatný top-level blok:

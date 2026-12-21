@@ -156,6 +156,11 @@ final class Publisher
         bool $allIcons,
         array $extraIcons,
     ): PublishReport {
+        // Typy existujících cest se ověří ještě při plánování, tedy
+        // před prvním zápisem: adresář na místě souboru (nebo soubor
+        // na místě cíle) jinak --check ohlásí jako „would create“
+        // a publikace skončí částečným stavem.
+        self::assertTargetDirectory($target);
 
         if (is_link($target . '/' . self::MANIFEST)) {
             throw new \RuntimeException(sprintf(
@@ -163,6 +168,8 @@ final class Publisher
                 $target . '/' . self::MANIFEST,
             ));
         }
+
+        self::assertRegularFileOrMissing($target . '/' . self::MANIFEST);
 
         $report = new PublishReport();
         $desired = $this->desiredFiles($themes, $target, $allIcons, $extraIcons, $report);
@@ -182,7 +189,9 @@ final class Publisher
 
         foreach ($desired as $relative => $content) {
             self::assertNoSymlinks($target, $relative);
+            self::assertParentDirectories($target, $relative);
             $path = $target . '/' . $relative;
+            self::assertRegularFileOrMissing($path);
             $hash = hash('sha256', $content);
 
             if (!is_file($path)) {
@@ -218,6 +227,7 @@ final class Publisher
             $newRelative = $relative . '.new';
             self::assertNoSymlinks($target, $newRelative);
             $newPath = $target . '/' . $newRelative;
+            self::assertRegularFileOrMissing($newPath);
 
             if (is_file($newPath)) {
                 $existingHash = hash('sha256', $this->read($newPath));
@@ -263,7 +273,14 @@ final class Publisher
             }
 
             if (!is_file($path)) {
-                unset($manifest[$relative]);
+                if (file_exists($path)) {
+                    // Zaniklý soubor nahradil adresář nebo jiný typ
+                    // než běžný soubor: nemaže se a záznam v manifestu
+                    // zůstává, stejně jako u symlinku výše.
+                    $report->kept[] = $relative;
+                } else {
+                    unset($manifest[$relative]);
+                }
 
                 continue;
             }
@@ -299,7 +316,7 @@ final class Publisher
      * @param list<string> $removals
      * @param array<string, string> $manifest
      * @param array<string, string> $manifestConflicts
-     * @param array{files: array<string, string>, conflicts: array<string, string>}|null $previous
+     * @param array{files: array<string, string>, conflicts: array<string, string>, dropped: bool}|null $previous
      */
     private function apply(
         string $target,
@@ -332,7 +349,7 @@ final class Publisher
             $expected = $knownConflicts[$relative] ?? $manifest[$relative] ?? null;
 
             if ($expected !== null && hash('sha256', $this->read($stale)) === $expected) {
-                unlink($stale);
+                $this->deleteFile($stale);
             } else {
                 $report->warnings[] = sprintf(
                     '%s was not created by Texyla or was modified; it was left alone.',
@@ -345,13 +362,13 @@ final class Publisher
             $path = $target . '/' . $relative;
 
             if (is_file($path) && !is_link($path)) {
-                unlink($path);
+                $this->deleteFile($path);
             }
 
             $this->pruneEmptyDirectories(dirname($path), $target);
         }
 
-        $before = $previous ?? ['files' => [], 'conflicts' => []];
+        $before = $previous ?? ['files' => [], 'conflicts' => [], 'dropped' => false];
         ksort($before['files']);
         ksort($before['conflicts']);
         ksort($manifest);
@@ -366,6 +383,7 @@ final class Publisher
         if (
             $manifest !== $before['files']
             || $manifestConflicts !== $before['conflicts']
+            || $before['dropped']
             || !is_file($target . '/' . self::MANIFEST)
         ) {
             $this->write(
@@ -611,8 +629,10 @@ final class Publisher
     }
 
     /**
-     * @return array{files: array<string, string>, conflicts: array<string, string>}|null
-     *         otisky z minulé publikace, null = manifest chybí nebo je rozbitý
+     * @return array{files: array<string, string>, conflicts: array<string, string>, dropped: bool}|null
+     *         otisky z minulé publikace, null = manifest chybí nebo je rozbitý;
+     *         dropped = manifest obsahoval neplatné záznamy, které se zahodily
+     *         a manifest se má při publikaci přepsat do kanonického tvaru
      */
     private function readManifest(string $target): ?array
     {
@@ -650,16 +670,34 @@ final class Publisher
             }
         }
 
-        return ['files' => $files, 'conflicts' => $conflicts];
+        $dropped = count($files) !== count($data['files'])
+            || (isset($data['conflicts'])
+                && (!is_array($data['conflicts'])
+                    || count($conflicts) !== count($data['conflicts'])));
+
+        return ['files' => $files, 'conflicts' => $conflicts, 'dropped' => $dropped];
     }
 
+    /**
+     * Klíč manifestu musí být kanonická relativní cesta. Segment `.`
+     * ani prázdný segment (tedy i `//` a koncové `/`) se nepřipouští:
+     * `./texyla.js` by se nepoznal jako žádaný soubor, prošel by jako
+     * zaniklý a právě publikovaný soubor by se smazal. Neplatné klíče
+     * se při čtení manifestu zahazují, stejně jako dosud `..` a spol.
+     */
     private static function isSafeRelativePath(string $path): bool
     {
-        return $path !== ''
-            && !str_starts_with($path, '/')
-            && !str_contains($path, '\\')
-            && !str_contains($path, ':')
-            && !in_array('..', explode('/', $path), true);
+        if ($path === '' || str_contains($path, '\\') || str_contains($path, ':')) {
+            return false;
+        }
+
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -933,6 +971,95 @@ final class Publisher
                     $path,
                 ));
             }
+        }
+    }
+
+    /**
+     * Cíl smí chybět (vytvoří se), ale existující cíl musí být adresář
+     * a nejbližší existující nadřazený adresář také; soubor na jejich
+     * místě by zápis znemožnil až uprostřed publikace.
+     */
+    private static function assertTargetDirectory(string $target): void
+    {
+        if (file_exists($target) && !is_dir($target)) {
+            throw new \RuntimeException(sprintf(
+                'Cannot publish: target "%s" exists and is not a directory.',
+                $target,
+            ));
+        }
+
+        $ancestor = dirname($target);
+
+        while (!file_exists($ancestor) && !is_link($ancestor)) {
+            $parent = dirname($ancestor);
+
+            if (
+                $parent === $ancestor
+                || preg_match('#^(//[^/]+(/[^/]+)?|[A-Za-z]:/)$#', $ancestor) === 1
+            ) {
+                return;
+            }
+
+            $ancestor = $parent;
+        }
+
+        if (!is_dir($ancestor)) {
+            throw new \RuntimeException(sprintf(
+                'Cannot publish: "%s" exists and is not a directory.',
+                $ancestor,
+            ));
+        }
+    }
+
+    /**
+     * Každý existující nadřazený adresář žádaného souboru uvnitř cíle
+     * musí být adresář; soubor na jeho místě by zápis znemožnil až
+     * uprostřed publikace. Symlinky už odmítl assertNoSymlinks().
+     */
+    private static function assertParentDirectories(string $target, string $relative): void
+    {
+        $parts = explode('/', $relative);
+        array_pop($parts);
+        $path = $target;
+
+        foreach ($parts as $part) {
+            $path .= '/' . $part;
+
+            if (file_exists($path) && !is_dir($path)) {
+                throw new \RuntimeException(sprintf(
+                    'Cannot publish: "%s" exists and is not a directory.',
+                    $path,
+                ));
+            }
+        }
+    }
+
+    /**
+     * Cesta smí chybět, ale existující musí být běžný soubor; adresář
+     * (nebo jiný typ) na místě souboru se nesmí hlásit jako chybějící.
+     * Symlinky volající odmítá předem.
+     */
+    private static function assertRegularFileOrMissing(string $path): void
+    {
+        if (file_exists($path) && !is_file($path)) {
+            throw new \RuntimeException(sprintf(
+                'Cannot publish: "%s" exists and is not a regular file.',
+                $path,
+            ));
+        }
+    }
+
+    /**
+     * Smaže soubor a selhání ohlásí výjimkou. Volá se před zápisem
+     * manifestu, takže při selhání záznam na disku zůstane a mazání
+     * se při další publikaci zopakuje; report nesmí tvrdit „removed“
+     * o souboru, který zůstal. Soubor mezitím smazaný někým jiným
+     * chybou není.
+     */
+    private function deleteFile(string $path): void
+    {
+        if (!@unlink($path) && is_file($path)) {
+            throw new \RuntimeException(sprintf('Cannot delete file "%s".', $path));
         }
     }
 

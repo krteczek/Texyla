@@ -68,6 +68,15 @@
     border-color: #c4c4c4;
 }
 
+.texyla-theme-light .texyla-toolbar__btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.texyla-theme-light .texyla-toolbar__btn:disabled:hover {
+    background: #fff;
+}
+
 .texyla-theme-light .texyla-toolbar__separator {
     width: 1px;
     height: 20px;

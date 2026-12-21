@@ -242,6 +242,110 @@ final class ConfigTransferTest extends TestCase
         self::assertFalse($restored->htmlPolicy->allowedClasses);
     }
 
+    /**
+     * Výchozí new Texy() má allowedTags se všemi známými značkami
+     * a globálním '*'; extract ho musí normalizovat tak, aby vlastní
+     * validace (JS i apply()) konfiguraci přijala.
+     */
+    public function testDefaultTexyRoundTrip(): void
+    {
+        $original = new Texy();
+        $config = Config::extract($original);
+        unset($config['warnings']);
+
+        $allowedTags = $config['htmlPolicy']['allowedTags'];
+        self::assertIsArray($allowedTags);
+        self::assertArrayNotHasKey('*', $allowedTags);
+        self::assertSame(true, $allowedTags['strong'] ?? null);
+
+        // Tvar jako na endpointu: JSON objekty zůstávají stdClass.
+        $decoded = json_decode(
+            Config::toJson($config),
+            false,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        self::assertInstanceOf(\stdClass::class, $decoded);
+
+        /** @var array<string, mixed> $transferred */
+        $transferred = get_object_vars($decoded);
+
+        $restored = new Texy();
+        $messages = Config::apply($restored, $transferred);
+
+        self::assertSame([], $messages['error']);
+        self::assertSame([], $messages['warning']);
+
+        $expectedTags = $original->htmlPolicy->allowedTags;
+        self::assertIsArray($expectedTags);
+        unset($expectedTags['*']);
+        self::assertSame($expectedTags, $restored->htmlPolicy->allowedTags);
+
+        $text = '<strong title="x">raw</strong> a **tučné**';
+        self::assertSame($original->toHtml($text), $restored->toHtml($text));
+    }
+
+    /**
+     * Seznamový tvar allowedTags ('strong' = značka bez atributů)
+     * se extrahuje jako mapa, ne jako JSON objekt s číselnými klíči.
+     */
+    public function testListShapeAllowedTagsRoundTrip(): void
+    {
+        $texy = new Texy();
+        $texy->htmlPolicy->allowedTags = ['strong', 'em', 'a' => ['href']];
+
+        $config = Config::extract($texy);
+        self::assertSame(
+            ['strong' => [], 'em' => [], 'a' => ['href']],
+            $config['htmlPolicy']['allowedTags'],
+        );
+
+        $restored = new Texy();
+        $messages = Config::apply($restored, $this->transferredConfig($texy));
+
+        self::assertSame([], $messages['error']);
+        self::assertSame(
+            ['strong' => [], 'em' => [], 'a' => ['href']],
+            $restored->htmlPolicy->allowedTags,
+        );
+    }
+
+    /**
+     * Globální '*' atributy platí v Texy na každém prvku; kontrakt
+     * klíč '*' nezná, takže se rozpustí do jednotlivých značek.
+     */
+    public function testGlobalStarAttributesDissolveIntoTags(): void
+    {
+        $texy = new Texy();
+        $texy->htmlPolicy->allowedTags = [
+            'strong' => [],
+            'a' => ['href'],
+            'span' => true,
+            '*' => ['title', 'lang'],
+        ];
+
+        $config = Config::extract($texy);
+        self::assertSame(
+            [
+                'strong' => ['title', 'lang'],
+                'a' => ['href', 'title', 'lang'],
+                'span' => true,
+            ],
+            $config['htmlPolicy']['allowedTags'],
+        );
+
+        $texy->htmlPolicy->allowedTags = ['strong' => [], '*' => true];
+
+        $config = Config::extract($texy);
+        self::assertSame(
+            ['strong' => true],
+            $config['htmlPolicy']['allowedTags'],
+        );
+
+        $restored = new Texy();
+        $messages = Config::apply($restored, $this->transferredConfig($texy));
+        self::assertSame([], $messages['error']);
+    }
+
     public function testBothHeadingBalancingValues(): void
     {
         foreach (HeadingBalancing::cases() as $case) {

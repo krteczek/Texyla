@@ -2,6 +2,7 @@ import type { ButtonDefinition } from './button-registry.js';
 import {
   getSelection,
   insertAtCursor,
+  isTextareaEditable,
   replaceRange,
   replaceSelection,
   wrapSelection,
@@ -30,6 +31,14 @@ export interface ActionContext {
  */
 export function executeAction(context: ActionContext): void {
   const { textarea, button } = context;
+
+  // Readonly/disabled textarea se přes toolbar neupravuje a dialog
+  // pro vložení do ní nemá smysl ani otevírat. (setValue() hostitele
+  // se to netýká – to jde mimo akce.) Kdyby se stav změnil až během
+  // otevřeného dialogu, vložení zastaví guard v replaceRange.
+  if (!isTextareaEditable(textarea)) {
+    return;
+  }
 
   switch (button.type) {
     case 'wrap':
@@ -162,9 +171,9 @@ function insertBlock(
 
   const inserted = prefix + text + suffix;
 
-  replaceRange(textarea, start, end, inserted);
+  const insertedLength = replaceRange(textarea, start, end, inserted);
 
-  const caret = start + inserted.length;
+  const caret = start + insertedLength;
   textarea.selectionStart = caret;
   textarea.selectionEnd = caret;
   textarea.focus();

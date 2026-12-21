@@ -142,6 +142,68 @@ describe('executeAction', () => {
     });
   });
 
+  describe('readonly / disabled', () => {
+    it('readonly textarea wrap ani insert neupraví', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.readOnly = true;
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      executeAction(makeContext(ta, makeButton({
+        type: 'wrap',
+        insert: { before: '**', after: '**', placeholder: 'text' },
+      })));
+      executeAction(makeContext(ta, makeButton({
+        type: 'insert',
+        insert: { before: '!' },
+      })));
+
+      expect(ta.value).toBe('hello');
+      expect(count).toBe(0);
+    });
+
+    it('disabled textarea (i přes fieldset) se neupraví', () => {
+      const fieldset = document.createElement('fieldset');
+      fieldset.disabled = true;
+      document.body.appendChild(fieldset);
+      const ta = document.createElement('textarea');
+      ta.value = 'hello';
+      fieldset.appendChild(ta);
+      ta.selectionStart = 0;
+      ta.selectionEnd = 5;
+
+      executeAction(makeContext(ta, makeButton({
+        type: 'wrap',
+        insert: { before: '**', after: '**', placeholder: 'text' },
+      })));
+
+      expect(ta.value).toBe('hello');
+    });
+
+    it('pro readonly textareu se dialog ani neotevře', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.readOnly = true;
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const context = {
+        ...makeContext(ta, makeButton({
+          type: 'dialog',
+          dialog: {
+            id: 'test',
+            fields: [{ name: 'text', type: 'text' as const }],
+          },
+        })),
+        dialogs: new DialogManager(container),
+      };
+
+      executeAction(context);
+
+      expect(context.dialogs.isOpen()).toBe(false);
+      expect(container.querySelector('.texyla-dialog')).toBeNull();
+      expect(ta.value).toBe('hello');
+    });
+  });
+
   describe('neznámý typ', () => {
     it('vyhodí chybu', () => {
       const ta = makeTextarea('hello', 0, 5);

@@ -187,6 +187,8 @@ For `allowedClasses` and `allowedStyles` the client sends `false`, `true`, or a 
 
 **Note:** An empty `allowedTags` means “no tags”. `Config::extract()` serializes it as an empty object `{}`; a client-side `[]` is accepted the same as `{}`.
 
+Native Texy shapes that the contract does not transfer are normalized by `Config::extract()`: a list entry (`['strong', 'em', 'a' => ['href']]`) becomes a map, and the `'*'` key (global attributes allowed on every element) is dissolved into the attributes of the individual tags; the same applies to `allowedTags` copied into the server ceiling. Client input with `'*'` or a list shape is still rejected. Dissolving `'*'` is faithful for the tags listed in the map; modifiers on generated elements outside the map lose the global attributes.
+
 ## `urlPolicy`
 
 The URL scheme policy (`$texy->urlPolicy`) as a separate top-level block:

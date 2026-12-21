@@ -84,6 +84,8 @@ povolené všechny, `syntaxAny` = stačí jedna), `layout` určuje pořadí.
 `getAvailableButtons()` vyfiltruje tlačítka podle `allowedSyntax`
 z konfigurace.
 
+Je-li textarea `readonly` nebo `disabled` (včetně zakázaného nadřazeného `<fieldset>`), akční tlačítka toolbaru jsou deaktivovaná a žádná akce ani dialog text nezmění; náhled a stavová tlačítka zůstávají dostupné. Po odemčení textarey se tlačítka sama znovu aktivují. Atribut `maxlength` akce respektují jako nativní psaní: vkládaný text se na limitu ořízne.
+
 Když má tlačítko obě pravidla, rozhoduje pouze `syntax` a `syntaxAny` se
 úplně ignoruje. Tlačítko bez `syntax` i bez `syntaxAny` není vázané na
 žádnou syntaxi a je dostupné vždy — pokud je `enabled: true` a je uvedené

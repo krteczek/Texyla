@@ -35,8 +35,17 @@ final class ConfigApplier
             'warning' => [],
         ];
 
-        // Bezpečné výchozí nastavení.
-        $texy->allowedSyntax = self::createDefaultDisabledSyntaxes();
+        // Bezpečné výchozí nastavení. Všechny dosavadní klíče instance
+        // se zachovají na false: vlastní syntaxe hostitele, která
+        // v konfiguraci není, musí zůstat zakázaná – chybějící klíč
+        // Texy bere jako povolenou syntaxi.
+        $disabledSyntaxes = self::createDefaultDisabledSyntaxes();
+
+        foreach ($texy->allowedSyntax as $name => $_enabled) {
+            $disabledSyntaxes[$name] = false;
+        }
+
+        $texy->allowedSyntax = $disabledSyntaxes;
         $texy->htmlPolicy->allowedTags = false;
         $texy->htmlPolicy->allowedClasses = false;
         $texy->htmlPolicy->allowedStyles = false;

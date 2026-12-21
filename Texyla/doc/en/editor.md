@@ -86,6 +86,8 @@ must be enabled, `syntaxAny` = one is enough), `layout` defines the order.
 `getAvailableButtons()` filters them according to `allowedSyntax` from the
 configuration.
 
+When the textarea is `readonly` or `disabled` (including a disabled ancestor `<fieldset>`), the toolbar action buttons are disabled and no action or dialog changes the text; the preview and status buttons stay available. Unlocking the textarea re-enables the buttons automatically. Actions respect the `maxlength` attribute like native typing: inserted text is truncated at the limit.
+
 When a button has both rules, only `syntax` decides and `syntaxAny` is
 ignored completely. A button with neither `syntax` nor `syntaxAny` is not
 bound to any syntax and is always available — provided it has

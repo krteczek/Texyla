@@ -14,6 +14,18 @@ export interface SelectionRange {
 }
 
 /**
+ * Může uživatel textarea upravovat?
+ *
+ * Readonly ani disabled textarea se přes toolbar upravovat nesmí.
+ * `:disabled` (na rozdíl od vlastnosti `disabled`) postihuje i
+ * deaktivaci přes předka `<fieldset disabled>`, včetně výjimky pro
+ * potomky prvního `<legend>`.
+ */
+export function isTextareaEditable(textarea: HTMLTextAreaElement): boolean {
+  return !textarea.readOnly && !textarea.matches(':disabled');
+}
+
+/**
  * Vrátí aktuální výběr v textarea.
  */
 export function getSelection(textarea: HTMLTextAreaElement): SelectionRange {
@@ -36,13 +48,36 @@ export function getSelection(textarea: HTMLTextAreaElement): SelectionRange {
  * historie prohlížeče; zároveň sám vysílá událost `input`.
  * Když není k dispozici nebo selže, náhrada proběhne přes
  * `setRangeText` a událost `input` se vyšle ručně — právě jednou.
+ *
+ * Readonly/disabled textarea se neupravuje vůbec: execCommand na ní
+ * selže a fallback by zákaz obešel. `maxlength` se respektuje
+ * oříznutím vkládaného textu, stejně jako při nativním psaní či
+ * vkládání ze schránky (a stejně, jako by text ořízl execCommand) –
+ * chování tak nezávisí na tom, která cesta zrovna proběhne.
+ *
+ * Vrací délku skutečně vloženého textu (po případném oříznutí),
+ * aby volající mohl správně umístit kurzor či výběr.
  */
 export function replaceRange(
   textarea: HTMLTextAreaElement,
   start: number,
   end: number,
   text: string,
-): void {
+): number {
+  if (!isTextareaEditable(textarea)) {
+    return 0;
+  }
+
+  const effectiveText = truncateToMaxLength(textarea, start, end, text);
+
+  if (effectiveText === '' && text !== '' && start === end) {
+    // Na limitu maxlength není co vložit; nativní psaní v tom stavu
+    // také nic nevloží a nevyšle input.
+    return 0;
+  }
+
+  const lengthBefore = textarea.value.length;
+
   // Fokus může být po dialogu jinde; execCommand pracuje
   // s zaměřeným prvkem a jeho výběrem.
   textarea.focus();
@@ -58,9 +93,9 @@ export function replaceRange(
   let inserted = false;
   const doc = textarea.ownerDocument;
 
-  if (text !== '' && typeof doc.execCommand === 'function') {
+  if (effectiveText !== '' && typeof doc.execCommand === 'function') {
     try {
-      inserted = doc.execCommand('insertText', false, text);
+      inserted = doc.execCommand('insertText', false, effectiveText);
     } catch {
       inserted = false;
     }
@@ -68,11 +103,11 @@ export function replaceRange(
 
   if (!inserted) {
     if (typeof textarea.setRangeText === 'function') {
-      textarea.setRangeText(text, start, end, 'end');
+      textarea.setRangeText(effectiveText, start, end, 'end');
     } else {
       textarea.value =
         textarea.value.substring(0, start) +
-        text +
+        effectiveText +
         textarea.value.substring(end);
     }
   }
@@ -88,11 +123,52 @@ export function replaceRange(
         ? new InputEventCtor('input', {
             bubbles: true,
             inputType: 'insertText',
-            data: text,
+            data: effectiveText,
           })
         : new Event('input', { bubbles: true }),
     );
   }
+
+  return textarea.value.length - (lengthBefore - (end - start));
+}
+
+/**
+ * Ořízne vkládaný text tak, aby výsledná hodnota nepřekročila
+ * maxlength. Nahrazovaný rozsah místo uvolňuje, takže se počítá
+ * s délkou hodnoty po jeho odstranění.
+ */
+function truncateToMaxLength(
+  textarea: HTMLTextAreaElement,
+  start: number,
+  end: number,
+  text: string,
+): string {
+  const maxLength = textarea.maxLength;
+
+  if (maxLength < 0) {
+    return text;
+  }
+
+  const room = maxLength - (textarea.value.length - (end - start));
+
+  if (room >= text.length) {
+    return text;
+  }
+
+  if (room <= 0) {
+    return '';
+  }
+
+  let truncated = text.slice(0, room);
+
+  // maxlength počítá jednotky UTF-16; řez nesmí rozdělit surrogate pár.
+  const lastUnit = truncated.charCodeAt(truncated.length - 1);
+
+  if (lastUnit >= 0xd800 && lastUnit <= 0xdbff) {
+    truncated = truncated.slice(0, -1);
+  }
+
+  return truncated;
 }
 
 /**
@@ -103,12 +179,16 @@ export function replaceSelection(
   textarea: HTMLTextAreaElement,
   text: string,
 ): void {
+  if (!isTextareaEditable(textarea)) {
+    return;
+  }
+
   const start = textarea.selectionStart ?? 0;
   const end = textarea.selectionEnd ?? 0;
 
-  replaceRange(textarea, start, end, text);
+  const insertedLength = replaceRange(textarea, start, end, text);
 
-  const newPos = start + text.length;
+  const newPos = start + insertedLength;
   textarea.selectionStart = newPos;
   textarea.selectionEnd = newPos;
   textarea.focus();
@@ -129,6 +209,10 @@ export function wrapSelection(
   after: string,
   placeholder: string,
 ): void {
+  if (!isTextareaEditable(textarea)) {
+    return;
+  }
+
   const start = textarea.selectionStart ?? 0;
   const end = textarea.selectionEnd ?? 0;
   const selected = textarea.value.substring(start, end);
@@ -136,11 +220,18 @@ export function wrapSelection(
   if (selected.length === 0) {
     // Prázdný výběr — vložíme before + placeholder + after
     // a označíme placeholder, aby ho uživatel mohl přepsat.
+    // Při oříznutí maxlength se výběr drží uvnitř vloženého textu.
     const inserted = before + placeholder + after;
-    replaceRange(textarea, start, end, inserted);
+    const insertedLength = replaceRange(textarea, start, end, inserted);
 
-    const placeholderStart = start + before.length;
-    const placeholderEnd = placeholderStart + placeholder.length;
+    const placeholderStart = Math.min(
+      start + before.length,
+      start + insertedLength,
+    );
+    const placeholderEnd = Math.min(
+      placeholderStart + placeholder.length,
+      start + insertedLength,
+    );
     textarea.selectionStart = placeholderStart;
     textarea.selectionEnd = placeholderEnd;
     textarea.focus();
@@ -150,11 +241,19 @@ export function wrapSelection(
   // Ne-prázdný výběr — obalíme ho before + výběr + after
   // a ponecháme výběr na původním textu.
   const wrapped = before + selected + after;
-  replaceRange(textarea, start, end, wrapped);
+  const insertedLength = replaceRange(textarea, start, end, wrapped);
 
-  // Výběr zůstane na původním textu (bez before/after).
-  textarea.selectionStart = start + before.length;
-  textarea.selectionEnd = start + before.length + selected.length;
+  // Výběr zůstane na původním textu (bez before/after), při oříznutí
+  // maxlength uvnitř skutečně vloženého textu.
+  const selectionStart = Math.min(
+    start + before.length,
+    start + insertedLength,
+  );
+  textarea.selectionStart = selectionStart;
+  textarea.selectionEnd = Math.min(
+    selectionStart + selected.length,
+    start + insertedLength,
+  );
   textarea.focus();
 }
 
@@ -168,14 +267,17 @@ export function insertAtCursor(
   text: string,
   cursorOffset?: number,
 ): void {
+  if (!isTextareaEditable(textarea)) {
+    return;
+  }
+
   const start = textarea.selectionStart ?? 0;
   const end = textarea.selectionEnd ?? 0;
 
-  replaceRange(textarea, start, end, text);
+  const insertedLength = replaceRange(textarea, start, end, text);
 
-  const newPos = cursorOffset !== undefined
-    ? start + cursorOffset
-    : start + text.length;
+  const offset = Math.min(cursorOffset ?? insertedLength, insertedLength);
+  const newPos = start + offset;
   textarea.selectionStart = newPos;
   textarea.selectionEnd = newPos;
   textarea.focus();

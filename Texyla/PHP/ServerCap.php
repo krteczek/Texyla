@@ -292,6 +292,8 @@ final class ServerCap
             return $requested;
         }
 
+        $restricted = false;
+
         foreach ($validated as $key => $serverValue) {
             if (!array_key_exists($key, $current)) {
                 continue;
@@ -308,6 +310,8 @@ final class ServerCap
                 : self::constrainBooleanOrList($clientValue, $serverValue);
 
             if ($effective !== $clientValue) {
+                $restricted = true;
+
                 ConfigMessages::addWarning(
                     $messages,
                     'SERVER_RESTRICTED_HTML_POLICY',
@@ -322,30 +326,62 @@ final class ServerCap
             $current[$key] = $effective;
         }
 
-        $requested['htmlPolicy'] = $current;
+        // Zpět se zapisuje jen při skutečném omezení. Jinak by se
+        // prázdný JSON objekt {} převedl na prázdné pole [] a apply()
+        // by platné htmlPolicy:{} odmítl jako neplatný tvar.
+        if ($restricted) {
+            $requested['htmlPolicy'] = $current;
+        }
 
         return $requested;
     }
 
-    /** @return array<string, mixed>|bool */
+    /**
+     * Stropní allowedTags se validuje striktně (neplatný strop je chyba
+     * nasazení), ale přijímá i nativní tvary Texy – seznamový prvek
+     * `'strong'` a globální klíč `'*'` – protože strop má stejný tvar
+     * jako konfigurace instance a hostitel ho z ní může opsat. Tvary
+     * se pak normalizují stejně jako v extract() (seznam na mapu,
+     * `'*'` rozpuštěné do značek), aby průnik s klientskou mapou
+     * porovnával srovnatelné.
+     *
+     * @return array<string, bool|string|list<string>>|bool
+     */
     private static function serverTags(mixed $value): array|bool
     {
         if (is_bool($value)) {
             return $value;
         }
 
-        $value = self::mapToArray($value);
+        if ($value instanceof \stdClass) {
+            $value = get_object_vars($value);
+        }
 
-        if ($value === null) {
+        if (!is_array($value)) {
             throw new \InvalidArgumentException(
                 'Server config "htmlPolicy.allowedTags" must be a boolean or object.',
             );
         }
 
         foreach ($value as $tag => $attributes) {
+            if (is_int($tag)) {
+                // Seznamový tvar: hodnota je název značky bez atributů.
+                if (
+                    !is_string($attributes)
+                    || ($attributes !== '*'
+                        && preg_match(TexyConfigRules::TAG_NAME_PATTERN, $attributes) !== 1)
+                ) {
+                    throw new \InvalidArgumentException(
+                        'Server config "htmlPolicy.allowedTags" keys must be HTML tag names.',
+                    );
+                }
+
+                continue;
+            }
+
             if (
-                !is_string($tag)
-                || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1
+                $tag !== '*'
+                && preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1
             ) {
                 throw new \InvalidArgumentException(
                     'Server config "htmlPolicy.allowedTags" keys must be HTML tag names.',
@@ -371,8 +407,7 @@ final class ServerCap
             }
         }
 
-        /** @var array<string, mixed> $value */
-        return $value;
+        return ConfigExtractor::normalizeAllowedTags($value);
     }
 
     /** @return array<int, string>|bool */

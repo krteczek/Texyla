@@ -32,6 +32,8 @@ function makeTextarea(value: string = '', start: number = 0, end: number = 0): H
 
 import {
   getSelection,
+  isTextareaEditable,
+  replaceRange,
   replaceSelection,
   wrapSelection,
   insertAtCursor,
@@ -170,6 +172,135 @@ describe('selection', () => {
 
       expect(ta.value).toBe('ahoj world');
       expect(count).toBe(1);
+    });
+  });
+
+  describe('readonly / disabled', () => {
+    it('readonly textarea se neupravuje a nevyšle input', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.readOnly = true;
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      expect(isTextareaEditable(ta)).toBe(false);
+      replaceSelection(ta, 'ahoj');
+      wrapSelection(ta, '**', '**', 'text');
+      insertAtCursor(ta, '!');
+      expect(replaceRange(ta, 0, 5, 'ahoj')).toBe(0);
+
+      expect(ta.value).toBe('hello');
+      expect(count).toBe(0);
+    });
+
+    it('readonly textarea ani nezkusí execCommand', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.readOnly = true;
+      (document as any).execCommand = vi.fn(() => true);
+
+      replaceSelection(ta, 'ahoj');
+
+      expect((document as any).execCommand).not.toHaveBeenCalled();
+      expect(ta.value).toBe('hello');
+    });
+
+    it('disabled textarea se neupravuje a nevyšle input', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.disabled = true;
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      expect(isTextareaEditable(ta)).toBe(false);
+      replaceSelection(ta, 'ahoj');
+
+      expect(ta.value).toBe('hello');
+      expect(count).toBe(0);
+    });
+
+    it('disabled fieldset deaktivuje textareu, legend je výjimka', () => {
+      const fieldset = document.createElement('fieldset');
+      fieldset.disabled = true;
+      const legend = document.createElement('legend');
+      const inLegend = document.createElement('textarea');
+      inLegend.value = 'hello';
+      legend.appendChild(inLegend);
+      const inFieldset = document.createElement('textarea');
+      inFieldset.value = 'hello';
+      fieldset.appendChild(legend);
+      fieldset.appendChild(inFieldset);
+      document.body.appendChild(fieldset);
+      inFieldset.selectionStart = 0;
+      inFieldset.selectionEnd = 5;
+      inLegend.selectionStart = 0;
+      inLegend.selectionEnd = 5;
+
+      expect(isTextareaEditable(inFieldset)).toBe(false);
+      replaceSelection(inFieldset, 'ahoj');
+      expect(inFieldset.value).toBe('hello');
+
+      // Potomek prvního legendu zůstává podle HTML editovatelný.
+      expect(isTextareaEditable(inLegend)).toBe(true);
+      replaceSelection(inLegend, 'ahoj');
+      expect(inLegend.value).toBe('ahoj');
+    });
+  });
+
+  describe('maxlength', () => {
+    it('vkládaný text ořízne na limit a vyšle jeden input', () => {
+      const ta = makeTextarea('hello', 5, 5);
+      ta.maxLength = 7;
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      insertAtCursor(ta, ' world');
+
+      expect(ta.value).toBe('hello w');
+      expect(ta.selectionStart).toBe(7);
+      expect(count).toBe(1);
+    });
+
+    it('na limitu nic nevloží a nevyšle input', () => {
+      const ta = makeTextarea('hello', 5, 5);
+      ta.maxLength = 5;
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      insertAtCursor(ta, '!');
+
+      expect(ta.value).toBe('hello');
+      expect(count).toBe(0);
+    });
+
+    it('nahrazovaný výběr místo uvolňuje', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.maxLength = 5;
+
+      replaceSelection(ta, 'ahoj!!');
+
+      expect(ta.value).toBe('ahoj!');
+      expect(ta.selectionStart).toBe(5);
+    });
+
+    it('wrap ořízne a výběr drží uvnitř vloženého textu', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.maxLength = 7;
+
+      wrapSelection(ta, '**', '**', 'text');
+
+      expect(ta.value).toBe('**hello');
+      expect(ta.selectionStart).toBe(2);
+      expect(ta.selectionEnd).toBe(7);
+    });
+
+    it('řez nerozdělí surrogate pár', () => {
+      const ta = makeTextarea('', 0, 0);
+      ta.maxLength = 1;
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      insertAtCursor(ta, '😀');
+
+      expect(ta.value).toBe('');
+      expect(count).toBe(0);
     });
   });
 

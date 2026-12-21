@@ -50,6 +50,8 @@ Výchozí cíl vyžaduje, aby adresář `public/` vedle `vendor/` už existoval;
 
 Symlink samotného cíle (nebo jeho existující části) se následuje: zapisuje se do rozřešeného adresáře a zákaz `vendor/`/knihovny se posuzuje na skutečné cestě po rozřešení symlinků. Naproti tomu symlink uvnitř cíle na cestě žádaného souboru (včetně samotného souboru, manifestu, `toolbar.json` v cíli nebo cesty `*.new`) publikaci zastaví s kódem 2, ještě než se v cíli cokoli zapíše. Výjimkou je zaniklý evidovaný soubor nahrazený symlinkem: ten se ponechá (ohlásí se jako „kept“), cíl odkazu se nečte ani nemaže a publikace skončí s kódem 0. Symlink adresáře na cestě mazaného souboru ale publikaci zastaví stejně jako u žádaného souboru.
 
+Totéž platí pro nesprávné typy cest: adresář na místě žádaného souboru, manifestu nebo konfliktního `*.new`, soubor na místě adresáře, anebo cíl, který existuje a není adresář, publikaci zastaví s kódem 2 ještě před prvním zápisem (i v režimu `--check`). Nekanonické klíče v manifestu (například `./texyla.js`) se zahazují a manifest se přepíše do kanonického tvaru, takže podstrčený klíč nemůže smazat právě publikované soubory. Když se evidovaný soubor nepodaří smazat, publikace skončí chybou a záznam v manifestu zůstane, takže se mazání při další publikaci zopakuje.
+
 ## Ikony
 
 Motiv `classic` obsahuje stovky ikon, ale panel jich používá jen několik desítek. Příkaz proto publikuje **jen ikony, které se opravdu používají**:

@@ -413,4 +413,82 @@ describe('toolbar', () => {
 
     editor.destroy();
   });
+
+  it('readonly textarea má deaktivovaná akční tlačítka, stavová ne', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    ta.value = 'hello';
+    ta.readOnly = true;
+    const editor = Texyla.init(ta);
+    ta.selectionStart = 0;
+    ta.selectionEnd = 5;
+
+    const boldBtn = document.querySelector(
+      '[data-button-id="bold"]',
+    ) as HTMLButtonElement;
+    expect(boldBtn.disabled).toBe(true);
+
+    const aboutBtn = document.querySelector(
+      '[data-action="about"]',
+    ) as HTMLButtonElement;
+    expect(aboutBtn.disabled).toBe(false);
+
+    boldBtn.click();
+    expect(ta.value).toBe('hello');
+
+    editor.destroy();
+  });
+
+  it('odemčení readonly textarey tlačítka znovu aktivuje', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    ta.value = 'hello';
+    ta.readOnly = true;
+    const editor = Texyla.init(ta);
+
+    const boldBtn = document.querySelector(
+      '[data-button-id="bold"]',
+    ) as HTMLButtonElement;
+    expect(boldBtn.disabled).toBe(true);
+
+    ta.readOnly = false;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(boldBtn.disabled).toBe(false);
+
+    ta.selectionStart = 0;
+    ta.selectionEnd = 5;
+    boldBtn.click();
+    expect(ta.value).toBe('**hello**');
+
+    editor.destroy();
+  });
+
+  it('disabled fieldset deaktivuje tlačítka a jeho odemčení je vrátí', async () => {
+    const Texyla = await loadLibrary();
+    const fieldset = document.createElement('fieldset');
+    fieldset.disabled = true;
+    document.body.appendChild(fieldset);
+    const ta = document.createElement('textarea');
+    ta.setAttribute('data-texyla-config', JSON.stringify(VALID_CONFIG));
+    ta.setAttribute('data-endpoint', 'http://localhost/endpoint');
+    ta.value = 'hello';
+    fieldset.appendChild(ta);
+    const editor = Texyla.init(ta);
+
+    const boldBtn = document.querySelector(
+      '[data-button-id="bold"]',
+    ) as HTMLButtonElement;
+    expect(boldBtn.disabled).toBe(true);
+
+    boldBtn.click();
+    expect(ta.value).toBe('hello');
+
+    fieldset.disabled = false;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(boldBtn.disabled).toBe(false);
+
+    editor.destroy();
+  });
 });

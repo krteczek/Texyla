@@ -10,6 +10,7 @@ import {
   getTranslations,
 } from './button-registry.js';
 import { executeAction } from './actions.js';
+import { isTextareaEditable } from './selection.js';
 import type { DialogManager } from './dialog.js';
 import type { TexylaConfigPayload } from './types.js';
 
@@ -29,7 +30,10 @@ export interface ToolbarElements {
   element: HTMLElement;
   /** Prázdný kontejner vpravo pro stavové prvky (chyby, o aplikaci). */
   system: HTMLElement;
-  /** Zavře otevřená menu (volá se při destroy). */
+  /**
+   * Zavře otevřená menu a odpojí sledování stavu textarey
+   * (volá se při destroy).
+   */
   closeMenus: () => void;
 }
 
@@ -138,11 +142,64 @@ export function buildToolbar(
 
   container.appendChild(toolbar);
 
+  // Akční tlačítka (včetně spouštěčů a položek podnabídek) se pro
+  // readonly/disabled textareu deaktivují, aby bylo vidět, že editace
+  // není možná; samotnou úpravu navíc hlídá guard v executeAction.
+  // Stavové prvky v system (chyby, o aplikaci, jazyk) se přidávají až
+  // po návratu odsud a zůstávají aktivní. Hostitel může readonly/
+  // disabled přepnout i později, proto se stav sleduje – jinak by po
+  // odemčení textarey zůstal toolbar mrtvý. Sledují se i předci
+  // <fieldset>, přes které jde textarea deaktivovat nepřímo.
+  const actionButtons = Array.from(
+    toolbar.querySelectorAll<HTMLButtonElement>(
+      '[data-button-id], [data-submenu]',
+    ),
+  );
+
+  const syncEditableState = (): void => {
+    const editable = isTextareaEditable(textarea);
+
+    for (const button of actionButtons) {
+      button.disabled = !editable;
+    }
+
+    if (!editable) {
+      registry.closeAll();
+    }
+  };
+
+  syncEditableState();
+
+  const observer = typeof MutationObserver === 'function'
+    ? new MutationObserver(syncEditableState)
+    : null;
+
+  if (observer !== null) {
+    observer.observe(textarea, {
+      attributes: true,
+      attributeFilter: ['readonly', 'disabled'],
+    });
+
+    for (
+      let ancestor = textarea.parentElement;
+      ancestor !== null;
+      ancestor = ancestor.parentElement
+    ) {
+      if (ancestor.tagName === 'FIELDSET') {
+        observer.observe(ancestor, {
+          attributes: true,
+          attributeFilter: ['disabled'],
+        });
+      }
+    }
+  }
+
   return {
     element: toolbar,
     system,
     closeMenus: () => {
       registry.closeAll();
+      observer?.disconnect();
     },
   };
 }
@@ -319,6 +376,12 @@ function buildSubmenu(
   };
 
   const open = (focusFirst: boolean): void => {
+    // Deaktivovaná spouštěč (readonly/disabled textarea) nesmí panel
+    // otevřít ani najetím myši na wrapper.
+    if (trigger.disabled) {
+      return;
+    }
+
     clearCloseTimer();
     registry.closeAll(close);
 

@@ -1109,4 +1109,78 @@ final class ConfigTest extends TestCase
             $result['config'],
         );
     }
+
+    /**
+     * Vlastní syntaxe hostitele, která v klientské konfiguraci není,
+     * musí po apply() zůstat zakázaná: chybějící klíč Texy bere jako
+     * povolenou syntaxi, takže se klíče instance nesmí zahodit.
+     */
+    public function testApplyKeepsCustomSyntaxesDisabled(): void
+    {
+        $texy = new Texy();
+        $texy->allowedSyntax['custom/thing'] = false;
+        $texy->allowedSyntax['custom/other'] = true;
+
+        $messages = Config::apply($texy, [
+            'allowedSyntax' => ['phrase/strong'],
+        ]);
+
+        self::assertSame([], $messages['error']);
+        self::assertSame(
+            ['custom/thing' => false, 'custom/other' => false],
+            array_intersect_key(
+                $texy->allowedSyntax,
+                ['custom/thing' => true, 'custom/other' => true],
+            ),
+        );
+        self::assertTrue($texy->allowedSyntax['phrase/strong']);
+    }
+
+    /**
+     * Strop má stejný tvar jako konfigurace instance, takže přijímá
+     * i nativní tvary Texy: seznamový prvek a globální klíč '*'.
+     */
+    public function testConstrainAcceptsNativeAllowedTagsCap(): void
+    {
+        $result = Config::constrain(
+            ['htmlPolicy' => ['allowedTags' => [
+                'strong' => ['title', 'onclick'],
+                'em' => [],
+            ]]],
+            ['htmlPolicy' => ['allowedTags' => [
+                'strong',
+                'em',
+                '*' => ['title'],
+            ]]],
+        );
+
+        self::assertSame(
+            ['htmlPolicy' => ['allowedTags' => [
+                'strong' => ['title'],
+                'em' => [],
+            ]]],
+            $result['config'],
+        );
+        self::assertCount(1, $result['messages']['warning']);
+    }
+
+    /**
+     * Platné htmlPolicy:{} nesmí strop převést na prázdné pole [],
+     * které apply() odmítá; bez skutečného omezení se nezapisuje zpět.
+     */
+    public function testEmptyHtmlPolicyWithDefaultCapIsAccepted(): void
+    {
+        $htmlPolicy = new \stdClass();
+        $result = Config::constrain(
+            ['htmlPolicy' => $htmlPolicy],
+            Config::loadServerConfig(),
+        );
+
+        self::assertSame($htmlPolicy, $result['config']['htmlPolicy']);
+        self::assertSame([], $result['messages']['error']);
+        self::assertSame([], $result['messages']['warning']);
+
+        $messages = Config::apply(new Texy(), $result['config']);
+        self::assertSame([], $messages['error']);
+    }
 }

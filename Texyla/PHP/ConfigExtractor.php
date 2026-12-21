@@ -56,9 +56,15 @@ final class ConfigExtractor
                 'mergeLines' => $texy->config->mergeLines,
             ],
             'htmlPolicy' => [
-                'allowedTags' => self::ensureObject($texy->htmlPolicy->allowedTags),
-                'allowedClasses' => $texy->htmlPolicy->allowedClasses,
-                'allowedStyles' => $texy->htmlPolicy->allowedStyles,
+                'allowedTags' => self::ensureObject(
+                    self::normalizeAllowedTags($texy->htmlPolicy->allowedTags),
+                ),
+                'allowedClasses' => self::normalizeBooleanOrList(
+                    $texy->htmlPolicy->allowedClasses,
+                ),
+                'allowedStyles' => self::normalizeBooleanOrList(
+                    $texy->htmlPolicy->allowedStyles,
+                ),
             ],
             'urlPolicy' => [
                 'linkPattern' => $texy->urlPolicy->linkPattern,
@@ -95,6 +101,179 @@ final class ConfigExtractor
         }
 
         return $value;
+    }
+
+    /**
+     * Převede `htmlPolicy.allowedTags` z nativního tvaru Texy na tvar
+     * přenosového kontraktu (mapa značka => bool|string|seznam atributů),
+     * aby extract() nikdy nevyrobil konfiguraci, kterou vlastní validace
+     * (JS i apply()) odmítá.
+     *
+     * Nativní tvary Texy 4 (`HtmlPolicy::getAllowedAttrs()`):
+     *  - `true` = libovolné značky, `false` = žádné,
+     *  - seznamový prvek `'strong'` = značka bez atributů,
+     *  - `'strong' => true` = značka s libovolnými atributy,
+     *  - `'strong' => ['class']` = jen vyjmenované atributy,
+     *  - cokoli jiného (`false`, řetězec) = značka bez atributů,
+     *  - klíč `'*'` značky nepovoluje; jeho atributy platí navíc na
+     *    každém prvku (i generovaném Texy, pro modifikátory).
+     *
+     * Kontrakt `'*'` ani seznamový tvar nezná, takže se `'*'` rozpustí
+     * do jednotlivých značek: `'*' => true` udělá z každé značky `true`,
+     * seznam se přimíchá do atributů každé značky. Věrné to není jen
+     * pro modifikátory na prvcích, které v mapě nejsou (generovaný
+     * prvek mimo mapu o globální atributy přijde) – opačná volba,
+     * doplnit do mapy všechny známé prvky, by povolila raw HTML
+     * značky, které hostitel nepovolil.
+     *
+     * Duplicitní názvy v jiném zápisu se slévají podle pravidla Texy:
+     * klíč zapsaný přesně malými písmeny má přednost, jinak vyhrává
+     * první výskyt. Neplatné názvy značek a neřetězcové atributy se
+     * zahodí (Texy je nikdy nepoužije, kontrakt je odmítá).
+     *
+     * @param bool|array<array-key, mixed> $allowedTags
+     *
+     * @return bool|array<string, bool|string|list<string>>
+     */
+    public static function normalizeAllowedTags(bool|array $allowedTags): bool|array
+    {
+        if (is_bool($allowedTags)) {
+            return $allowedTags;
+        }
+
+        // Název malými písmeny => [zápis klíče, hodnota, přesný klíč?]
+        $entries = [];
+
+        foreach ($allowedTags as $key => $value) {
+            if (is_int($key)) {
+                if (!is_string($value)) {
+                    continue;
+                }
+
+                $name = $value;
+                $entryValue = [];
+                $exact = false;
+            } else {
+                $name = $key;
+                $entryValue = $value;
+                $exact = $key === strtolower($key);
+            }
+
+            $lowercase = strtolower($name);
+
+            if (!isset($entries[$lowercase]) || ($exact && !$entries[$lowercase][2])) {
+                $entries[$lowercase] = [$name, $entryValue, $exact];
+            }
+        }
+
+        $global = $entries['*'][1] ?? null;
+        unset($entries['*']);
+
+        $globalAttributes = is_array($global)
+            ? self::stringList($global)
+            : [];
+
+        $result = [];
+
+        foreach ($entries as [$name, $value]) {
+            if (preg_match(TexyConfigRules::TAG_NAME_PATTERN, $name) !== 1) {
+                continue;
+            }
+
+            $result[$name] = self::normalizeTagAttributes(
+                $value,
+                $global,
+                $globalAttributes,
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Atributy jedné značky po rozpuštění globálního `'*'`.
+     *
+     * @param list<string> $globalAttributes
+     *
+     * @return bool|string|list<string>
+     */
+    private static function normalizeTagAttributes(
+        mixed $value,
+        mixed $global,
+        array $globalAttributes,
+    ): bool|string|array {
+        if ($global === true || $value === true) {
+            return true;
+        }
+
+        if (is_array($value)) {
+            $attributes = self::stringList($value);
+
+            foreach ($globalAttributes as $attribute) {
+                if (!self::containsAttribute($attributes, $attribute)) {
+                    $attributes[] = $attribute;
+                }
+            }
+
+            return $attributes;
+        }
+
+        if ($globalAttributes !== []) {
+            // Značka sama atributy nemá (false/řetězec), platí jen globální.
+            return $globalAttributes;
+        }
+
+        // Bez globálních atributů se hodnota přenáší beze změny,
+        // neplatný typ Texy čte jako značku bez atributů.
+        return is_bool($value) || is_string($value) ? $value : [];
+    }
+
+    /**
+     * @param list<string> $attributes
+     */
+    private static function containsAttribute(
+        array $attributes,
+        string $attribute,
+    ): bool {
+        foreach ($attributes as $existing) {
+            if (strtolower($existing) === strtolower($attribute)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * `allowedClasses`/`allowedStyles`: kontrakt čeká boolean nebo
+     * seznam řetězců; asociativní pole hostitele by se serializovalo
+     * jako JSON objekt a JS validace by ho odmítla.
+     *
+     * @param bool|array<array-key, mixed> $value
+     *
+     * @return bool|list<string>
+     */
+    private static function normalizeBooleanOrList(bool|array $value): bool|array
+    {
+        return is_bool($value) ? $value : self::stringList($value);
+    }
+
+    /**
+     * @param array<array-key, mixed> $value
+     *
+     * @return list<string>
+     */
+    private static function stringList(array $value): array
+    {
+        $result = [];
+
+        foreach ($value as $item) {
+            if (is_string($item)) {
+                $result[] = $item;
+            }
+        }
+
+        return $result;
     }
 
     /**

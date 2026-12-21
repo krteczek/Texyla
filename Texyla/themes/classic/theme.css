@@ -107,6 +107,15 @@
     border-color: var(--texyla-border);
 }
 
+.texyla-theme-classic .texyla-toolbar__btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.texyla-theme-classic .texyla-toolbar__btn:disabled:hover {
+    background: #f7f7f7;
+}
+
 /* Stisknuté tlačítko */
 
 .texyla-theme-classic .texyla-toolbar__btn:active {

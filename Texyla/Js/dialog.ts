@@ -113,11 +113,18 @@ export class DialogManager {
       overlay.appendChild(dialog);
 
       let detachKeys = (): void => {};
+      let finished = false;
 
       const finish = (): void => {
-        if (!overlay.isConnected) {
+        // Úklid musí proběhnout vždy, i když hostitel mezitím odpojil
+        // wrapper s dialogem z dokumentu (destroy po odpojení) – jinak
+        // by posluchač kláves na dokumentu navždy pohlcoval Tab a Escape
+        // a promise by se nikdy nevyřešila. Idempotenci proto hlídá
+        // příznak, ne isConnected.
+        if (finished) {
           return;
         }
+        finished = true;
 
         detachKeys();
         overlay.remove();
@@ -214,11 +221,15 @@ export class DialogManager {
     overlay.appendChild(dialog);
 
     let detachKeys = (): void => {};
+    let finished = false;
 
     const finish = (result: DialogResult): void => {
-      if (!overlay.isConnected) {
+      // Viz openContent: úklid vždy, i po odpojení wrapperu hostitelem;
+      // idempotenci hlídá příznak, ne isConnected.
+      if (finished) {
         return;
       }
+      finished = true;
 
       detachKeys();
       overlay.remove();

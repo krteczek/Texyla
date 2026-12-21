@@ -50,6 +50,8 @@ The default target requires the `public/` directory next to `vendor/` to exist a
 
 A symlink of the target itself (or of its existing part) is followed: files are written to the resolved directory, and the `vendor/`/library ban is judged on the real path after resolving symlinks. A symlink inside the target on the path of a desired file (including the file itself, the manifest, the target's `toolbar.json`, or a `*.new` path), on the other hand, stops the publish with code 2 before anything is written in the target. The exception is an obsolete recorded file replaced by a symlink: it is kept (reported as “kept”), the link target is neither read nor deleted, and the publish exits with code 0. A symlinked directory on the path of a file to be deleted, however, stops the publish just like one on a desired file's path.
 
+The same applies to wrong path types: a directory where a desired file, the manifest, or a conflicting `*.new` belongs, a file where a directory belongs, or a target that exists and is not a directory stops the publish with code 2 before the first write (including in `--check` mode). Non-canonical keys in the manifest (for example `./texyla.js`) are dropped and the manifest is rewritten in canonical form, so a planted key cannot delete freshly published files. When a recorded file cannot be deleted, the publish fails with an error and the manifest record stays, so the deletion is retried on the next publish.
+
 ## Icons
 
 The `classic` theme contains hundreds of icons, but the toolbar uses only a few dozen. The command therefore publishes **only the icons that are actually used**:

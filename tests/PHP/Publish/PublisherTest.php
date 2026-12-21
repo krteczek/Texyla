@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 /**
  * Přepisy funkcí v namespace Publisheru pro injekci skutečných selhání
- * (zápis, přejmenování, obnova zálohy). Bez nastaveného hooku delegují
- * na skutečné funkce.
+ * (zápis, přejmenování, obnova zálohy, mazání). Bez nastaveného hooku
+ * delegují na skutečné funkce. Mazání se simuluje hookem, protože
+ * read-only adresář běh pod rootem nezastaví.
  */
 
 namespace Texyla\Publish;
@@ -48,6 +49,22 @@ function fwrite($handle, string $data, ?int $length = null): int|false
     return $length === null ? \fwrite($handle, $data) : \fwrite($handle, $data, $length);
 }
 
+/** @phpstan-impure */
+function unlink(string $path): bool
+{
+    $hook = FaultInjection::$unlinkHook;
+
+    if ($hook !== null) {
+        $result = $hook($path);
+
+        if ($result !== null) {
+            return $result;
+        }
+    }
+
+    return \unlink($path);
+}
+
 namespace Texyla\Tests\Publish;
 
 use Texyla\Publish\Publisher;
@@ -61,10 +78,14 @@ final class FaultInjection
     /** @var (\Closure(resource, string): (int|false|null))|null */
     public static ?\Closure $fwriteHook = null;
 
+    /** @var (\Closure(string): ?bool)|null */
+    public static ?\Closure $unlinkHook = null;
+
     public static function reset(): void
     {
         self::$renameHook = null;
         self::$fwriteHook = null;
+        self::$unlinkHook = null;
     }
 }
 
@@ -1105,6 +1126,250 @@ final class PublisherTest extends PublishTestCase
         self::assertSame(['texyla-endpoint.php'], $report->conflicts);
         self::assertSame("cizí .new\n", $this->read('texyla-endpoint.php.new'));
         self::assertNotSame([], $report->warnings);
+    }
+
+    public function testManifestKeysWithDotOrEmptySegmentsDoNotDeletePublishedFiles(): void
+    {
+        $this->publisher()->publish($this->target());
+
+        // Podstrčený manifest: nekanonické klíče s otisky právě
+        // publikovaných souborů. Kdyby prošly, './texyla.js' by se
+        // nepoznal jako žádaný soubor a smazal by se jako zaniklý.
+        $path = $this->target() . '/' . Publisher::MANIFEST;
+        $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['files']);
+        $manifest['files']['./texyla.js'] = hash('sha256', $this->read('texyla.js'));
+        $manifest['files']['themes//light/theme.css'] = hash('sha256', $this->read('themes/light/theme.css'));
+        $manifest['files']['themes/./classic/theme.css'] = hash('sha256', $this->read('themes/classic/theme.css'));
+        $manifest['files']['toolbar.json/'] = hash('sha256', $this->read('toolbar.json'));
+        $manifest['conflicts'] = ['./texyla.js' => hash('sha256', $this->read('texyla.js'))];
+        file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame([], $report->removed);
+        self::assertSame([], $report->conflicts);
+        self::assertFileExists($this->target() . '/texyla.js');
+        self::assertFileExists($this->target() . '/themes/light/theme.css');
+        self::assertFileExists($this->target() . '/themes/classic/theme.css');
+        self::assertFileExists($this->target() . '/toolbar.json');
+
+        // Nekanonické klíče se jako neplatné zahodí a do manifestu
+        // se nevrátí; kanonické záznamy zůstanou.
+        $restored = $this->manifestData();
+        self::assertIsArray($restored['files']);
+        self::assertArrayHasKey('texyla.js', $restored['files']);
+        self::assertArrayNotHasKey('./texyla.js', $restored['files']);
+        self::assertArrayNotHasKey('themes//light/theme.css', $restored['files']);
+        self::assertArrayNotHasKey('themes/./classic/theme.css', $restored['files']);
+        self::assertArrayNotHasKey('toolbar.json/', $restored['files']);
+        self::assertArrayNotHasKey('conflicts', $restored);
+    }
+
+    public function testDirectoryWhereFileBelongsStopsPublishBeforeWriting(): void
+    {
+        mkdir($this->target() . '/texyla.js', 0775, true);
+
+        foreach ([true, false] as $checkOnly) {
+            try {
+                $this->publisher()->publish($this->target(), checkOnly: $checkOnly);
+                self::fail('Adresář na místě texyla.js měl publikaci zastavit.');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('not a regular file', $e->getMessage());
+            }
+        }
+
+        // Nic se nezapsalo: v cíli je jen ten adresář.
+        $entries = scandir($this->target());
+        self::assertNotFalse($entries);
+        self::assertSame(['texyla.js'], array_values(array_diff($entries, ['.', '..'])));
+    }
+
+    public function testDirectoryWhereManifestBelongsStopsPublishBeforeWriting(): void
+    {
+        $this->publisher()->publish($this->target());
+        file_put_contents($this->target() . '/texyla-endpoint.php', "<?php // vlastní\n");
+        unlink($this->target() . '/' . Publisher::MANIFEST);
+        mkdir($this->target() . '/' . Publisher::MANIFEST);
+
+        foreach ([true, false] as $checkOnly) {
+            try {
+                $this->publisher()->publish($this->target(), checkOnly: $checkOnly);
+                self::fail('Adresář na místě manifestu měl publikaci zastavit.');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('not a regular file', $e->getMessage());
+            }
+        }
+
+        // Konflikt se nestihl zapsat jako .new; žádný částečný stav.
+        self::assertFileDoesNotExist($this->target() . '/texyla-endpoint.php.new');
+        self::assertSame("<?php // vlastní\n", $this->read('texyla-endpoint.php'));
+    }
+
+    public function testDirectoryWhereNewFileBelongsStopsPublishBeforeWriting(): void
+    {
+        $this->publisher()->publish($this->target());
+        file_put_contents($this->target() . '/texyla-endpoint.php', "<?php // vlastní\n");
+        mkdir($this->target() . '/texyla-endpoint.php.new');
+        $manifestBefore = $this->read(Publisher::MANIFEST);
+
+        foreach ([true, false] as $checkOnly) {
+            try {
+                $this->publisher()->publish($this->target(), checkOnly: $checkOnly);
+                self::fail('Adresář na místě .new měl publikaci zastavit.');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('not a regular file', $e->getMessage());
+            }
+        }
+
+        self::assertDirectoryExists($this->target() . '/texyla-endpoint.php.new');
+        self::assertSame($manifestBefore, $this->read(Publisher::MANIFEST));
+    }
+
+    public function testTargetThatIsFileIsRejected(): void
+    {
+        file_put_contents($this->target(), "soubor, ne adresář\n");
+
+        foreach ([true, false] as $checkOnly) {
+            try {
+                $this->publisher()->publish($this->target(), checkOnly: $checkOnly);
+                self::fail('Cíl jako soubor měl být odmítnut.');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('not a directory', $e->getMessage());
+            }
+        }
+
+        self::assertSame("soubor, ne adresář\n", file_get_contents($this->target()));
+
+        // Totéž pro cíl pod souborem.
+        try {
+            $this->publisher()->publish($this->target() . '/texyla', checkOnly: true);
+            self::fail('Cíl pod souborem měl být odmítnut.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('not a directory', $e->getMessage());
+        }
+    }
+
+    public function testFileWhereDirectoryBelongsStopsPublishBeforeWriting(): void
+    {
+        mkdir($this->target(), 0775, true);
+        file_put_contents($this->target() . '/themes', "soubor, ne adresář\n");
+
+        foreach ([true, false] as $checkOnly) {
+            try {
+                $this->publisher()->publish($this->target(), checkOnly: $checkOnly);
+                self::fail('Soubor na místě adresáře themes měl publikaci zastavit.');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('not a directory', $e->getMessage());
+            }
+        }
+
+        // Ani soubory mimo themes se nezapsaly.
+        self::assertFileDoesNotExist($this->target() . '/texyla.js');
+        self::assertFileDoesNotExist($this->target() . '/' . Publisher::MANIFEST);
+    }
+
+    public function testDirectoryReplacingObsoleteFileIsKeptAndRecorded(): void
+    {
+        $this->publisher()->publish($this->target());
+        mkdir($this->target() . '/themes/zaniklé/theme.css', 0775, true);
+        $this->setManifestHash('themes/zaniklé/theme.css', hash('sha256', 'a'));
+
+        $check = $this->publisher()->publish($this->target(), checkOnly: true);
+        self::assertSame(['themes/zaniklé/theme.css'], $check->kept);
+        self::assertSame([], $check->removed);
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['themes/zaniklé/theme.css'], $report->kept);
+        self::assertSame([], $report->removed);
+        self::assertDirectoryExists($this->target() . '/themes/zaniklé/theme.css');
+        $manifest = $this->manifestData();
+        self::assertIsArray($manifest['files']);
+        self::assertArrayHasKey('themes/zaniklé/theme.css', $manifest['files']);
+    }
+
+    public function testFailedRemovalThrowsAndKeepsManifestRecord(): void
+    {
+        $this->publisher()->publish($this->target());
+        mkdir($this->target() . '/themes/zaniklé', 0775, true);
+        file_put_contents($this->target() . '/themes/zaniklé/theme.css', 'a');
+        $this->setManifestHash('themes/zaniklé/theme.css', hash('sha256', 'a'));
+
+        FaultInjection::$unlinkHook = static fn (string $path): ?bool => str_ends_with(
+            $path,
+            '/themes/zaniklé/theme.css',
+        ) ? false : null;
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Selhání mazání mělo publikaci zastavit výjimkou.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('Cannot delete file', $e->getMessage());
+        } finally {
+            FaultInjection::reset();
+        }
+
+        // Soubor i záznam v manifestu zůstaly, takže se mazání zopakuje.
+        self::assertFileExists($this->target() . '/themes/zaniklé/theme.css');
+        $manifest = $this->manifestData();
+        self::assertIsArray($manifest['files']);
+        self::assertArrayHasKey('themes/zaniklé/theme.css', $manifest['files']);
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['themes/zaniklé/theme.css'], $report->removed);
+        self::assertFileDoesNotExist($this->target() . '/themes/zaniklé/theme.css');
+        $manifest = $this->manifestData();
+        self::assertIsArray($manifest['files']);
+        self::assertArrayNotHasKey('themes/zaniklé/theme.css', $manifest['files']);
+    }
+
+    public function testFailedStaleNewDeletionThrowsAndRetries(): void
+    {
+        $this->publisher()->publish($this->target());
+        $generated = $this->read('texyla.js');
+        file_put_contents($this->target() . '/texyla.js', "uživatel\n");
+        $this->publisher()->publish($this->target());
+        self::assertFileExists($this->target() . '/texyla.js.new');
+
+        // Konflikt vyřešen převzetím nové verze; .new má zmizet.
+        file_put_contents($this->target() . '/texyla.js', $generated);
+
+        FaultInjection::$unlinkHook = static fn (string $path): ?bool => str_ends_with(
+            $path,
+            '/texyla.js.new',
+        ) ? false : null;
+
+        try {
+            $this->publisher()->publish($this->target());
+            self::fail('Selhání mazání .new mělo publikaci zastavit výjimkou.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('Cannot delete file', $e->getMessage());
+        } finally {
+            FaultInjection::reset();
+        }
+
+        // .new i evidence konfliktu v manifestu zůstaly pro opakování.
+        self::assertFileExists($this->target() . '/texyla.js.new');
+        $manifest = $this->manifestData();
+        self::assertIsArray($manifest['conflicts']);
+        self::assertArrayHasKey('texyla.js', $manifest['conflicts']);
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame([], $report->conflicts);
+        self::assertFileDoesNotExist($this->target() . '/texyla.js.new');
+    }
+
+    /** @return array<mixed> */
+    private function manifestData(): array
+    {
+        $data = json_decode($this->read(Publisher::MANIFEST), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        return $data;
     }
 
     public function testPublishLeavesNoTemporaryFiles(): void

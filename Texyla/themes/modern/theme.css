@@ -112,6 +112,15 @@
     border-color: var(--texyla-border-strong);
 }
 
+.texyla-theme-modern .texyla-toolbar__btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.texyla-theme-modern .texyla-toolbar__btn:disabled:hover {
+    background: var(--texyla-bg);
+}
+
 .texyla-theme-modern .texyla-toolbar__btn:focus-visible {
     outline: 2px solid var(--texyla-accent);
     outline-offset: 1px;

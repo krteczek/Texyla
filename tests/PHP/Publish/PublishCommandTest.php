@@ -139,6 +139,21 @@ final class PublishCommandTest extends PublishTestCase
         self::assertStringNotContainsString('Icons:', $this->text());
     }
 
+    public function testCheckAndPublishFailWithDirectoryWhereFileBelongs(): void
+    {
+        // Adresář na místě texyla.js: --check nesmí hlásit „would
+        // create“ (exit 1), ale chybu (exit 2), stejně jako publikace.
+        mkdir($this->project . '/public/texyla/texyla.js', 0775, true);
+
+        self::assertSame(2, $this->runCommand(['publish', '--check']));
+        self::assertStringContainsString('Error:', $this->text());
+        self::assertStringContainsString('not a regular file', $this->text());
+
+        self::assertSame(2, $this->runCommand(['publish']));
+        self::assertStringContainsString('not a regular file', $this->text());
+        self::assertFileDoesNotExist($this->project . '/public/texyla/texyla-endpoint.php');
+    }
+
     public function testUnknownIconFails(): void
     {
         self::assertSame(2, $this->runCommand(['publish', '--icon=Neexistuje']));

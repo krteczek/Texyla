@@ -343,6 +343,73 @@ describe('dialogy', () => {
 
     expect(dialog()).toBeNull();
   });
+
+  it('destroy po odpojení wrapperu uklidí posluchač kláves', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('link');
+    expect(dialog()).not.toBeNull();
+
+    // Hostitel odstraní celý wrapper i s otevřeným dialogem
+    // a teprve potom zavolá destroy().
+    document.querySelector('.texyla-wrap')!.remove();
+    editor.destroy();
+
+    // Posluchač na dokumentu musí být odpojený: Tab ani Escape
+    // už nesmí být pohlcovány.
+    for (const key of ['Tab', 'Escape']) {
+      const event = new (window as any).KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(event);
+      expect(event.defaultPrevented, key).toBe(false);
+    }
+  });
+
+  it('close po odpojení kontejneru vyřeší promise obou druhů dialogu', async () => {
+    const { DialogManager } = await import('../../Texyla/Js/dialog.js');
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const manager = new DialogManager(container);
+
+    const formResult = manager.open({
+      title: 'Test',
+      fields: [{ name: 'text', type: 'text' }],
+      labels: { submit: 'OK', cancel: 'Zrušit', required: 'Vyplňte' },
+      translate: () => null,
+    } as any);
+    expect(manager.isOpen()).toBe(true);
+
+    container.remove();
+    manager.close();
+
+    await expect(formResult).resolves.toBeNull();
+    expect(manager.isOpen()).toBe(false);
+
+    const contentResult = manager.openContent({
+      title: 'Test',
+      content: document.createElement('p'),
+      closeLabel: 'Zavřít',
+    });
+    manager.close();
+
+    await expect(contentResult).resolves.toBeUndefined();
+    expect(manager.isOpen()).toBe(false);
+
+    for (const key of ['Tab', 'Escape']) {
+      const event = new (window as any).KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(event);
+      expect(event.defaultPrevented, key).toBe(false);
+    }
+  });
 });
 
 describe('dialog – focus trap', () => {

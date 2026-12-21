@@ -2001,6 +2001,9 @@
   }
 
   // Texyla/Js/selection.ts
+  function isTextareaEditable(textarea) {
+    return !textarea.readOnly && !textarea.matches(":disabled");
+  }
   function getSelection(textarea) {
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
@@ -2012,6 +2015,14 @@
     };
   }
   function replaceRange(textarea, start, end, text) {
+    if (!isTextareaEditable(textarea)) {
+      return 0;
+    }
+    const effectiveText = truncateToMaxLength(textarea, start, end, text);
+    if (effectiveText === "" && text !== "" && start === end) {
+      return 0;
+    }
+    const lengthBefore = textarea.value.length;
     textarea.focus();
     textarea.selectionStart = start;
     textarea.selectionEnd = end;
@@ -2022,18 +2033,18 @@
     textarea.addEventListener("input", markInputFired);
     let inserted = false;
     const doc = textarea.ownerDocument;
-    if (text !== "" && typeof doc.execCommand === "function") {
+    if (effectiveText !== "" && typeof doc.execCommand === "function") {
       try {
-        inserted = doc.execCommand("insertText", false, text);
+        inserted = doc.execCommand("insertText", false, effectiveText);
       } catch {
         inserted = false;
       }
     }
     if (!inserted) {
       if (typeof textarea.setRangeText === "function") {
-        textarea.setRangeText(text, start, end, "end");
+        textarea.setRangeText(effectiveText, start, end, "end");
       } else {
-        textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
+        textarea.value = textarea.value.substring(0, start) + effectiveText + textarea.value.substring(end);
       }
     }
     textarea.removeEventListener("input", markInputFired);
@@ -2044,45 +2055,88 @@
         InputEventCtor !== void 0 ? new InputEventCtor("input", {
           bubbles: true,
           inputType: "insertText",
-          data: text
+          data: effectiveText
         }) : new Event("input", { bubbles: true })
       );
     }
+    return textarea.value.length - (lengthBefore - (end - start));
+  }
+  function truncateToMaxLength(textarea, start, end, text) {
+    const maxLength = textarea.maxLength;
+    if (maxLength < 0) {
+      return text;
+    }
+    const room = maxLength - (textarea.value.length - (end - start));
+    if (room >= text.length) {
+      return text;
+    }
+    if (room <= 0) {
+      return "";
+    }
+    let truncated = text.slice(0, room);
+    const lastUnit = truncated.charCodeAt(truncated.length - 1);
+    if (lastUnit >= 55296 && lastUnit <= 56319) {
+      truncated = truncated.slice(0, -1);
+    }
+    return truncated;
   }
   function replaceSelection(textarea, text) {
+    if (!isTextareaEditable(textarea)) {
+      return;
+    }
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
-    replaceRange(textarea, start, end, text);
-    const newPos = start + text.length;
+    const insertedLength = replaceRange(textarea, start, end, text);
+    const newPos = start + insertedLength;
     textarea.selectionStart = newPos;
     textarea.selectionEnd = newPos;
     textarea.focus();
   }
   function wrapSelection(textarea, before, after, placeholder) {
+    if (!isTextareaEditable(textarea)) {
+      return;
+    }
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
     const selected = textarea.value.substring(start, end);
     if (selected.length === 0) {
       const inserted = before + placeholder + after;
-      replaceRange(textarea, start, end, inserted);
-      const placeholderStart = start + before.length;
-      const placeholderEnd = placeholderStart + placeholder.length;
+      const insertedLength2 = replaceRange(textarea, start, end, inserted);
+      const placeholderStart = Math.min(
+        start + before.length,
+        start + insertedLength2
+      );
+      const placeholderEnd = Math.min(
+        placeholderStart + placeholder.length,
+        start + insertedLength2
+      );
       textarea.selectionStart = placeholderStart;
       textarea.selectionEnd = placeholderEnd;
       textarea.focus();
       return;
     }
     const wrapped = before + selected + after;
-    replaceRange(textarea, start, end, wrapped);
-    textarea.selectionStart = start + before.length;
-    textarea.selectionEnd = start + before.length + selected.length;
+    const insertedLength = replaceRange(textarea, start, end, wrapped);
+    const selectionStart = Math.min(
+      start + before.length,
+      start + insertedLength
+    );
+    textarea.selectionStart = selectionStart;
+    textarea.selectionEnd = Math.min(
+      selectionStart + selected.length,
+      start + insertedLength
+    );
     textarea.focus();
   }
   function insertAtCursor(textarea, text, cursorOffset) {
+    if (!isTextareaEditable(textarea)) {
+      return;
+    }
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
-    replaceRange(textarea, start, end, text);
-    const newPos = cursorOffset !== void 0 ? start + cursorOffset : start + text.length;
+    const insertedLength = replaceRange(textarea, start, end, text);
+    const offset = Math.min(cursorOffset ?? insertedLength, insertedLength);
+    const newPos = start + offset;
     textarea.selectionStart = newPos;
     textarea.selectionEnd = newPos;
     textarea.focus();
@@ -2192,6 +2246,9 @@
   // Texyla/Js/actions.ts
   function executeAction(context) {
     const { textarea, button } = context;
+    if (!isTextareaEditable(textarea)) {
+      return;
+    }
     switch (button.type) {
       case "wrap":
         executeWrap(textarea, button);
@@ -2291,8 +2348,8 @@
     const prefix = before === "" || before.endsWith("\n") ? "" : "\n\n";
     const suffix = after === "" || after.startsWith("\n") ? "" : "\n";
     const inserted = prefix + text + suffix;
-    replaceRange(textarea, start, end, inserted);
-    const caret = start + inserted.length;
+    const insertedLength = replaceRange(textarea, start, end, inserted);
+    const caret = start + insertedLength;
     textarea.selectionStart = caret;
     textarea.selectionEnd = caret;
     textarea.focus();
@@ -2363,11 +2420,42 @@
     system.className = "texyla-toolbar__system";
     toolbar.appendChild(system);
     container.appendChild(toolbar);
+    const actionButtons = Array.from(
+      toolbar.querySelectorAll(
+        "[data-button-id], [data-submenu]"
+      )
+    );
+    const syncEditableState = () => {
+      const editable = isTextareaEditable(textarea);
+      for (const button of actionButtons) {
+        button.disabled = !editable;
+      }
+      if (!editable) {
+        registry.closeAll();
+      }
+    };
+    syncEditableState();
+    const observer = typeof MutationObserver === "function" ? new MutationObserver(syncEditableState) : null;
+    if (observer !== null) {
+      observer.observe(textarea, {
+        attributes: true,
+        attributeFilter: ["readonly", "disabled"]
+      });
+      for (let ancestor = textarea.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
+        if (ancestor.tagName === "FIELDSET") {
+          observer.observe(ancestor, {
+            attributes: true,
+            attributeFilter: ["disabled"]
+          });
+        }
+      }
+    }
     return {
       element: toolbar,
       system,
       closeMenus: () => {
         registry.closeAll();
+        observer?.disconnect();
       }
     };
   }
@@ -2484,6 +2572,9 @@
       }
     };
     const open = (focusFirst) => {
+      if (trigger.disabled) {
+        return;
+      }
       clearCloseTimer();
       registry.closeAll(close);
       if (!panel.hidden) {
@@ -2761,10 +2852,12 @@
         overlay.appendChild(dialog);
         let detachKeys = () => {
         };
+        let finished = false;
         const finish = () => {
-          if (!overlay.isConnected) {
+          if (finished) {
             return;
           }
+          finished = true;
           detachKeys();
           overlay.remove();
           if (this.current?.element === overlay) {
@@ -2833,10 +2926,12 @@
       overlay.appendChild(dialog);
       let detachKeys = () => {
       };
+      let finished = false;
       const finish = (result) => {
-        if (!overlay.isConnected) {
+        if (finished) {
           return;
         }
+        finished = true;
         detachKeys();
         overlay.remove();
         if (this.current?.element === overlay) {
