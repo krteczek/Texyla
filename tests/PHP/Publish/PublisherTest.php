@@ -184,7 +184,13 @@ final class PublisherTest extends PublishTestCase
         // Not taken over: the repository index (the published one is
         // generated), invalid codes and other files.
         file_put_contents($library . '/lang/index.json', '{"format":1,"languages":["xx"]}');
-        file_put_contents($library . '/lang/DE.json', '{}');
+        // An uppercase code is invalid, but on a case-insensitive file
+        // system (Windows) DE.json is the same file as de.json above, so
+        // this case can only be set up where names are case-sensitive.
+        $caseSensitive = PHP_OS_FAMILY !== 'Windows';
+        if ($caseSensitive) {
+            file_put_contents($library . '/lang/DE.json', '{}');
+        }
         file_put_contents($library . '/lang/de-DE.json', '{}');
         file_put_contents($library . '/lang/notes.txt', 'poznámky');
         file_put_contents($library . '/lang/.gitkeep', '');
@@ -200,7 +206,9 @@ final class PublisherTest extends PublishTestCase
             ['format' => 1, 'languages' => ['cs', 'en', 'de', 'pl']],
             $this->languageIndex(),
         );
-        self::assertFileDoesNotExist($this->target() . '/lang/DE.json');
+        if ($caseSensitive) {
+            self::assertFileDoesNotExist($this->target() . '/lang/DE.json');
+        }
         self::assertFileDoesNotExist($this->target() . '/lang/de-DE.json');
         self::assertFileDoesNotExist($this->target() . '/lang/notes.txt');
         self::assertFileDoesNotExist($this->target() . '/lang/.gitkeep');
