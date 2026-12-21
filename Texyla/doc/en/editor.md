@@ -6,11 +6,13 @@ The JavaScript part of Texyla. Layers: `index` (public API) → `library` (insta
 ## Initialization
 
 ```html
-<script src="assets/texyla.js"></script>
+<script src="/texyla/texyla.js"></script>
 ```
 
-`assets` is the public URL path where the application publishes `texyla.js`
-and `themes/`; the `vendor/bin/texyla publish` command writes them into `public/texyla/`, so `assets` is `/texyla` (see [Publishing](publish.md)).
+`/texyla` is the public URL path matching the default target of the
+`vendor/bin/texyla publish` command, which writes `texyla.js` and `themes/`
+into `public/texyla/` (see [Publishing](publish.md)). When publishing
+elsewhere, adjust the path to the actual location.
 
 After loading, the script initializes all `<textarea data-texyla-config="…">` elements
 on the page by itself. Dynamically added editors must be initialized manually:
@@ -62,7 +64,7 @@ The textarea is the one place of configuration for the editor: it carries the co
 ```php
 $attributes = Texyla\editor()->getAttributes(
     $texy,
-    'texyla-endpoint.php',
+    '/texyla/texyla-endpoint.php',
     maxBytes: 65535,   // database field size, in bytes
 );
 ```

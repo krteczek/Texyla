@@ -6,11 +6,13 @@ JavaScriptová část Texyly. Vrstvy: `index` (veřejné API) → `library` (evi
 ## Inicializace
 
 ```html
-<script src="assets/texyla.js"></script>
+<script src="/texyla/texyla.js"></script>
 ```
 
-`assets` je veřejná URL cesta, na kterou aplikace publikuje `texyla.js`
-a `themes/`; příkaz `vendor/bin/texyla publish` je zapíše do `public/texyla/`, tedy `assets` je `/texyla` (viz [Publikace](publish.md)).
+`/texyla` je veřejná URL cesta odpovídající výchozímu cíli příkazu
+`vendor/bin/texyla publish`, který `texyla.js` a `themes/` zapíše do
+`public/texyla/` (viz [Publikace](publish.md)). Při publikaci jinam cestu
+upravte podle skutečného umístění.
 
 Po načtení skript sám inicializuje všechny `<textarea data-texyla-config="…">`
 ve stránce. Dynamicky přidané editory se inicializují ručně:
@@ -60,7 +62,7 @@ Textarea je jedno místo nastavení editoru: nese konfiguraci získanou z Texy (
 ```php
 $attributes = Texyla\editor()->getAttributes(
     $texy,
-    'texyla-endpoint.php',
+    '/texyla/texyla-endpoint.php',
     maxBytes: 65535,   // velikost pole v databázi, v bajtech
 );
 ```

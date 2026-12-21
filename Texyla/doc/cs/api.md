@@ -20,14 +20,14 @@ Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atribut
 
 `$assetsVersion` je volitelná verze assetů: připojí se jako `?v=…` k CSS tématu i k ikonám, aby prohlížeč po úpravě tématu nepoužil starou kopii z cache. V praxi se předává čas poslední úpravy souboru (`filemtime`). Prázdný řetězec se stejně jako `null` vynechá a atribut `data-assets-version` nevznikne.
 
-`$assetsBaseUrl` je **veřejná URL cesta**, na které hostitelská aplikace servíruje assety — ne cesta na disku. Musí odpovídat umístění `texyla.js`, `themes/` a `texyla.png` v document rootu (například `assets`).
+`$assetsBaseUrl` je **veřejná URL cesta**, na které hostitelská aplikace servíruje assety — ne cesta na disku. Musí odpovídat umístění `texyla.js`, `themes/` a `texyla.png` v document rootu (výchozí publish do `public/texyla/` odpovídá `/texyla`).
 
 ```php
 $attributes = Texyla\editor()->getAttributes(
     $texy,                  // instance Texy\Texy
-    'texyla-endpoint.php',  // URL AJAX endpointu
-    'classic',              // téma
-    'assets',               // veřejná URL cesta k assetům
+    '/texyla/texyla-endpoint.php',  // URL AJAX endpointu
+    'classic',                      // téma
+    '/texyla',                      // veřejná URL cesta k assetům
 );
 ```
 

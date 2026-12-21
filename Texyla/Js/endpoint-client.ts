@@ -176,7 +176,9 @@ function isValidResponse(value: unknown): value is TexylaEndpointResponse {
 
   if (v.version !== SUPPORTED_CONTRACT_VERSION) return false;
   if (typeof v.success !== 'boolean') return false;
-  if (v.html !== null && typeof v.html !== 'string') return false;
+  // Kontrakt: success:true nese html jako řetězec (i prázdný),
+  // success:false nese html: null.
+  if (v.success ? typeof v.html !== 'string' : v.html !== null) return false;
   if (typeof v.messages !== 'object' || v.messages === null) return false;
 
   const messages = v.messages as Record<string, unknown>;

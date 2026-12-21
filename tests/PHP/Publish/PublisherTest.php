@@ -297,6 +297,20 @@ final class PublisherTest extends PublishTestCase
         }
     }
 
+    public function testFilesystemRootTargetIsRejected(): void
+    {
+        // Kořen souborového systému (na Windows kořen disku, na kterém
+        // leží vendor) obsahuje vendor i knihovnu, takže nesmí projít.
+        $root = DIRECTORY_SEPARATOR === '\\'
+            ? substr(Publisher::normalize($this->vendorDir()), 0, 3)
+            : '/';
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('must not contain or be inside');
+
+        $this->publisher()->publish($root);
+    }
+
     public function testFilesOutsideTargetAreUntouched(): void
     {
         file_put_contents($this->project . '/public/index.php', "<?php // aplikace\n");

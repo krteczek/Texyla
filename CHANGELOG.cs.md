@@ -27,6 +27,8 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 - [x] Dokumentace API, konfigurace, bezpečnostního modelu a JSON kontraktu aktualizována, včetně JavaScriptového API a `destroy()` v `api.md`; README uvádí, že balíček je na Packagistu.
 
 ### Opraveno
+- [x] Publish odmítne i kořen souborového systému (na Windows kořen disku) jako cílový adresář; dřív kontrola zakázaných umístění kořen nepoznala jako adresář obsahující `vendor/` a knihovnu. Rychlý příklad v README a dokumentaci používá cesty odpovídající výchozí publikaci do `public/texyla/` (`/texyla/texyla-endpoint.php`, `/texyla/texyla.js`) a atribuce SVG remaku Silk v `NOTICE` výslovně uvádí Marka Jamese a odkaz na CC BY 4.0.
+- [x] Klient odmítne odpověď endpointu, kde `success` a `html` nesouhlasí s kontraktem (`success: true` bez řetězcového `html`, `success: false` s HTML), místo aby zobrazil prázdný náhled.
 - [x] Vygenerovaný endpoint definuje konstanty `TEXYLA_MAX_REQUEST_SIZE` a `TEXYLA_LOG_ERRORS` jen tehdy, když ještě nejsou definované; předdefinování ve vstupním skriptu aplikace už nevyvolá warning a hodnoty zůstanou zachovány.
 - [x] Timeout náhledu i při pomalém čtení těla odpovědi hlásí `ENDPOINT_TIMEOUT`, ne neplatný JSON; kontrola docrootu odmítá symbolické odkazy; validace dialogů kontroluje i maximální hodnotu číselných polí.
 - [x] Publish běží pod výhradním zámkem mimo cílový adresář (deterministický název v systémovém dočasném adresáři): souběžná publikace do téhož cíle selže hned a `publish --check` bere tentýž zámek sdíleně, takže počká na běžící publikaci a v cíli přitom nic nevytváří ani nemění, a to i při první publikaci.

@@ -143,6 +143,35 @@ describe('endpoint-client', () => {
       .rejects.toBeInstanceOf(EndpointClientError);
   });
 
+  it.each([
+    { success: true, html: null },
+    { success: false, html: '<p>hello</p>' },
+  ])(
+    'nesouhlasný vztah success/html ($success) → ENDPOINT_INVALID_CONTRACT',
+    async ({ success, html }) => {
+      const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          version: 2,
+          success,
+          html,
+          messages: { error: [], warning: [] },
+        }),
+      }) as any;
+
+      const error = await requestPreview(
+        'http://localhost/endpoint',
+        makeRequest(),
+        new AbortController().signal,
+      ).catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(EndpointClientError);
+      expect((error as InstanceType<typeof EndpointClientError>).code)
+        .toBe('ENDPOINT_INVALID_CONTRACT');
+    },
+  );
+
   it.each([0, 1, 3, 1.5])(
     'nepodporovaná verze kontraktu %s → EndpointClientError',
     async (version) => {

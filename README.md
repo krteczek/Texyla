@@ -68,9 +68,9 @@ $texy->allowedSyntax['phrase/em'] = true;
 
 $attributes = Texyla\editor()->getAttributes(
     $texy,
-    'texyla-endpoint.php',  // URL endpointu
-    'classic',              // téma
-    'assets',               // veřejná URL cesta k assetům
+    '/texyla/texyla-endpoint.php',  // URL endpointu
+    'classic',                      // téma
+    '/texyla',                      // veřejná URL cesta k assetům
 );
 ?>
 
@@ -78,7 +78,7 @@ $attributes = Texyla\editor()->getAttributes(
     <?= $attr ?>="<?= $value ?>"
 <?php endforeach ?>></textarea>
 
-<script src="assets/texyla.js"></script>
+<script src="/texyla/texyla.js"></script>
 ```
 
 `$assetsBaseUrl` je **URL cesta, ne cesta na disku** – musí odpovídat tomu,

@@ -25,17 +25,21 @@ The PNG icons in Texyla/themes/classic/icons/ come from the original
 Texyla project and are famfamfam Silk icons by Mark James.
 Author: Mark James
 https://mark.james.name/
-Original icon set: http://www.famfamfam.com/lab/icons/silk/
+Original icon set: https://github.com/markjames/famfamfam-silk-icons
+(the original famfamfam.com website no longer exists)
 License: Creative Commons Attribution 2.5
 The original Texyla repository does not contain a per-file license notice;
 the attribution above is the license notice for these icons.
 
 famfamfam-silk-svg (SVG icons)
 ------------------------------
-The SVG icon set in Texyla/themes/classic/icons-svg/ is a remake of Silk
-by nismo-camassia:
+The SVG icon set in Texyla/themes/classic/icons-svg/ is a remake of the
+famfamfam Silk icons by Mark James (https://mark.james.name/,
+see "Silk icons (PNG)" above).
+SVG remake by nismo-camassia:
 https://github.com/nismo-camassia/famfamfam-silk-svg
 License: Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
 
 Tabler Icons (SVG icons)
 ------------------------

@@ -20,14 +20,14 @@ Returns a map of HTML attribute → value. The values are escaped for the HTML a
 
 `$assetsVersion` is an optional asset version: it is appended as `?v=…` to the theme CSS as well as to the icons, so that after a theme is modified the browser does not use an old cached copy. In practice, the file modification time (`filemtime`) is passed. An empty string is omitted just like `null`, and no `data-assets-version` attribute is produced.
 
-`$assetsBaseUrl` is a **public URL path** where the host application serves the assets — not a path on disk. It must match the location of `texyla.js`, `themes/`, and `texyla.png` in the document root (for example `assets`).
+`$assetsBaseUrl` is a **public URL path** where the host application serves the assets — not a path on disk. It must match the location of `texyla.js`, `themes/`, and `texyla.png` in the document root (the default publish into `public/texyla/` corresponds to `/texyla`).
 
 ```php
 $attributes = Texyla\editor()->getAttributes(
     $texy,                  // Texy\Texy instance
-    'texyla-endpoint.php',  // AJAX endpoint URL
-    'classic',              // theme
-    'assets',               // public URL path to assets
+    '/texyla/texyla-endpoint.php',  // AJAX endpoint URL
+    'classic',                      // theme
+    '/texyla',                      // public URL path to assets
 );
 ```
 

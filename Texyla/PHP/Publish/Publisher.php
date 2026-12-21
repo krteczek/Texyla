@@ -556,14 +556,18 @@ final class Publisher
         $library = self::resolvePath(self::normalize($this->libraryRoot));
 
         // Na Windows se cesty porovnávají bez ohledu na velikost písmen.
-        $fold = static fn (string $path): string => DIRECTORY_SEPARATOR === '\\'
-            ? strtolower($path)
-            : $path;
+        // Prefix adresáře končí právě jedním lomítkem: u kořene (`/` i
+        // `C:/`) by prosté připojení dalšího lomítka vytvořilo `//`
+        // a kontrola by kořen jako nadřazený adresář nepoznala.
+        $prefix = static fn (string $path): string => rtrim(
+            DIRECTORY_SEPARATOR === '\\' ? strtolower($path) : $path,
+            '/',
+        ) . '/';
 
         foreach ([$vendor, $library] as $protected) {
             if (
-                str_starts_with($fold($target) . '/', $fold($protected) . '/')
-                || str_starts_with($fold($protected) . '/', $fold($target) . '/')
+                str_starts_with($prefix($target), $prefix($protected))
+                || str_starts_with($prefix($protected), $prefix($target))
             ) {
                 throw new \InvalidArgumentException(sprintf(
                     'The target directory "%s" must not contain or be inside "%s".',
