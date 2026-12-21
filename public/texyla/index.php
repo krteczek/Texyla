@@ -134,6 +134,13 @@ foreach ($profileNames as $name) {
             $themeVersion,
             languageSwitch: true,
             toolbar: $toolbar,
+            // Počítadlo bajtů: limit je velikost databázového pole
+            // aplikace, aby se text při zápisu vešel bez uříznutí
+            // nebo chyby. Demo žádné pole nemá, 1500 B je cvičná
+            // hodnota těsně nad délkou demo textu (1351 B), aby šlo
+            // překročení snadno vyzkoušet. Editor jen varuje, nic
+            // nevynucuje a limit se neposílá do endpointu.
+            maxBytes: 1500,
         ),
         'syntaxes' => $enabled,
     ];
