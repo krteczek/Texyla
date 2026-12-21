@@ -67,6 +67,7 @@ beforeEach(() => {
 function makeTextarea(endpoint: string | null, config: object = VALID_CONFIG): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
   ta.setAttribute('data-texyla-config', JSON.stringify(config));
+  ta.setAttribute('data-lang', 'cs');
   if (endpoint !== null) {
     ta.setAttribute('data-endpoint', endpoint);
   }

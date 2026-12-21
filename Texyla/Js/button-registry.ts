@@ -1,5 +1,15 @@
 import toolbarMap from '../config/toolbar.json';
-import translations from '../config/translations.json';
+
+// Interface languages (baked cs/en + external language packs) live in
+// language.ts; re-exported here so existing imports keep working.
+export {
+  DEFAULT_LANGUAGE,
+  getAvailableLanguages,
+  getTranslations,
+  localizeMessage,
+  resolveLanguage,
+} from './language.js';
+export type { Translations } from './language.js';
 
 /** What the button inserts into the text (for wrap/insert, or a dialog template). */
 export interface InsertDefinition {
@@ -90,9 +100,6 @@ export interface ToolbarMap {
   layout: ToolbarLayoutItem[];
 }
 
-/** Translations for one language. */
-export type Translations = Record<string, string>;
-
 let cachedMap: ToolbarMap | null = null;
 
 /**
@@ -118,81 +125,6 @@ export function getButtons(override?: unknown): ButtonDefinition[] {
 
 export function getLayout(override?: unknown): ToolbarLayoutItem[] {
   return getToolbarMap(override).layout;
-}
-
-/**
- * Returns the translations for the given language.
- * If the language is not available, returns an empty object.
- */
-/**
- * Default editor interface language. This is different from `config.locale`
- * (that is Texy's typographic setting, not the language of buttons and messages).
- */
-export const DEFAULT_LANGUAGE = 'cs';
-
-/** Languages for which translations exist. */
-export function getAvailableLanguages(): string[] {
-  return Object.keys(translations);
-}
-
-/**
- * Selects the interface language. An unknown or missing language is replaced by the default.
- */
-export function resolveLanguage(requested: string | null | undefined): string {
-  if (typeof requested === 'string') {
-    const normalized = requested.trim().toLowerCase();
-
-    if (getAvailableLanguages().includes(normalized)) {
-      return normalized;
-    }
-  }
-
-  return DEFAULT_LANGUAGE;
-}
-
-export function getTranslations(language: string): Translations {
-  const all = translations as Record<string, Translations>;
-  return all[language] ?? {};
-}
-
-/**
- * Translates a message by its code.
- *
- * Looks up `message.<CODE>.<reason>` (when `params.reason` exists)
- * and then `message.<CODE>`. In the translation, `{name}` is replaced by the value from `params`.
- * If the translation or a parameter is missing, the original text is returned (for example
- * the English one from the server), so the user never sees an unfilled placeholder.
- */
-export function localizeMessage(
-  language: string,
-  code: string,
-  fallback: string,
-  params: Readonly<Record<string, string | number>> = {},
-): string {
-  const dictionary = getTranslations(language);
-  const reason = params.reason;
-  const template =
-    (typeof reason === 'string'
-      ? dictionary[`message.${code}.${reason}`]
-      : undefined) ?? dictionary[`message.${code}`];
-
-  if (template === undefined) {
-    return fallback;
-  }
-
-  let unresolved = false;
-  const text = template.replace(/\{(\w+)\}/g, (_match, name: string) => {
-    const value = params[name];
-
-    if (value === undefined) {
-      unresolved = true;
-      return '';
-    }
-
-    return String(value);
-  });
-
-  return unresolved ? fallback : text;
 }
 
 /** Is the button available for the given set of syntaxes? */

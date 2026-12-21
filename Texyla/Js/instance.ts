@@ -16,11 +16,18 @@ import { VERSION } from './version.js';
 import { PreviewView } from './preview.js';
 import type { PreviewStrings } from './preview.js';
 import {
-  getAvailableLanguages,
+  BAKED_LANGUAGES,
+  DEFAULT_LANGUAGE,
+  getLanguageName,
   getTranslations,
+  isLanguageReady,
+  loadLanguageIndex,
+  loadLanguagePack,
   localizeMessage,
+  normalizeLanguageCode,
+  parseLanguageList,
   resolveLanguage,
-} from './button-registry.js';
+} from './language.js';
 import {
   assetUrl,
   ensureThemeStylesheet,
@@ -71,10 +78,26 @@ export class Instance implements TexylaEditor {
   private readonly theme: string;
   private readonly assetsBase: string;
   private readonly assetsVersion: string | null;
-  /** Editor interface language (independent of the typographic config.locale). */
+  /**
+   * Editor interface language the editor actually speaks right now
+   * (independent of the typographic config.locale). While an external
+   * language pack is still loading during initialization this stays the
+   * default, so `getLanguage()` never claims a language without texts.
+   */
   private language: string;
+  /** Language requested for initialization (`data-lang`), before any load. */
+  private initialLanguage: string;
+  /** Languages the switch button cycles through, in order. */
+  private languageList: string[];
+  /** Was the list given by `data-lang-list`? Then no index is fetched. */
+  private readonly hasLanguageListAttribute: boolean;
   /** Show the language-switch button in the toolbar? */
   private readonly languageSwitch: boolean;
+  /**
+   * Counter of language requests. Every new request (and destroy) bumps
+   * it, so a pack that arrives late for a superseded request is dropped.
+   */
+  private languageRequestCounter = 0;
   /** Database field size in bytes for the counter, or null. */
   private readonly maxBytes: number | null;
 
@@ -123,7 +146,17 @@ export class Instance implements TexylaEditor {
       textarea.getAttribute('data-assets-base'),
     );
     this.assetsVersion = textarea.getAttribute('data-assets-version');
-    this.language = resolveLanguage(textarea.getAttribute('data-lang'));
+    this.initialLanguage = resolveLanguage(textarea.getAttribute('data-lang'));
+    // Until an external pack is loaded the editor speaks the default.
+    this.language = isLanguageReady(this.initialLanguage)
+      ? this.initialLanguage
+      : DEFAULT_LANGUAGE;
+    const languageList = parseLanguageList(
+      textarea.getAttribute('data-lang-list'),
+    );
+    this.hasLanguageListAttribute = languageList !== null;
+    this.languageList = languageList ?? [...BAKED_LANGUAGES];
+    this.includeInLanguageList(this.initialLanguage);
     this.languageSwitch = textarea.hasAttribute('data-lang-switch');
     this.maxBytes = parseMaxBytes(
       textarea.getAttribute('data-texyla-max-bytes'),
@@ -154,9 +187,47 @@ export class Instance implements TexylaEditor {
           'instance',
         );
       }
+    } catch (err) {
+      this.cleanupAfterFailedInit();
+      this.lifecycle.transitionTo('failed');
+      throw err;
+    }
 
+    this.loadLanguageIndexInBackground();
+
+    if (isLanguageReady(this.initialLanguage)) {
+      this.language = this.initialLanguage;
+      this.finishInit();
+      return;
+    }
+
+    // An external language: wait for its pack before building the DOM,
+    // so the toolbar never appears half-translated. The instance stays
+    // `initializing`; on failure or timeout it builds in the default
+    // language instead. `setLanguage()` or `destroy()` meanwhile bumps
+    // the request counter and this late answer is dropped.
+    const requestId = ++this.languageRequestCounter;
+    const requested = this.initialLanguage;
+
+    void loadLanguagePack(requested, this.assetsBase, this.assetsVersion).then(
+      (pack) => {
+        if (
+          requestId !== this.languageRequestCounter ||
+          !this.lifecycle.is('initializing')
+        ) {
+          return;
+        }
+
+        this.language = pack === null ? DEFAULT_LANGUAGE : requested;
+        this.finishInitInBackground();
+      },
+    );
+  }
+
+  /** Builds the DOM and marks the instance ready (synchronous init). */
+  private finishInit(): void {
+    try {
       this.buildDom();
-
       this.lifecycle.transitionTo('ready');
     } catch (err) {
       this.cleanupAfterFailedInit();
@@ -165,10 +236,63 @@ export class Instance implements TexylaEditor {
     }
   }
 
+  /**
+   * The same after an asynchronous language load. There is no caller left
+   * to throw to, so a build failure is logged and the instance fails.
+   */
+  private finishInitInBackground(): void {
+    try {
+      this.finishInit();
+    } catch (err) {
+      console.error('Texyla: initialization failed:', err);
+    }
+  }
+
+  /**
+   * Without `data-lang-list`, the switch button's list comes from
+   * `lang/index.json`. It is fetched in the background and only updates
+   * the list for the next switch — the DOM is not rebuilt for it.
+   * The host's attribute always wins and no index is fetched then.
+   */
+  private loadLanguageIndexInBackground(): void {
+    if (!this.languageSwitch || this.hasLanguageListAttribute) {
+      return;
+    }
+
+    void loadLanguageIndex(this.assetsBase, this.assetsVersion).then(
+      (languages) => {
+        if (
+          languages === null ||
+          this.lifecycle.is('destroying') ||
+          this.lifecycle.is('destroyed')
+        ) {
+          return;
+        }
+
+        this.languageList = languages;
+        // Keep the current language reachable even when the index does
+        // not name it (e.g. a manually added pack file).
+        this.includeInLanguageList(this.language);
+        this.includeInLanguageList(this.initialLanguage);
+      },
+    );
+  }
+
+  /** Appends a language to the switch list when it is not there yet. */
+  private includeInLanguageList(code: string): void {
+    if (!this.languageList.includes(code)) {
+      this.languageList.push(code);
+    }
+  }
+
   destroy(): void {
     if (this.lifecycle.is('destroyed') || this.lifecycle.is('destroying')) {
       return;
     }
+
+    // Cancel a pending language load: its late answer must not build
+    // the DOM of a destroyed instance.
+    this.languageRequestCounter++;
 
     this.lifecycle.transitionTo('destroying');
 
@@ -359,26 +483,100 @@ export class Instance implements TexylaEditor {
   }
 
   /**
-   * Switches the interface language. An unknown language is ignored. The toolbar,
-   * dialogs and preview are rebuilt; the textarea content remains unchanged.
+   * Switches the interface language. An invalid code is ignored. A baked
+   * or already loaded language rebuilds the toolbar, dialogs and preview
+   * at once; an external one is fetched first and the rebuild happens
+   * when its pack arrives — a superseded request's late answer is
+   * dropped, and a failed load keeps the current language. The textarea
+   * content remains unchanged. `getLanguage()` reports the language the
+   * editor actually speaks, so it changes only with the rebuild.
    */
   setLanguage(language: string): void {
-    const requested = language.trim().toLowerCase();
+    const requested = normalizeLanguageCode(language);
 
-    if (!getAvailableLanguages().includes(requested)) {
+    if (requested === null) {
       return;
     }
 
-    if (requested === this.language) {
+    if (
+      this.lifecycle.is('destroying') ||
+      this.lifecycle.is('destroyed') ||
+      this.lifecycle.is('failed')
+    ) {
       return;
     }
 
-    this.language = requested;
+    // Every accepted request supersedes a pending one, even a request
+    // for the language already in use.
+    const requestId = ++this.languageRequestCounter;
 
-    if (!this.lifecycle.is('ready')) {
+    if (this.lifecycle.is('created')) {
+      // Not initialized yet: remember the wish for init().
+      this.initialLanguage = requested;
+      this.language = isLanguageReady(requested)
+        ? requested
+        : DEFAULT_LANGUAGE;
+      this.includeInLanguageList(requested);
       return;
     }
 
+    if (isLanguageReady(requested)) {
+      if (this.lifecycle.is('ready') && requested === this.language) {
+        return; // Already speaking it; the pending request is cancelled.
+      }
+
+      this.language = requested;
+      this.includeInLanguageList(requested);
+
+      if (this.lifecycle.is('initializing')) {
+        // Still waiting for the initial pack: build now, in this language.
+        this.finishInit();
+      } else if (this.lifecycle.is('ready')) {
+        this.rebuildDom();
+      }
+
+      return;
+    }
+
+    const initializing = this.lifecycle.is('initializing');
+
+    void loadLanguagePack(requested, this.assetsBase, this.assetsVersion).then(
+      (pack) => {
+        if (requestId !== this.languageRequestCounter) {
+          return; // A newer request (or destroy) superseded this one.
+        }
+
+        if (initializing) {
+          if (!this.lifecycle.is('initializing')) {
+            return;
+          }
+
+          // Initialization was waiting: build in the loaded language,
+          // or in the default when the pack could not be loaded.
+          this.language = pack === null ? DEFAULT_LANGUAGE : requested;
+          this.includeInLanguageList(this.language);
+          this.finishInitInBackground();
+          return;
+        }
+
+        if (pack === null || !this.lifecycle.is('ready')) {
+          return; // Keep speaking the current language.
+        }
+
+        this.language = requested;
+        this.includeInLanguageList(requested);
+
+        try {
+          this.rebuildDom();
+        } catch (err) {
+          console.error('Texyla: switching the language failed:', err);
+        }
+      },
+    );
+  }
+
+  /** Rebuilds the DOM in the current language, dropping the preview. */
+  private rebuildDom(): void {
     this.abortController?.abort();
     this.abortController = null;
     this.requestCounter++;
@@ -393,9 +591,9 @@ export class Instance implements TexylaEditor {
     }
   }
 
-  /** The next language in order (for the switch button). */
+  /** The next language in this instance's list (for the switch button). */
   private nextLanguage(): string {
-    const languages = getAvailableLanguages();
+    const languages = this.languageList;
     const index = languages.indexOf(this.language);
 
     return languages[(index + 1) % languages.length] ?? this.language;
@@ -708,7 +906,12 @@ export class Instance implements TexylaEditor {
       const language = document.createElement('button');
       language.type = 'button';
       language.className = 'texyla-toolbar__btn texyla-toolbar__btn--language';
-      language.title = translations['language.switch'] ?? 'Change language';
+      // A pack may name its language in itself (e.g. Deutsch); that name
+      // is the most recognizable title for the switch button.
+      language.title =
+        getLanguageName(this.language) ??
+        translations['language.switch'] ??
+        'Change language';
       language.setAttribute('aria-label', language.title);
       language.dataset.action = 'language';
 
@@ -781,7 +984,7 @@ export class Instance implements TexylaEditor {
     const hasServerWarning = this.errors.some((error) =>
       error.code.startsWith('SERVER_'),
     );
-    const docsLanguage = this.language === 'en' ? 'en' : 'cs';
+    const docsLanguage = this.language === 'cs' ? 'cs' : 'en';
 
     void dialogs.openContent({
       title: translations['errors.title'] ?? 'Errors and warnings',

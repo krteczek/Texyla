@@ -5,8 +5,8 @@ import type { LifecycleState } from './types.js';
  * Thanks to this, TS does not allow an invalid transition — like an enum in PHP 8.
  */
 const ALLOWED_TRANSITIONS: Record<LifecycleState, readonly LifecycleState[]> = {
-  created:      ['initializing', 'failed'],
-  initializing: ['ready', 'failed'],
+  created:      ['initializing', 'failed', 'destroying'],
+  initializing: ['ready', 'failed', 'destroying'], // destroy while waiting for a language pack
   ready:        ['destroying'],
   destroying:   ['destroyed'],
   destroyed:    [],

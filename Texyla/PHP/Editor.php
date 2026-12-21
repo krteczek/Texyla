@@ -20,6 +20,10 @@ final class Editor
      *     toolbar.json
      * @param int|null $maxBytes database field size in bytes for the counter
      *     in the editor; null hides the counter
+     * @param list<string>|null $languages language codes offered by the
+     *     language switch, in switch order (for example `['cs', 'en', 'de']`);
+     *     null or an empty list omits the attribute and the editor falls back
+     *     to the published `lang/index.json`
      *
      * @return array<string, string>
      */
@@ -33,6 +37,7 @@ final class Editor
         bool $languageSwitch = false,
         ?array $toolbar = null,
         ?int $maxBytes = null,
+        ?array $languages = null,
     ): array {
         $config = Config::extract($texy);
 
@@ -66,6 +71,15 @@ final class Editor
             $attributes['data-lang-switch'] = '1';
         }
 
+        // Languages offered by the switch. The host application knows best
+        // which language packs lie on the site, including manually added
+        // ones; without the attribute, the editor reads lang/index.json.
+        if ($languages !== null && $languages !== []) {
+            $attributes['data-lang-list'] = $this->escapeAttribute(
+                implode(',', $this->normalizeLanguages($languages)),
+            );
+        }
+
         // Database field size for the byte counter in the editor.
         // Purely client-side information; the endpoint does not need it.
         if ($maxBytes !== null) {
@@ -92,6 +106,26 @@ final class Editor
         }
 
         return $normalized;
+    }
+
+    /**
+     * Validates every code like `$language` and removes duplicates,
+     * keeping the order of first occurrences.
+     *
+     * @param list<string> $languages
+     *
+     * @return list<string>
+     */
+    private function normalizeLanguages(array $languages): array
+    {
+        $normalized = [];
+
+        foreach ($languages as $language) {
+            $code = $this->normalizeLanguage($language);
+            $normalized[$code] = $code;
+        }
+
+        return array_values($normalized);
     }
 
     /**

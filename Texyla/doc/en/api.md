@@ -14,13 +14,13 @@ $editor = Texyla\editor();
 
 Prepares HTML attributes for `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null, ?int $maxBytes = null): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null, ?int $maxBytes = null, ?array $languages = null): array<string, string>`
 
 Returns a map of HTML attribute → value. The values are escaped for the HTML attribute context.
 
-`$assetsVersion` is an optional asset version: it is appended as `?v=…` to the theme CSS as well as to the icons, so that after a theme is modified the browser does not use an old cached copy. In practice, the file modification time (`filemtime`) is passed. An empty string is omitted just like `null`, and no `data-assets-version` attribute is produced.
+`$assetsVersion` is an optional asset version: it is appended as `?v=…` to the theme CSS, the icons, and the language packages, so that after a theme is modified the browser does not use an old cached copy. In practice, the file modification time (`filemtime`) is passed. An empty string is omitted just like `null`, and no `data-assets-version` attribute is produced.
 
-`$assetsBaseUrl` is a **public URL path** where the host application serves the assets — not a path on disk. It must match the location of `texyla.js`, `themes/`, and `texyla.png` in the document root (the default publish into `public/texyla/` corresponds to `/texyla`).
+`$assetsBaseUrl` is a **public URL path** where the host application serves the assets — not a path on disk. It must match the location of `texyla.js`, `themes/`, `lang/`, and `texyla.png` in the document root (the default publish into `public/texyla/` corresponds to `/texyla`).
 
 ```php
 $attributes = Texyla\editor()->getAttributes(
@@ -46,14 +46,15 @@ Usage in a template:
 | `$texy` | `Texy\Texy` | Texy instance from which the configuration is extracted |
 | `$endpoint` | `string` | URL of the AJAX endpoint (must be publicly accessible) |
 | `$theme` | `string` | Theme name (`classic` by default, `light`, `modern`) |
-| `$assetsBaseUrl` | `string` | Public URL path to the assets (`themes/`, `texyla.js`, `texyla.png`) |
+| `$assetsBaseUrl` | `string` | Public URL path to the assets (`themes/`, `lang/`, `texyla.js`, `texyla.png`) |
 | `$assetsVersion` | `?string` | Asset version for caching (`?v=…`); `null` and the empty string omit the attribute |
-| `$language` | `?string` | Editor UI language: any 2–3 letter code (e.g. `cs`, `en`), trimmed and lowercased; `null`, the empty string, and whitespace only omit the attribute and the library default is used. Any other shape throws `InvalidArgumentException` |
+| `$language` | `?string` | Editor UI language: any 2–3 letter code (e.g. `cs`, `en`, `de`), trimmed and lowercased; `null`, the empty string, and whitespace only omit the attribute and the default `en` is used. `cs` and `en` are baked into the editor; for any other code the editor loads the `lang/<code>.json` package from the assets and silently uses English if that fails (see [Editor](editor.md)). Any other shape throws `InvalidArgumentException` |
 | `$languageSwitch` | `bool` | Show a language switch button in the toolbar (only `true` adds the attribute) |
 | `$toolbar` | `?array` | Optional toolbar map from the published `toolbar.json`; `null` omits the attribute |
 | `$maxBytes` | `?int` | The application's database field size in bytes for the editor's byte counter; `null` (the default) shows no counter. A positive integer, otherwise `InvalidArgumentException`. The application passes its field size; the editor counts actual UTF-8 bytes and only warns when the limit is exceeded, enforces nothing, and the limit is not sent to the endpoint (see [Editor](editor.md)). The application may also write the `data-texyla-max-bytes` attribute itself without this parameter. |
+| `$languages` | `?array` | List of language codes for the language switch button, for example `['cs', 'en', 'de']`; prepares the `data-lang-list` attribute in that order. Each code is trimmed, lowercased, and must be 2–3 letters, and duplicates are removed; any other shape throws `InvalidArgumentException`. `null` and an empty array omit the attribute, and the switch list is then taken from the `lang/index.json` created by the publish command. List a manually added package here if it was added without publish. |
 
-**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` and, depending on the parameters, `data-texyla-toolbar`, `data-assets-version`, `data-lang`, `data-lang-switch`, `data-texyla-max-bytes`.
+**Returns:** `array<string, string>` – the attributes `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` and, depending on the parameters, `data-texyla-toolbar`, `data-assets-version`, `data-lang`, `data-lang-switch`, `data-texyla-max-bytes`, `data-lang-list`.
 
 ## `Texyla\Config`
 
@@ -344,6 +345,6 @@ After loading `texyla.js`, a global `window.Texyla` object is available:
 | `destroyAll()` | Terminates all active instances. |
 | `getGlobalErrors()` / `clearGlobalErrors()` | Global library errors (e.g. from `initAll()`). |
 
-An editor instance (`TexylaEditor`) has the methods `getValue()`, `setValue(text)`, `focus()`, `refreshPreview()`, `getElement()`, `getErrors()`, `addError(...)`, `clearErrors()`, `getLanguage()`, `setLanguage(language)`, and `destroy()`.
+An editor instance (`TexylaEditor`) has the methods `getValue()`, `setValue(text)`, `focus()`, `refreshPreview()`, `getElement()`, `getErrors()`, `addError(...)`, `clearErrors()`, `getLanguage()`, `setLanguage(language)`, and `destroy()`. `setLanguage()` accepts any valid language code; for a language other than the baked-in `cs`/`en` it loads the `lang/<code>.json` package and silently falls back to English if that fails (see [Editor](editor.md)).
 
 `destroy()` is meant for dynamically generated textareas in interactive UIs: it closes dialogs and the preview, cancels in-flight requests, removes its own DOM, and returns the textarea to its original place with its content preserved, so it can be initialized again. The detailed lifecycle contract is described in `lifecycle.md`.

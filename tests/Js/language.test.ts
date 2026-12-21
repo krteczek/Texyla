@@ -1,6 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import translations from '../../Texyla/config/translations.json';
+import dePack from '../fixtures/lang/de.json';
+import skPack from '../../Texyla/lang/sk.json';
 
 let dom: JSDOM;
 let window: Window;
@@ -56,6 +58,68 @@ const t = translations as Record<string, Record<string, string>>;
 const cs = t.cs!;
 const en = t.en!;
 
+type FetchHandler = (
+  url: string,
+  init?: RequestInit,
+) => Promise<Response>;
+
+/** The fetch mock of the current test; by default every pack is a 404. */
+let fetchMock: ReturnType<typeof vi.fn>;
+let fetchHandler: FetchHandler;
+let warnMock: ReturnType<typeof vi.spyOn>;
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(
+    typeof body === 'string' ? body : JSON.stringify(body),
+    { status },
+  );
+}
+
+/** A minimal valid pack for `code` with the given strings. */
+function packFor(
+  code: string,
+  strings: Record<string, unknown> = {},
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return { format: 1, language: code, strings, ...extra };
+}
+
+/** Serves packs/index from a map keyed by URL suffix, 404 otherwise. */
+function serveFiles(files: Record<string, unknown>): void {
+  fetchHandler = async (url) => {
+    for (const [suffix, body] of Object.entries(files)) {
+      if (url.includes(suffix)) {
+        return jsonResponse(body);
+      }
+    }
+
+    return jsonResponse('not found', 404);
+  };
+}
+
+/** A promise the test resolves by hand (a slow pack fetch). */
+function deferred<T>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+} {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+
+  return { promise, resolve };
+}
+
+/** Lets pending pack loads and instance reactions settle. */
+async function flush(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function fetchedUrls(): string[] {
+  return fetchMock.mock.calls.map((call) => String(call[0]));
+}
+
 beforeEach(() => {
   dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
     url: 'http://localhost/',
@@ -67,6 +131,18 @@ beforeEach(() => {
   (globalThis as any).HTMLTextAreaElement = (window as any).HTMLTextAreaElement;
   (globalThis as any).DOMException = (window as any).DOMException;
   vi.resetModules();
+
+  fetchHandler = async () => jsonResponse('not found', 404);
+  fetchMock = vi.fn((input: unknown, init?: RequestInit) =>
+    fetchHandler(String(input), init),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  warnMock = vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function makeTextarea(attrs: Record<string, string> = {}): HTMLTextAreaElement {
@@ -175,13 +251,29 @@ describe('překlad zpráv s parametry', () => {
     );
   });
 
-  it('každý jazyk má stejné klíče a zástupné znaky', () => {
+  it('zapečené cs a en mají stejné klíče a zástupné znaky', () => {
     const placeholders = (text: string) =>
       [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-    for (const key of Object.keys(cs).filter((k) => k.startsWith('message.'))) {
+    // Official languages in the repo stay complete (R3); only manually
+    // added packs may be partial.
+    for (const key of Object.keys(cs)) {
       expect(en[key], key).toBeDefined();
       expect(placeholders(en[key]!), key).toEqual(placeholders(cs[key]!));
+    }
+  });
+
+  it('slovenský balíček je úplný: stejné klíče a zástupné znaky jako cs/en', () => {
+    const placeholders = (text: string) =>
+      [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    const sk = skPack.strings as Record<string, string>;
+
+    expect(skPack.format).toBe(1);
+    expect(skPack.language).toBe('sk');
+    expect(Object.keys(sk).sort()).toEqual(Object.keys(cs).sort());
+    for (const key of Object.keys(cs)) {
+      expect(sk[key], key).toBeTruthy();
+      expect(placeholders(sk[key]!), key).toEqual(placeholders(cs[key]!));
     }
   });
 
@@ -210,12 +302,13 @@ describe('překlad zpráv s parametry', () => {
 });
 
 describe('jazyk editoru', () => {
-  it('bez data-lang se použije výchozí jazyk', async () => {
+  it('bez data-lang se použije výchozí angličtina bez fetche', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea());
 
-    expect(editor.getLanguage()).toBe('cs');
-    expect(boldTitle()).toBe(cs['button.bold.title']);
+    expect(editor.getLanguage()).toBe('en');
+    expect(boldTitle()).toBe(en['button.bold.title']);
+    expect(fetchMock).not.toHaveBeenCalled();
 
     editor.destroy();
   });
@@ -230,18 +323,40 @@ describe('jazyk editoru', () => {
     editor.destroy();
   });
 
-  it('neznámý jazyk spadne na výchozí', async () => {
+  it('jazyk bez balíčku (xx) spadne po načtení na výchozí en', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea({ 'data-lang': 'xx' }));
 
-    expect(editor.getLanguage()).toBe('cs');
+    // Initialization waits for the pack; no half-translated toolbar.
+    expect(document.querySelector('.texyla-toolbar')).toBeNull();
+    expect(editor.getLanguage()).toBe('en');
+
+    await flush();
+
+    expect(fetchedUrls()).toEqual(['texyla/lang/xx.json']);
+    expect(editor.getLanguage()).toBe('en');
+    expect(boldTitle()).toBe(en['button.bold.title']);
+    expect(warnMock).toHaveBeenCalled();
+
+    editor.destroy();
+  });
+
+  it('neplatný kód v data-lang spadne rovnou na en bez fetche', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(
+      makeTextarea({ 'data-lang': '../../etc' }),
+    );
+
+    expect(editor.getLanguage()).toBe('en');
+    expect(boldTitle()).toBe(en['button.bold.title']);
+    expect(fetchMock).not.toHaveBeenCalled();
 
     editor.destroy();
   });
 
   it('setLanguage přestaví toolbar a nechá obsah textarey', async () => {
     const Texyla = await loadLibrary();
-    const ta = makeTextarea();
+    const ta = makeTextarea({ 'data-lang': 'cs' });
     const editor = Texyla.init(ta);
     ta.value = 'obsah';
 
@@ -256,13 +371,30 @@ describe('jazyk editoru', () => {
     editor.destroy();
   });
 
-  it('setLanguage s neznámým jazykem nic nezmění', async () => {
+  it('setLanguage s jazykem bez balíčku nic nezmění', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'cs' }));
+
+    editor.setLanguage('xx');
+    await flush();
+
+    expect(editor.getLanguage()).toBe('cs');
+    expect(boldTitle()).toBe(cs['button.bold.title']);
+
+    editor.destroy();
+  });
+
+  it('setLanguage s neplatným kódem ignoruje a nefetchuje', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea());
 
-    editor.setLanguage('xx');
+    editor.setLanguage('../../etc');
+    editor.setLanguage('en-US');
+    editor.setLanguage('');
+    await flush();
 
-    expect(editor.getLanguage()).toBe('cs');
+    expect(editor.getLanguage()).toBe('en');
+    expect(fetchMock).not.toHaveBeenCalled();
 
     editor.destroy();
   });
@@ -278,6 +410,9 @@ describe('jazyk editoru', () => {
     const editor = Texyla.init(makeTextarea({ 'data-lang-switch': '1' }));
 
     expect(document.querySelector('[data-action="language"]')).not.toBeNull();
+    // Without data-lang-list the index is fetched in the background.
+    expect(fetchedUrls()).toEqual(['texyla/lang/index.json']);
+    await flush();
 
     editor.destroy();
   });
@@ -293,11 +428,12 @@ describe('jazyk editoru', () => {
         '[data-action="language"] img.texyla-toolbar__icon',
       ) as HTMLImageElement | null;
 
-    expect(flag()?.getAttribute('src')).toContain('flags/cs.svg');
+    expect(flag()?.getAttribute('src')).toContain('flags/en.svg');
 
     (document.querySelector('[data-action="language"]') as HTMLElement).click();
 
-    expect(flag()?.getAttribute('src')).toContain('flags/en.svg');
+    expect(flag()?.getAttribute('src')).toContain('flags/cs.svg');
+    await flush();
 
     editor.destroy();
   });
@@ -309,17 +445,19 @@ describe('jazyk editoru', () => {
     const button = () =>
       document.querySelector('[data-action="language"]') as HTMLElement;
 
-    expect(button().textContent).toBe('CS');
-
-    button().click();
-
-    expect(editor.getLanguage()).toBe('en');
     expect(button().textContent).toBe('EN');
     expect(button().getAttribute('title')).toBe(en['language.switch']);
 
     button().click();
 
     expect(editor.getLanguage()).toBe('cs');
+    expect(button().textContent).toBe('CS');
+    expect(button().getAttribute('title')).toBe(cs['language.switch']);
+
+    button().click();
+
+    expect(editor.getLanguage()).toBe('en');
+    await flush();
 
     editor.destroy();
   });
@@ -345,5 +483,616 @@ describe('jazyk editoru', () => {
 
     expect(keys('cs')).toEqual(keys('en'));
     expect(keys('cs').length).toBeGreaterThan(0);
+  });
+});
+
+describe('jazykové balíčky: modul language', () => {
+  async function loadLanguageModule(): Promise<any> {
+    return import('../../Texyla/Js/language.js');
+  }
+
+  it('normalizeLanguageCode a resolveLanguage', async () => {
+    const lang = await loadLanguageModule();
+
+    expect(lang.DEFAULT_LANGUAGE).toBe('en');
+    expect(lang.BAKED_LANGUAGES).toEqual(['cs', 'en']);
+    expect(lang.normalizeLanguageCode(' DE ')).toBe('de');
+    expect(lang.normalizeLanguageCode('deu')).toBe('deu');
+    expect(lang.normalizeLanguageCode('../../etc')).toBeNull();
+    expect(lang.normalizeLanguageCode('en-US')).toBeNull();
+    expect(lang.normalizeLanguageCode('d')).toBeNull();
+    expect(lang.normalizeLanguageCode('')).toBeNull();
+    expect(lang.normalizeLanguageCode(null)).toBeNull();
+    expect(lang.normalizeLanguageCode(undefined)).toBeNull();
+
+    // A valid external code resolves to itself; the pack load decides.
+    expect(lang.resolveLanguage('de')).toBe('de');
+    expect(lang.resolveLanguage('cs')).toBe('cs');
+    expect(lang.resolveLanguage('../../etc')).toBe('en');
+    expect(lang.resolveLanguage(null)).toBe('en');
+    expect(lang.resolveLanguage(undefined)).toBe('en');
+  });
+
+  it('parseLanguageList validuje, deduplikuje a vždy obsahuje cs+en', async () => {
+    const lang = await loadLanguageModule();
+
+    expect(lang.parseLanguageList(null)).toBeNull();
+    expect(lang.parseLanguageList(undefined)).toBeNull();
+    expect(lang.parseLanguageList('')).toEqual(['cs', 'en']);
+    expect(lang.parseLanguageList('de,en,,de,bad!,../x')).toEqual([
+      'de',
+      'en',
+      'cs',
+    ]);
+    expect(lang.parseLanguageList('cs,en,de')).toEqual(['cs', 'en', 'de']);
+    expect(lang.parseLanguageList(' DE , fr ')).toEqual([
+      'de',
+      'fr',
+      'cs',
+      'en',
+    ]);
+  });
+
+  it('načte částečný de balíček a chybějící klíče doplní z en', async () => {
+    const lang = await loadLanguageModule();
+    serveFiles({ 'lang/de.json': dePack });
+
+    const pack = await lang.loadLanguagePack('de', 'assets', '123');
+
+    expect(fetchedUrls()).toEqual(['assets/lang/de.json?v=123']);
+    expect(pack.language).toBe('de');
+    expect(pack.name).toBe('Deutsch');
+    expect(pack.translations['button.bold']).toBe('Fett');
+    // Not in the fixture: falls back to English.
+    expect(pack.translations['button.italic']).toBe(en['button.italic']);
+    expect(Object.keys(pack.translations).sort()).toEqual(
+      Object.keys(en).sort(),
+    );
+
+    expect(lang.getTranslations('de')['button.bold']).toBe('Fett');
+    expect(lang.getLanguageName('de')).toBe('Deutsch');
+    expect(lang.getAvailableLanguages()).toEqual(['cs', 'en', 'de']);
+    expect(lang.isLanguageReady('de')).toBe(true);
+    expect(
+      lang.localizeMessage('de', 'UNKNOWN_SYNTAX', 'fallback', {
+        syntax: 'x/y',
+      }),
+    ).toBe('Unbekannte Syntax „x/y“ wurde ignoriert.');
+    // A message the pack does not translate comes from English.
+    expect(
+      lang.localizeMessage('de', 'INVALID_REQUEST', 'fallback', {
+        reason: 'text_not_string',
+      }),
+    ).toBe('The "text" field must be a string.');
+  });
+
+  it('zapečený jazyk se nefetchuje a neznámý vrátí en slovník', async () => {
+    const lang = await loadLanguageModule();
+
+    const pack = await lang.loadLanguagePack('cs', 'assets');
+
+    expect(pack.translations['button.bold']).toBe(cs['button.bold']);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lang.getTranslations('xx')).toEqual(en);
+    expect(lang.getTranslations('../../etc')).toEqual(en);
+    expect(lang.getAvailableLanguages()).toEqual(['cs', 'en']);
+  });
+
+  it('neplatný kód balíčku se odmítne bez fetche (traversal)', async () => {
+    const lang = await loadLanguageModule();
+
+    expect(await lang.loadLanguagePack('../../etc', 'assets')).toBeNull();
+    expect(await lang.loadLanguagePack('de/../../x', 'assets')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warnMock).toHaveBeenCalled();
+  });
+
+  it('selhání načtení vrátí null: 404, JSON, format, language, velikost', async () => {
+    const cases: Array<[string, FetchHandler]> = [
+      ['404', async () => jsonResponse('nope', 404)],
+      ['nevalidní JSON', async () => jsonResponse('not json{')],
+      [
+        'vyšší format',
+        async () =>
+          jsonResponse({ format: 2, language: 'de', strings: {} }),
+      ],
+      [
+        'format není číslo',
+        async () =>
+          jsonResponse({ format: '1', language: 'de', strings: {} }),
+      ],
+      [
+        'jiný language',
+        async () => jsonResponse(packFor('fr')),
+      ],
+      ['kořen není objekt', async () => jsonResponse(['de'])],
+      [
+        'strings není objekt',
+        async () =>
+          jsonResponse({ format: 1, language: 'de', strings: 'x' }),
+      ],
+      [
+        'příliš velká odpověď',
+        async () => jsonResponse('x'.repeat(256 * 1024 + 1)),
+      ],
+      [
+        'síťová chyba',
+        async () => {
+          throw new TypeError('fetch failed');
+        },
+      ],
+    ];
+
+    for (const [name, handler] of cases) {
+      vi.resetModules();
+      const lang = await loadLanguageModule();
+      fetchHandler = handler;
+      warnMock.mockClear();
+
+      expect(await lang.loadLanguagePack('de', 'assets'), name).toBeNull();
+      expect(lang.isLanguageReady('de'), name).toBe(false);
+      expect(lang.getTranslations('de'), name).toEqual(en);
+      expect(warnMock, name).toHaveBeenCalled();
+    }
+  });
+
+  it('neplatné položky balíčku se zahodí, zbytek platí', async () => {
+    const lang = await loadLanguageModule();
+    serveFiles({
+      'lang/de.json': packFor(
+        'de',
+        {
+          'button.bold': 'Fett',
+          'button.italic': 42,
+          'button.link': 'x'.repeat(2001),
+          'unknown.key': 'Boom',
+          // {foo} is not a placeholder of the English original.
+          'button.bold.title': 'Fett {foo}',
+          'message.UNKNOWN_SYNTAX': 'Unbekannt „{syntax}“ {foo}',
+          'preview.show': 'Vorschau {syntax}',
+        },
+        { name: 'x'.repeat(101) },
+      ),
+    });
+
+    const pack = await lang.loadLanguagePack('de', 'assets');
+
+    expect(pack).not.toBeNull();
+    expect(pack.translations['button.bold']).toBe('Fett');
+    expect(pack.translations['button.italic']).toBe(en['button.italic']);
+    expect(pack.translations['button.link']).toBe(en['button.link']);
+    expect(pack.translations['unknown.key']).toBeUndefined();
+    expect(pack.translations['button.bold.title']).toBe(
+      en['button.bold.title'],
+    );
+    expect(pack.translations['message.UNKNOWN_SYNTAX']).toBe(
+      en['message.UNKNOWN_SYNTAX'],
+    );
+    expect(pack.translations['preview.show']).toBe(en['preview.show']);
+    // An overlong name is dropped, the pack itself is still accepted.
+    expect(pack.name).toBeNull();
+  });
+
+  it('souběžné načtení sdílí jeden fetch, úspěch se drží v cache', async () => {
+    const lang = await loadLanguageModule();
+    const slow = deferred<Response>();
+    fetchHandler = () => slow.promise;
+
+    const first = lang.loadLanguagePack('de', 'assets', '1');
+    const second = lang.loadLanguagePack('de', 'assets', '1');
+    expect(second).toBe(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    slow.resolve(jsonResponse(dePack));
+    expect((await first).language).toBe('de');
+
+    // Same base+version+code: no second fetch.
+    await lang.loadLanguagePack('de', 'assets', '1');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // A different assets version is a different cache entry.
+    fetchHandler = async () => jsonResponse(dePack);
+    await lang.loadLanguagePack('de', 'assets', '2');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchedUrls()[1]).toBe('assets/lang/de.json?v=2');
+  });
+
+  it('selhání se z cache odstraní a další pokus může uspět', async () => {
+    const lang = await loadLanguageModule();
+
+    expect(await lang.loadLanguagePack('de', 'assets')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    serveFiles({ 'lang/de.json': dePack });
+    const pack = await lang.loadLanguagePack('de', 'assets');
+
+    expect(pack.language).toBe('de');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('timeout načtení vrátí null', async () => {
+    const lang = await loadLanguageModule();
+    vi.useFakeTimers();
+
+    try {
+      fetchHandler = (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+
+      const request = lang.loadLanguagePack('de', 'assets');
+      await vi.advanceTimersByTimeAsync(lang.LANGUAGE_PACK_TIMEOUT_MS);
+
+      expect(await request).toBeNull();
+      expect(warnMock).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('index jazyků: validace, dedupe, zapečené první', async () => {
+    const lang = await loadLanguageModule();
+    serveFiles({
+      'lang/index.json': {
+        format: 1,
+        languages: ['de', 'fr', 'de', 'bad!', 'en', 42, '../x'],
+      },
+    });
+
+    expect(await lang.loadLanguageIndex('assets', '9')).toEqual([
+      'cs',
+      'en',
+      'de',
+      'fr',
+    ]);
+    expect(fetchedUrls()).toEqual(['assets/lang/index.json?v=9']);
+
+    // Shared cache: no second fetch for the same base+version.
+    await lang.loadLanguageIndex('assets', '9');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('neplatný index vrátí null a selhání se necachuje', async () => {
+    const cases: unknown[] = [
+      { format: 2, languages: ['de'] },
+      { format: 1, languages: 'de' },
+      ['de'],
+      'not json{',
+    ];
+
+    for (const body of cases) {
+      vi.resetModules();
+      const lang = await loadLanguageModule();
+      fetchHandler = async () => jsonResponse(body);
+
+      expect(await lang.loadLanguageIndex('assets')).toBeNull();
+    }
+
+    vi.resetModules();
+    const lang = await loadLanguageModule();
+    expect(await lang.loadLanguageIndex('assets')).toBeNull();
+
+    serveFiles({
+      'lang/index.json': { format: 1, languages: ['de'] },
+    });
+    expect(await lang.loadLanguageIndex('assets')).toEqual([
+      'cs',
+      'en',
+      'de',
+    ]);
+  });
+});
+
+describe('jazykové balíčky: instance', () => {
+  function languageButton(): HTMLElement {
+    return document.querySelector(
+      '[data-action="language"]',
+    ) as HTMLElement;
+  }
+
+  it('init s externím jazykem počká na balíček a postaví přeložený toolbar', async () => {
+    const Texyla = await loadLibrary();
+    const slow = deferred<Response>();
+    fetchHandler = () => slow.promise;
+
+    const editor = Texyla.init(
+      makeTextarea({
+        'data-lang': 'de',
+        'data-assets-base': 'assets',
+        'data-assets-version': '7',
+      }),
+    );
+
+    expect(document.querySelector('.texyla-toolbar')).toBeNull();
+    expect(editor.getLanguage()).toBe('en');
+    expect(Texyla.getInstances()[0].lifecycle.state).toBe('initializing');
+    expect(fetchedUrls()).toEqual(['assets/lang/de.json?v=7']);
+
+    slow.resolve(jsonResponse(dePack));
+    await flush();
+
+    expect(editor.getLanguage()).toBe('de');
+    expect(Texyla.getInstances()[0].lifecycle.state).toBe('ready');
+    expect(boldTitle()).toBe('Fettschrift (**Text**)');
+    // Missing keys in the partial pack stay English.
+    expect(
+      document
+        .querySelector('[data-button-id="italic"]')
+        ?.getAttribute('title'),
+    ).toBe(en['button.italic.title']);
+
+    editor.destroy();
+  });
+
+  it('init s nedostupným balíčkem postaví editor anglicky', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'de' }));
+
+    await flush();
+
+    expect(editor.getLanguage()).toBe('en');
+    expect(boldTitle()).toBe(en['button.bold.title']);
+    expect(warnMock).toHaveBeenCalled();
+
+    editor.destroy();
+  });
+
+  it('destroy během čekání na balíček nepostaví DOM a nespadne', async () => {
+    const Texyla = await loadLibrary();
+    const slow = deferred<Response>();
+    fetchHandler = () => slow.promise;
+
+    const ta = makeTextarea({ 'data-lang': 'de' });
+    const editor = Texyla.init(ta);
+
+    expect(() => editor.destroy()).not.toThrow();
+    expect(Texyla.getInstances()).toHaveLength(0);
+
+    slow.resolve(jsonResponse(dePack));
+    await flush();
+
+    expect(document.querySelector('.texyla-toolbar')).toBeNull();
+    expect(document.querySelector('.texyla-wrap')).toBeNull();
+    expect(ta.parentElement).toBe(document.body);
+  });
+
+  it('setLanguage během čekání na init ruší předchozí požadavek', async () => {
+    const Texyla = await loadLibrary();
+    const slow = deferred<Response>();
+    fetchHandler = () => slow.promise;
+
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'de' }));
+    editor.setLanguage('cs');
+
+    // Built at once in Czech, without waiting for the German pack.
+    expect(editor.getLanguage()).toBe('cs');
+    expect(boldTitle()).toBe(cs['button.bold.title']);
+
+    slow.resolve(jsonResponse(dePack));
+    await flush();
+
+    expect(editor.getLanguage()).toBe('cs');
+    expect(boldTitle()).toBe(cs['button.bold.title']);
+
+    editor.destroy();
+  });
+
+  it('setLanguage na jiný externí jazyk během čekání: zastaralá odpověď se zahodí', async () => {
+    const Texyla = await loadLibrary();
+    const de = deferred<Response>();
+    const fr = deferred<Response>();
+    fetchHandler = async (url) =>
+      url.includes('/fr.json') ? fr.promise : de.promise;
+
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'de' }));
+    editor.setLanguage('fr');
+
+    fr.resolve(
+      jsonResponse(
+        packFor('fr', { 'button.bold.title': 'Gras (**texte**)' }),
+      ),
+    );
+    await flush();
+
+    expect(editor.getLanguage()).toBe('fr');
+    expect(boldTitle()).toBe('Gras (**texte**)');
+
+    de.resolve(jsonResponse(dePack));
+    await flush();
+
+    expect(editor.getLanguage()).toBe('fr');
+    expect(boldTitle()).toBe('Gras (**texte**)');
+
+    editor.destroy();
+  });
+
+  it('přepnutí za běhu načte balíček, název jazyka jde do title tlačítka', async () => {
+    const Texyla = await loadLibrary();
+    serveFiles({ 'lang/de.json': dePack });
+
+    const editor = Texyla.init(
+      makeTextarea({
+        'data-lang-switch': '1',
+        'data-lang-list': 'cs,en,de',
+      }),
+    );
+
+    expect(editor.getLanguage()).toBe('en');
+    // The attribute wins: no index fetch.
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    languageButton().click(); // en -> de (async load)
+    expect(editor.getLanguage()).toBe('en');
+    await flush();
+
+    expect(editor.getLanguage()).toBe('de');
+    expect(boldTitle()).toBe('Fettschrift (**Text**)');
+    expect(languageButton().textContent).toBe('DE');
+    expect(languageButton().getAttribute('title')).toBe('Deutsch');
+
+    languageButton().click(); // de -> cs (baked, immediate)
+    expect(editor.getLanguage()).toBe('cs');
+
+    languageButton().click(); // cs -> en
+    languageButton().click(); // en -> de (already loaded, immediate)
+    expect(editor.getLanguage()).toBe('de');
+    expect(fetchedUrls()).toEqual(['texyla/lang/de.json']);
+
+    editor.destroy();
+  });
+
+  it('přepnutí na jazyk bez balíčku zůstane u současného jazyka', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang': 'cs' }));
+
+    editor.setLanguage('de');
+    await flush();
+
+    expect(editor.getLanguage()).toBe('cs');
+    expect(boldTitle()).toBe(cs['button.bold.title']);
+
+    editor.destroy();
+  });
+
+  it('zastaralá odpověď při rychlém přepnutí za běhu se zahodí', async () => {
+    const Texyla = await loadLibrary();
+    const de = deferred<Response>();
+    const fr = deferred<Response>();
+    fetchHandler = async (url) =>
+      url.includes('/fr.json') ? fr.promise : de.promise;
+
+    const editor = Texyla.init(makeTextarea());
+    editor.setLanguage('de');
+    editor.setLanguage('fr');
+
+    fr.resolve(
+      jsonResponse(
+        packFor('fr', { 'button.bold.title': 'Gras (**texte**)' }),
+      ),
+    );
+    await flush();
+    expect(editor.getLanguage()).toBe('fr');
+
+    de.resolve(jsonResponse(dePack));
+    await flush();
+
+    expect(editor.getLanguage()).toBe('fr');
+    expect(boldTitle()).toBe('Gras (**texte**)');
+
+    editor.destroy();
+  });
+
+  it('seznam z data-lang-list má přednost a určuje pořadí přepínače', async () => {
+    const Texyla = await loadLibrary();
+    serveFiles({
+      'lang/de.json': dePack,
+      'lang/index.json': { format: 1, languages: ['fr'] },
+    });
+
+    const editor = Texyla.init(
+      makeTextarea({
+        'data-lang-switch': '1',
+        'data-lang-list': 'en,de',
+      }),
+    );
+
+    // cs is appended to the host's list, so the cycle is en -> de -> cs.
+    languageButton().click();
+    await flush();
+    expect(editor.getLanguage()).toBe('de');
+
+    languageButton().click();
+    expect(editor.getLanguage()).toBe('cs');
+
+    languageButton().click();
+    expect(editor.getLanguage()).toBe('en');
+    expect(fetchedUrls()).toEqual(['texyla/lang/de.json']);
+
+    editor.destroy();
+  });
+
+  it('bez data-lang-list se seznam vezme z indexu na pozadí, bez přestavby', async () => {
+    const Texyla = await loadLibrary();
+    serveFiles({
+      'lang/de.json': dePack,
+      'lang/index.json': { format: 1, languages: ['de'] },
+    });
+
+    const editor = Texyla.init(makeTextarea({ 'data-lang-switch': '1' }));
+    const toolbar = document.querySelector('.texyla-toolbar');
+
+    expect(editor.getLanguage()).toBe('en');
+    await flush();
+
+    // The index only updated the list; the DOM was not rebuilt.
+    expect(document.querySelector('.texyla-toolbar')).toBe(toolbar);
+    expect(fetchedUrls()).toEqual(['texyla/lang/index.json']);
+
+    languageButton().click(); // en -> de, from the index list
+    await flush();
+    expect(editor.getLanguage()).toBe('de');
+
+    languageButton().click(); // de -> cs
+    expect(editor.getLanguage()).toBe('cs');
+
+    editor.destroy();
+  });
+
+  it('bez seznamu i indexu přepínač cykluje zapečené jazyky', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea({ 'data-lang-switch': '1' }));
+
+    await flush(); // index 404
+    expect(fetchedUrls()).toEqual(['texyla/lang/index.json']);
+
+    languageButton().click();
+    expect(editor.getLanguage()).toBe('cs');
+    languageButton().click();
+    expect(editor.getLanguage()).toBe('en');
+
+    editor.destroy();
+  });
+
+  it('dvě instance sdílejí jeden fetch balíčku', async () => {
+    const Texyla = await loadLibrary();
+    serveFiles({ 'lang/de.json': dePack });
+
+    const first = Texyla.init(makeTextarea({ 'data-lang': 'de' }));
+    const second = Texyla.init(makeTextarea({ 'data-lang': 'de' }));
+    await flush();
+
+    expect(fetchedUrls()).toEqual(['texyla/lang/de.json']);
+    expect(first.getLanguage()).toBe('de');
+    expect(second.getLanguage()).toBe('de');
+    expect(document.querySelectorAll('.texyla-toolbar')).toHaveLength(2);
+    for (const button of document.querySelectorAll(
+      '[data-button-id="bold"]',
+    )) {
+      expect(button.getAttribute('title')).toBe('Fettschrift (**Text**)');
+    }
+
+    first.destroy();
+    second.destroy();
+  });
+
+  it('druhá instance s již načteným balíčkem se postaví hned', async () => {
+    const Texyla = await loadLibrary();
+    serveFiles({ 'lang/de.json': dePack });
+
+    const first = Texyla.init(makeTextarea({ 'data-lang': 'de' }));
+    await flush();
+    expect(first.getLanguage()).toBe('de');
+
+    const second = Texyla.init(makeTextarea({ 'data-lang': 'de' }));
+
+    // No waiting: the pack is already on the page.
+    expect(second.getLanguage()).toBe('de');
+    expect(document.querySelectorAll('.texyla-toolbar')).toHaveLength(2);
+    expect(fetchedUrls()).toEqual(['texyla/lang/de.json']);
+
+    first.destroy();
+    second.destroy();
   });
 });

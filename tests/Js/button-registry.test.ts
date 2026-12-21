@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
+  DEFAULT_LANGUAGE,
+  getAvailableLanguages,
   getButtons,
   getLayout,
   getTranslations,
   getToolbarMap,
   getAvailableButtons,
+  resolveLanguage,
 } from '../../Texyla/Js/button-registry.js';
 
 describe('button-registry', () => {
@@ -22,9 +25,24 @@ describe('button-registry', () => {
     expect(t['toolbar.insert']).toBe('Vložit');
   });
 
-  it('neznámý jazyk vrátí prázdný objekt', () => {
+  it('neznámý jazyk vrátí anglický slovník', () => {
     const t = getTranslations('xx');
-    expect(t).toEqual({});
+    expect(t).toEqual(getTranslations('en'));
+    expect(t['button.bold']).toBe('Bold');
+  });
+
+  it('výchozí jazyk je en a zapečené jsou cs+en', () => {
+    expect(DEFAULT_LANGUAGE).toBe('en');
+    expect(getAvailableLanguages()).toEqual(['cs', 'en']);
+  });
+
+  it('resolveLanguage vrátí platný externí kód, neplatný nahradí en', () => {
+    expect(resolveLanguage('de')).toBe('de');
+    expect(resolveLanguage(' CS ')).toBe('cs');
+    expect(resolveLanguage('../../etc')).toBe('en');
+    expect(resolveLanguage('en-US')).toBe('en');
+    expect(resolveLanguage(null)).toBe('en');
+    expect(resolveLanguage(undefined)).toBe('en');
   });
 
   it('getAvailableButtons filtruje podle enabled a syntaxe', () => {

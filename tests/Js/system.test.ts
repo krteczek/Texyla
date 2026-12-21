@@ -71,6 +71,7 @@ function makeTextarea(
   theme: string = 'classic',
 ): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
+  ta.setAttribute('data-lang', 'cs');
   ta.setAttribute(
     'data-texyla-config',
     JSON.stringify({ ...BASE_CONFIG, warnings }),

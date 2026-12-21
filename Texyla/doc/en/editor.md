@@ -32,20 +32,22 @@ const editor = Texyla.init(document.querySelector('#new-editor'));
 | `data-texyla-toolbar` | Optional JSON toolbar map. When present, it completely replaces the map bundled in the JavaScript; without the attribute, the bundled map is used. |
 | `data-endpoint` | URL of the AJAX endpoint for the preview. A missing attribute and an empty value (`data-endpoint=""`) both mean a missing endpoint, and the preview does not work. |
 | `data-theme` | Theme name. The package contains only `classic` (the default), `light`, and `modern`; a custom theme must have a matching directory in the published assets (see below). |
-| `data-assets-base` | Public URL path to the assets (`themes/`, icons, logo). A missing, empty, or whitespace-only value means the default `texyla`, a path relative to the page URL (more precisely to `document.baseURI`), not to the web root. |
-| `data-assets-version` | Optional asset version (`?v=…`) to avoid a stale cache. |
-| `data-lang` | Editor UI language (`cs`, `en`). Without the attribute, or with an unknown value in hand-written HTML, the default `cs` is used. Unrelated to the Texy typographic `locale`. |
+| `data-assets-base` | Public URL path to the assets (`themes/`, `lang/`, icons, logo). A missing, empty, or whitespace-only value means the default `texyla`, a path relative to the page URL (more precisely to `document.baseURI`), not to the web root. |
+| `data-assets-version` | Optional asset version (`?v=…`) to avoid a stale cache; it is also appended to language packages and `lang/index.json`. |
+| `data-lang` | Editor UI language: any 2–3 letter code (e.g. `cs`, `en`, `de`). Without the attribute, the default `en` is used. Unrelated to the Texy typographic `locale`. See “Languages and language packages” below. |
+| `data-lang-list` | Optional comma-separated list of languages for the switch button (e.g. `cs,en,de`), in switching order. Without the attribute, the list is taken from the `lang/index.json` created by the publish command. The `$languages` parameter of `getAttributes()` prepares it, or the application writes it itself. |
 | `data-lang-switch` | When the attribute is present, the toolbar shows a button for switching the language. The value is not checked: even `data-lang-switch="false"` and `data-lang-switch="0"` turn the button on, because only the presence of the attribute is tested. |
 | `data-texyla-max-bytes` | Optional byte-counter limit: the application's database field size in bytes as a positive integer. The `$maxBytes` parameter of `getAttributes()` prepares it, or the application writes it itself. Without the attribute (or with an invalid value) no counter is shown. See “Byte counter” below. |
 
 The attributes are prepared by `Texyla\Editor::getAttributes()`. For the
-language, the difference between hand-written HTML and PHP matters:
-JavaScript silently replaces an unknown `data-lang` with the default Czech,
-but PHP accepts only a 2–3 letter code in the first place. A value such as
-`en-US` therefore never gets through PHP — `getAttributes()` throws an
-`InvalidArgumentException`; `en_US` or `english` end the same way. An unknown
-2–3 letter code such as `xx`, on the other hand, passes through PHP and is
-only replaced with `cs` by JavaScript.
+language, the difference between hand-written HTML and PHP matters: PHP
+accepts only a 2–3 letter code, so a value such as `en-US` never gets
+through PHP — `getAttributes()` throws an `InvalidArgumentException`;
+`en_US` or `english` end the same way. Any valid code, such as `de` or
+`xx`, passes through PHP, and JavaScript then tries to load a language
+package for it (see below); if that fails, it silently uses English. An
+invalid shape in hand-written HTML is replaced with the default English
+right away.
 
 The theme name is validated in JavaScript case-insensitively, but then used
 exactly as written. `data-theme="Classic"` therefore passes validation, the
@@ -56,6 +58,88 @@ so they do not recognize `Classic`: the errors button gets no `Error.svg`
 icon and the language button gets no flag; both stay with the glyph and the
 language code respectively. Always use lower case, exactly matching the
 theme directory name.
+
+## Languages and language packages
+
+Czech (`cs`) and English (`en`) are baked into the editor and work with no
+extra file. Slovak (`sk`) ships as a ready-made language package,
+`lang/sk.json`. Any other language is added as a language package — a single
+`lang/<code>.json` file in the published assets directory, for example
+`public/texyla/lang/de.json` with the default publish target. The editor
+loads it from `<data-assets-base>/lang/<code>.json`; when an asset version
+is set, `?v=<version>` is appended to the URL just as for the CSS and the
+icons. After editing a package by hand, therefore bump the asset version
+(the `$assetsVersion` parameter, the `data-assets-version` attribute),
+otherwise the browser may keep using the old cached copy.
+
+Without a `data-lang` attribute, the default language is now **English**
+(`en`). The former Czech default no longer applies: a Czech site sets
+`data-lang="cs"` explicitly, through the `$language` parameter of
+`getAttributes()` in PHP or by hand in the HTML. English is also the
+fallback for every other case below.
+
+The language switch button (`data-lang-switch`) cycles through a list of
+languages. The list comes from the `data-lang-list` attribute (through the
+`$languages` parameter in PHP); without it, the editor takes the list from
+`lang/index.json`, which the publish command generates. A manually added
+file without publish is not found by the switch button on its own — list
+its code in `data-lang-list`, for example `data-lang-list="cs,en,de"`. The
+language from `data-lang` itself works without the list; the list is only
+needed for the switch button. The baked-in `cs` and `en` are always part
+of the list, even when neither the attribute nor the index names them.
+With a language other than `cs`/`en`, the toolbar is built only after the
+package has loaded, so it never appears half-translated; if loading fails,
+it is built in English.
+
+### Package format
+
+```json
+{
+  "format": 1,
+  "language": "de",
+  "name": "Deutsch",
+  "texyla": "2.0",
+  "strings": {
+    "button.bold": "Fett",
+    "button.bold.title": "Fettschrift (**Text**)",
+    "counter.remaining": "Noch {remaining} B von {max} B",
+    "message.REQUEST_TOO_LARGE": "Die Anfrage ist zu groß."
+  }
+}
+```
+
+- `format` — the package format version; the current one is `1`. A package
+  with a higher `format` than the editor knows is rejected and English is
+  used.
+- `language` — the language code; it must match both the file name and the
+  requested code from `data-lang`, otherwise the package is rejected.
+- `name` — the name of the language in the language itself (e.g. `Deutsch`).
+- `texyla` — the optional Texyla version the package was made for. It is
+  informative only; the editor does not check it.
+- `strings` — a flat map of key → translated string. The keys are the same
+  as in the editor's English dictionary (`button.*` buttons, `dialog.*`
+  dialogs, `message.*` messages, and more).
+
+A package does not have to be complete: a missing key is filled in from
+English, so a partial translation is usable, and new keys of a newer editor
+version come out in English until the package adds them. Extra keys the
+editor does not know are ignored. Keep the placeholders in the strings
+(`{remaining}`, `{max}`) exactly as in the English original of the same
+key — the names are not translated, but their order in the text can follow
+the language. A string with an unknown placeholder is discarded and
+English is used for that key.
+
+When a package cannot be loaded — the file is missing, the network fails,
+the JSON is invalid, or `format`/`language` do not match — the editor
+silently continues in English, with no error for the user, and
+`getLanguage()` reports `en`, not the requested code. The same applies to
+switching to such a language at runtime.
+
+A flag is not part of the package. In the `classic` theme, the switch
+button looks for `themes/classic/flags/<code>.svg`; when the image is
+missing, the text code (`DE`) remains. You can add your own flag to the
+published directory by hand; publish does not delete foreign files (see
+[Publishing](publish.md)).
 
 ## Byte counter
 
@@ -69,7 +153,7 @@ $attributes = Texyla\editor()->getAttributes(
 );
 ```
 
-When a limit is set, the editor shows a counter under the textarea (`.texyla-byte-counter`) with how many bytes are left: in English “{remaining} B left of {max} B”, and once exceeded “{over} B over the {max} B limit”, with the element gaining the `.texyla-byte-counter--over` class. The text is localized by the editor interface language (cs/en) and the numbers are formatted accordingly; the element also carries `data-used` and `data-remaining` attributes with the used and remaining byte counts (negative when exceeded).
+When a limit is set, the editor shows a counter under the textarea (`.texyla-byte-counter`) with how many bytes are left: in English “{remaining} B left of {max} B”, and once exceeded “{over} B over the {max} B limit”, with the element gaining the `.texyla-byte-counter--over` class. The text is localized by the editor interface language and the numbers are formatted accordingly; the element also carries `data-used` and `data-remaining` attributes with the used and remaining byte counts (negative when exceeded).
 
 - **Actual UTF-8 bytes** of the textarea content are counted (`TextEncoder`), not characters: a Czech letter with a diacritic is 2 B, a CJK character 3 B, an emoji 4 B. What matters is the size in bytes as the database will see it, not the character count.
 - The counter is recalculated while typing (the `input` event, including toolbar and dialog edits) and on a programmatic `setValue()`.
@@ -131,9 +215,9 @@ uses the map bundled in the package.
   are required even when they end up unused: `icon` must be a non-empty path
   or `null` (no icon), and `labelKey` and `titleKey` must be strings. Only
   `glyph` is optional (missing or `null` = no glyph).
-- **Custom translations cannot be supplied.** The translations are bundled
-  in the package and no attribute or API adds more. A new `labelKey` or
-  `titleKey` therefore finds no translation: the button label falls back to
+- **Custom translation keys cannot be supplied.** A language package only
+  translates the editor's known keys; a new `labelKey` or `titleKey`
+  therefore finds no translation: the button label falls back to
   its `id`, the title to the label, the submenu label to the key itself, the
   dialog field label to the field name, and a select option to its value. A
   custom button can thus have its own `id` and glyph, but not its own
@@ -343,14 +427,16 @@ On the right side of the toolbar there are two status buttons:
 > dialog point to `<data-assets-base>/doc/cs/editor.md` and similar Czech
 > files — always in Czech, regardless of the UI language. The published
 > directory does not contain `doc/` at all (`vendor/bin/texyla publish`
-> copies only `texyla.js`, `texyla.png`, `toolbar.json`, the themes, and the
+> copies only `texyla.js`, `texyla.png`, `toolbar.json`, `lang/`, the themes, and the
 > endpoint), so in a normal installation these links end in a 404. They
 > would only work if the application placed a `doc/cs/` directory under the
 > assets base manually. The link to the `texyla.krteczek.cz` website is not
 > affected.
 
 The language button (`data-lang-switch`) shows a flag in the classic theme
-(`flags/cs.svg`, `flags/en.svg`) and the code `CS`/`EN` in the other themes.
+(`flags/<code>.svg`, e.g. `flags/cs.svg`) and the language code (`CS`,
+`EN`, `DE`, …) in the other themes; when the flag is missing, the code
+remains in classic as well.
 
 Both use the same dialog mechanism as the actions, so they close the same way
 (Escape, a click outside, the button).
@@ -398,8 +484,10 @@ the preview, which sends a new request anyway.
   well: after switching the language, the editor is visible (textarea and
   toolbar) and the preview panel is hidden and empty, even if the preview
   was shown before.
-- An unknown language is silently ignored — nothing is rebuilt and no error
-  occurs. The `data-lang` attribute is not updated even on a successful
+- Switching to a language other than the baked-in `cs`/`en` loads its
+  package from `lang/<code>.json`; if that fails, or the code is invalid,
+  the editor silently falls back to English and no error occurs for the
+  user. The `data-lang` attribute is not updated even on a successful
   switch; it keeps the original value from the HTML, so the current
   language cannot be read from the attribute (`getLanguage()` returns it).
 - If rebuilding the toolbar during the switch fails, the instance moves to

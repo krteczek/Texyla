@@ -14,13 +14,13 @@ $editor = Texyla\editor();
 
 Připravuje HTML atributy pro `<textarea>`.
 
-### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null, ?int $maxBytes = null): array<string, string>`
+### `getAttributes(Texy $texy, string $endpoint, string $theme = 'classic', string $assetsBaseUrl = 'texyla', ?string $assetsVersion = null, ?string $language = null, bool $languageSwitch = false, ?array $toolbar = null, ?int $maxBytes = null, ?array $languages = null): array<string, string>`
 
 Vrátí mapu HTML atribut → hodnota. Hodnoty jsou escapované pro HTML atributový kontext.
 
-`$assetsVersion` je volitelná verze assetů: připojí se jako `?v=…` k CSS tématu i k ikonám, aby prohlížeč po úpravě tématu nepoužil starou kopii z cache. V praxi se předává čas poslední úpravy souboru (`filemtime`). Prázdný řetězec se stejně jako `null` vynechá a atribut `data-assets-version` nevznikne.
+`$assetsVersion` je volitelná verze assetů: připojí se jako `?v=…` k CSS tématu, ikonám i jazykovým balíčkům, aby prohlížeč po úpravě tématu nepoužil starou kopii z cache. V praxi se předává čas poslední úpravy souboru (`filemtime`). Prázdný řetězec se stejně jako `null` vynechá a atribut `data-assets-version` nevznikne.
 
-`$assetsBaseUrl` je **veřejná URL cesta**, na které hostitelská aplikace servíruje assety — ne cesta na disku. Musí odpovídat umístění `texyla.js`, `themes/` a `texyla.png` v document rootu (výchozí publish do `public/texyla/` odpovídá `/texyla`).
+`$assetsBaseUrl` je **veřejná URL cesta**, na které hostitelská aplikace servíruje assety — ne cesta na disku. Musí odpovídat umístění `texyla.js`, `themes/`, `lang/` a `texyla.png` v document rootu (výchozí publish do `public/texyla/` odpovídá `/texyla`).
 
 ```php
 $attributes = Texyla\editor()->getAttributes(
@@ -46,14 +46,15 @@ Použití v šabloně:
 | `$texy` | `Texy\Texy` | Instance Texy, ze které se extrahuje konfigurace |
 | `$endpoint` | `string` | URL AJAX endpointu (musí být veřejně dostupný) |
 | `$theme` | `string` | Název tématu (`classic` výchozí, `light`, `modern`) |
-| `$assetsBaseUrl` | `string` | Veřejná URL cesta k assetům (`themes/`, `texyla.js`, `texyla.png`) |
+| `$assetsBaseUrl` | `string` | Veřejná URL cesta k assetům (`themes/`, `lang/`, `texyla.js`, `texyla.png`) |
 | `$assetsVersion` | `?string` | Verze assetů pro cache (`?v=…`); `null` i prázdný řetězec atribut vynechá |
-| `$language` | `?string` | Jazyk rozhraní editoru: libovolný 2–3písmenný kód (např. `cs`, `en`), ořízne se a převede na malá písmena; `null`, prázdný řetězec i samotné bílé znaky atribut vynechají a použije se výchozí jazyk knihovny. Jiný tvar vyhodí `InvalidArgumentException` |
+| `$language` | `?string` | Jazyk rozhraní editoru: libovolný 2–3písmenný kód (např. `cs`, `en`, `de`), ořízne se a převede na malá písmena; `null`, prázdný řetězec i samotné bílé znaky atribut vynechají a použije se výchozí `en`. `cs` a `en` jsou zapečené v editoru, pro další kód editor načte balíček `lang/<kód>.json` z assetů a při selhání tiše použije angličtinu (viz [Editor](editor.md)). Jiný tvar vyhodí `InvalidArgumentException` |
 | `$languageSwitch` | `bool` | Zobrazit v toolbaru tlačítko přepnutí jazyka (jen `true` přidá atribut) |
 | `$toolbar` | `?array` | Volitelná mapa toolbaru z publikovaného `toolbar.json`; `null` atribut vynechá |
 | `$maxBytes` | `?int` | Velikost databázového pole aplikace v bajtech pro počítadlo bajtů v editoru; `null` (výchozí) počítadlo nezobrazí. Kladné celé číslo, jinak `InvalidArgumentException`. Aplikace předává velikost svého pole; editor počítá skutečné UTF-8 bajty a jen varuje při překročení, nic nevynucuje a limit se neposílá do endpointu (viz [Editor](editor.md)). Atribut `data-texyla-max-bytes` může aplikace napsat i sama bez tohoto parametru. |
+| `$languages` | `?array` | Seznam kódů jazyků pro přepínač jazyka, například `['cs', 'en', 'de']`; připraví atribut `data-lang-list` v daném pořadí. Každý kód se ořízne, převede na malá písmena a musí být 2–3písmenný, duplicity se odstraní; jiný tvar vyhodí `InvalidArgumentException`. `null` i prázdné pole atribut vynechají a seznam pro přepínač se pak bere z `lang/index.json` vytvořeného příkazem publish. Ručně přidaný balíček bez publish proto do seznamu uveďte tady. |
 
-**Vrací:** `array<string, string>` – atributy `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` a podle parametrů též `data-texyla-toolbar`, `data-assets-version`, `data-lang`, `data-lang-switch`, `data-texyla-max-bytes`.
+**Vrací:** `array<string, string>` – atributy `data-texyla`, `data-texyla-config`, `data-endpoint`, `data-theme`, `data-assets-base` a podle parametrů též `data-texyla-toolbar`, `data-assets-version`, `data-lang`, `data-lang-switch`, `data-texyla-max-bytes`, `data-lang-list`.
 
 ## `Texyla\Config`
 
@@ -344,6 +345,6 @@ Po načtení `texyla.js` je k dispozici globální objekt `window.Texyla`:
 | `destroyAll()` | Ukončí všechny aktivní instance. |
 | `getGlobalErrors()` / `clearGlobalErrors()` | Globální chyby knihovny (např. z `initAll()`). |
 
-Instance editoru (`TexylaEditor`) má metody `getValue()`, `setValue(text)`, `focus()`, `refreshPreview()`, `getElement()`, `getErrors()`, `addError(...)`, `clearErrors()`, `getLanguage()`, `setLanguage(language)` a `destroy()`.
+Instance editoru (`TexylaEditor`) má metody `getValue()`, `setValue(text)`, `focus()`, `refreshPreview()`, `getElement()`, `getErrors()`, `addError(...)`, `clearErrors()`, `getLanguage()`, `setLanguage(language)` a `destroy()`. `setLanguage()` přijímá libovolný platný kód jazyka; pro jazyk mimo zapečené `cs`/`en` načte balíček `lang/<kód>.json` a při selhání tiše přejde na angličtinu (viz [Editor](editor.md)).
 
 `destroy()` se hodí pro dynamicky generované textarey v interaktivních rozhraních: zavře dialogy i náhled, zruší probíhající požadavky, odstraní vlastní DOM a vrátí textareu na původní místo se zachovaným obsahem, takže ji lze znovu inicializovat. Podrobný kontrakt životního cyklu popisuje `lifecycle.md`.

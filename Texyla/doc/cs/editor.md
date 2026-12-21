@@ -32,19 +32,21 @@ const editor = Texyla.init(document.querySelector('#novy-editor'));
 | `data-texyla-toolbar` | Volitelná JSON mapa toolbaru. Když je přítomna, úplně nahradí mapu zabudovanou v JavaScriptu; bez atributu se použije zabudovaná mapa. |
 | `data-endpoint` | URL AJAX endpointu pro náhled. Chybějící atribut i prázdná hodnota `data-endpoint=""` znamenají chybějící endpoint a náhled nefunguje. |
 | `data-theme` | Název tématu. V balíčku jsou jen `classic` (výchozí), `light` a `modern`; vlastní téma musí mít odpovídající adresář v publikovaných assetech (viz níže). |
-| `data-assets-base` | Veřejná URL cesta k assetům (`themes/`, ikony, logo). Chybějící, prázdná nebo jen mezerová hodnota znamená výchozí `texyla`, tedy cestu relativní vůči URL stránky (přesněji vůči `document.baseURI`), nikoli vůči kořeni webu. |
-| `data-assets-version` | Volitelná verze assetů (`?v=…`) proti zastaralé cache. |
-| `data-lang` | Jazyk rozhraní editoru (`cs`, `en`). Bez atributu nebo při neznámé hodnotě v ručně psaném HTML se použije výchozí `cs`. Nesouvisí s typografickým `locale` Texy. |
+| `data-assets-base` | Veřejná URL cesta k assetům (`themes/`, `lang/`, ikony, logo). Chybějící, prázdná nebo jen mezerová hodnota znamená výchozí `texyla`, tedy cestu relativní vůči URL stránky (přesněji vůči `document.baseURI`), nikoli vůči kořeni webu. |
+| `data-assets-version` | Volitelná verze assetů (`?v=…`) proti zastaralé cache; připojuje se i k jazykovým balíčkům a `lang/index.json`. |
+| `data-lang` | Jazyk rozhraní editoru: libovolný 2–3písmenný kód (např. `cs`, `en`, `de`). Bez atributu se použije výchozí `en`. Nesouvisí s typografickým `locale` Texy. Viz „Jazyky a jazykové balíčky“ níže. |
+| `data-lang-list` | Volitelný seznam jazyků pro přepínač, oddělený čárkami (např. `cs,en,de`), v pořadí přepínání. Bez atributu se seznam bere z `lang/index.json` vytvořeného příkazem publish. Připraví ho parametr `$languages` metody `getAttributes()`, nebo ho aplikace napíše sama. |
 | `data-lang-switch` | Pokud je atribut přítomen, toolbar zobrazí tlačítko pro přepnutí jazyka. Hodnota se nekontroluje: i `data-lang-switch="false"` a `data-lang-switch="0"` tlačítko zapnou, protože se testuje jen přítomnost atributu. |
 | `data-texyla-max-bytes` | Volitelný limit počítadla bajtů: velikost databázového pole aplikace v bajtech jako kladné celé číslo. Připraví ho parametr `$maxBytes` metody `getAttributes()`, nebo ho aplikace napíše sama. Bez atributu (nebo s neplatnou hodnotou) se počítadlo nezobrazí. Viz „Počítadlo bajtů“ níže. |
 
 Atributy připraví `Texyla\Editor::getAttributes()`. U jazyka je rozdíl mezi
-ručním HTML a PHP důležitý: JavaScript neznámý `data-lang` tiše nahradí
-výchozí češtinou, ale PHP předtím přijme jen 2–3písmenný kód. Hodnota
-`en-US` proto přes PHP vůbec nevznikne — `getAttributes()` vyhodí
+ručním HTML a PHP důležitý: PHP přijme jen 2–3písmenný kód, takže hodnota
+`en-US` přes PHP vůbec nevznikne — `getAttributes()` vyhodí
 `InvalidArgumentException`; stejně dopadnou například `en_US` nebo
-`english`. Naopak neznámý 2–3písmenný kód, třeba `xx`, PHP propustí a teprve
-JavaScript ho nahradí `cs`.
+`english`. Libovolný platný kód, třeba `de` nebo `xx`, PHP propustí
+a JavaScript pro něj zkusí načíst jazykový balíček (viz níže); když se to
+nepodaří, tiše použije angličtinu. Neplatný tvar v ručně psaném HTML
+JavaScript rovnou nahradí výchozí angličtinou.
 
 Název tématu se v JavaScriptu validuje bez ohledu na velikost písmen, ale
 dál se používá přesně tak, jak je napsaný. `data-theme="Classic"` tedy
@@ -54,6 +56,82 @@ Systémová tlačítka navíc porovnávají název přesně s `classic`, takže
 `Classic` nepoznají: tlačítko chyb nedostane ikonu `Error.svg` a tlačítko
 jazyka nedostane vlajku, obě zůstanou u znaku, respektive zkratky jazyka.
 Používejte proto malá písmena přesně podle názvu adresáře tématu.
+
+## Jazyky a jazykové balíčky
+
+Čeština (`cs`) a angličtina (`en`) jsou zapečené přímo v editoru a fungují
+bez dalšího souboru. Slovenština (`sk`) se dodává jako hotový jazykový
+balíček `lang/sk.json`. Další jazyk se přidává jazykovým balíčkem — jedním
+souborem `lang/<kód>.json` v publikovaném adresáři assetů, tedy například
+`public/texyla/lang/de.json` při výchozí publikaci. Editor ho načte
+z `<data-assets-base>/lang/<kód>.json`; je-li nastavená verze assetů,
+připojí k adrese `?v=<verze>` stejně jako u CSS a ikon. Po ruční úpravě
+balíčku proto verzi assetů zvyšte (parametr `$assetsVersion`, atribut
+`data-assets-version`), jinak může prohlížeč dál používat starou kopii
+z cache.
+
+Bez atributu `data-lang` je výchozí jazyk nově **angličtina** (`en`).
+Dřívější výchozí čeština už neplatí: český web si `data-lang="cs"` nastaví
+výslovně, přes PHP parametrem `$language` metody `getAttributes()` nebo
+ručně v HTML. Angličtina je zároveň záloha pro všechny ostatní případy
+níže.
+
+Přepínač jazyka (`data-lang-switch`) cykluje přes seznam jazyků. Ten určuje
+atribut `data-lang-list` (přes PHP parametr `$languages`); bez něj si editor
+seznam vezme z `lang/index.json`, který generuje příkaz publish. Ručně
+přidaný soubor bez publish přepínač sám nenajde — uveďte jeho kód
+v `data-lang-list`, například `data-lang-list="cs,en,de"`. Samotný jazyk
+z `data-lang` funguje i bez seznamu, seznam je potřeba jen pro přepínač.
+Zapečené `cs` a `en` jsou v seznamu vždy, i když je atribut ani index
+neuvádí. Při jazyku mimo `cs`/`en` se toolbar postaví až po načtení
+balíčku, aby se neobjevil napůl přeložený; při selhání načtení se postaví
+anglicky.
+
+### Formát balíčku
+
+```json
+{
+  "format": 1,
+  "language": "de",
+  "name": "Deutsch",
+  "texyla": "2.0",
+  "strings": {
+    "button.bold": "Fett",
+    "button.bold.title": "Fettschrift (**Text**)",
+    "counter.remaining": "Noch {remaining} B von {max} B",
+    "message.REQUEST_TOO_LARGE": "Die Anfrage ist zu groß."
+  }
+}
+```
+
+- `format` — verze formátu balíčku; současná je `1`. Balíček s vyšším
+  `format`, než editor zná, se odmítne a použije se angličtina.
+- `language` — kód jazyka; musí souhlasit s názvem souboru i s vyžádaným
+  kódem z `data-lang`, jinak se balíček odmítne.
+- `name` — název jazyka v něm samém (např. `Deutsch`).
+- `texyla` — volitelná verze Texyly, pro kterou balíček vznikl. Je jen
+  informativní, editor ji nekontroluje.
+- `strings` — plochá mapa klíč → přeložený řetězec. Klíče jsou tytéž jako
+  v anglickém slovníku editoru (tlačítka `button.*`, dialogy `dialog.*`,
+  zprávy `message.*` a další).
+
+Balíček nemusí být úplný: chybějící klíč se doplní z angličtiny, takže
+částečný překlad je použitelný a nové klíče novější verze editoru vyjdou
+anglicky, dokud je balíček nedoplní. Klíče navíc, které editor nezná, se
+ignorují. Placeholdery v řetězcích (`{remaining}`, `{max}`) zachovejte
+přesně podle anglického originálu téhož klíče — názvy se nepřekládají,
+pořadí v textu lze přizpůsobit jazyku. Řetězec s neznámým placeholderem
+se zahodí a pro daný klíč se použije angličtina.
+
+Když se balíček nepodaří načíst — soubor chybí, síť selže, JSON je
+neplatný, nebo nesouhlasí `format`/`language` — editor pokračuje tiše
+anglicky, bez chyby pro uživatele, a `getLanguage()` hlásí `en`, ne
+vyžádaný kód. Totéž platí pro přepnutí na takový jazyk za běhu.
+
+Vlajka není součástí balíčku. V tématu `classic` tlačítko přepínače hledá
+`themes/classic/flags/<kód>.svg`; když obrázek chybí, zůstane textová
+zkratka (`DE`). Vlastní vlajku si lze do publikovaného adresáře doplnit
+ručně, publish cizí soubor nemaže (viz [Publikace](publish.md)).
 
 ## Počítadlo bajtů
 
@@ -67,7 +145,7 @@ $attributes = Texyla\editor()->getAttributes(
 );
 ```
 
-Je-li limit nastavený, editor pod textareou zobrazí počítadlo (`.texyla-byte-counter`), kolik bajtů zbývá: česky „Zbývá {zbývá} B z {limit} B“, po překročení „Překročeno o {přes} B (limit {limit} B)“ a prvek dostane třídu `.texyla-byte-counter--over`. Text je lokalizovaný podle jazyka rozhraní editoru (cs/en) a čísla se formátují podle něj; na prvku jsou i atributy `data-used` a `data-remaining` s počtem použitých a zbývajících bajtů (záporné při překročení).
+Je-li limit nastavený, editor pod textareou zobrazí počítadlo (`.texyla-byte-counter`), kolik bajtů zbývá: česky „Zbývá {zbývá} B z {limit} B“, po překročení „Překročeno o {přes} B (limit {limit} B)“ a prvek dostane třídu `.texyla-byte-counter--over`. Text je lokalizovaný podle jazyka rozhraní editoru a čísla se formátují podle něj; na prvku jsou i atributy `data-used` a `data-remaining` s počtem použitých a zbývajících bajtů (záporné při překročení).
 
 - Počítají se **skutečné UTF-8 bajty** obsahu textarey (`TextEncoder`), ne znaky: české písmeno s diakritikou jsou 2 B, znak CJK 3 B, emoji 4 B. Rozhoduje tedy velikost v bajtech, jak ji uvidí databáze, ne počet znaků.
 - Počítadlo se přepočítá při psaní (událost `input`, včetně úprav z toolbaru a dialogů) i při programovém `setValue()`.
@@ -126,10 +204,9 @@ tohoto atributu použije JavaScript mapu zabudovanou v balíčku.
   povinné, i když se nakonec nepoužijí: `icon` musí být neprázdná cesta,
   nebo `null` (bez ikony), `labelKey` a `titleKey` musí být řetězce.
   Volitelný je jen `glyph` (chybějící nebo `null` = žádný znak).
-- **Vlastní překlady dodat nelze.** Překlady jsou zabudované v balíčku a
-  žádný atribut ani API další nepřidá. Nový `labelKey`/`titleKey` proto
-  nenajde překlad: popisek tlačítka spadne na jeho `id`, titulek na popisek,
-  popisek podnabídky na samotný klíč, popisek pole dialogu na název pole a
+- **Vlastní klíče překladů dodat nelze.** Jazykový balíček překládá jen
+  známé klíče editoru; nový `labelKey`/`titleKey` proto nenajde překlad:
+  popisek tlačítka spadne na jeho `id`, titulek na popisek, popisek podnabídky na samotný klíč, popisek pole dialogu na název pole a
   volba selectu na svou hodnotu. Vlastní tlačítko tak může mít vlastní `id`
   a znak, ale ne vlastní lokalizovaný text.
 - **Šablony `table`, `image` a `span` se skládají v kódu.** Pro tlačítka
@@ -316,13 +393,14 @@ Vpravo v toolbaru jsou dvě stavová tlačítka:
 > `<data-assets-base>/doc/cs/editor.md` a obdobné české soubory — vždy česky,
 > bez ohledu na jazyk rozhraní. Publikovaný adresář ale `doc/` vůbec
 > neobsahuje (`vendor/bin/texyla publish` kopíruje jen `texyla.js`,
-> `texyla.png`, `toolbar.json`, témata a endpoint), takže v běžné instalaci
+> `texyla.png`, `toolbar.json`, `lang/`, témata a endpoint), takže v běžné instalaci
 > tyto odkazy skončí na 404. Fungovaly by jen tehdy, když si aplikace
 > adresář `doc/cs/` pod assets base sama ručně umístí. Odkaz na web
 > `texyla.krteczek.cz` tím není dotčený.
 
 Tlačítko jazyka (`data-lang-switch`) zobrazuje v classic tématu vlajku
-(`flags/cs.svg`, `flags/en.svg`), v ostatních tématech zkratku `CS`/`EN`.
+(`flags/<kód>.svg`, např. `flags/cs.svg`), v ostatních tématech zkratku
+jazyka (`CS`, `EN`, `DE`, …); chybí-li vlajka, zůstane zkratka i v classic.
 
 Obě používají stejný dialogový mechanismus jako akce, takže se zavírají stejně (Escape, klik mimo, tlačítko).
 
@@ -367,8 +445,10 @@ ho uvidí až po přepnutí do náhledu, které ale pošle požadavek nový.
 - Běžící požadavek na náhled zruší a zahodí i režim náhledu: po přepnutí
   jazyka je vidět editor (textarea i toolbar), panel náhledu je skrytý a
   prázdný, i když byl předtím náhled zobrazený.
-- Neznámý jazyk se tiše ignoruje — nic se nepřestaví a žádná chyba
-  nevznikne. Atribut `data-lang` se neaktualizuje ani při úspěšném
+- Přepnutí na jazyk mimo zapečené `cs`/`en` načte jeho balíček
+  z `lang/<kód>.json`; když se to nepodaří, nebo je kód neplatný, editor
+  tiše přejde na angličtinu a žádná chyba pro uživatele nevznikne. Atribut
+  `data-lang` se neaktualizuje ani při úspěšném
   přepnutí; zůstává v něm původní hodnota z HTML, takže z atributu nelze
   poznat aktuální jazyk (ten vrací `getLanguage()`).
 - Když přestavba toolbaru při přepnutí selže, instance přejde do stavu

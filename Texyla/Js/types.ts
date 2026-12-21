@@ -174,7 +174,8 @@ export interface TexylaEditor {
   getErrors(): ReadonlyArray<TexylaError>;
   /** Editor interface language (e.g. `cs`, `en`). */
   getLanguage(): string;
-  /** Switches the interface language; ignores an unknown language. */
+  /** Switches the interface language. A language pack is loaded
+   * asynchronously; an invalid code or a failed load keeps the current language. */
   setLanguage(language: string): void;
   addError(
     code: string,

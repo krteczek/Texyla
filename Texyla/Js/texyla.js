@@ -3,8 +3,9 @@
 (() => {
   // Texyla/Js/lifecycle.ts
   var ALLOWED_TRANSITIONS = {
-    created: ["initializing", "failed"],
-    initializing: ["ready", "failed"],
+    created: ["initializing", "failed", "destroying"],
+    initializing: ["ready", "failed", "destroying"],
+    // destroy while waiting for a language pack
     ready: ["destroying"],
     destroying: ["destroyed"],
     destroyed: [],
@@ -1758,36 +1759,312 @@
     }
   };
 
-  // Texyla/Js/button-registry.ts
-  var cachedMap = null;
-  function getToolbarMap(override) {
-    if (override !== void 0 && override !== null) {
-      return validateToolbarMap(override);
+  // Texyla/Js/theme.ts
+  var DEFAULT_THEME = "classic";
+  var DEFAULT_ASSETS_BASE = "texyla";
+  var THEME_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i;
+  function normalizeThemeName(theme) {
+    if (theme === null || !THEME_NAME_PATTERN.test(theme)) {
+      return DEFAULT_THEME;
     }
-    if (cachedMap === null) {
-      cachedMap = validateToolbarMap(toolbar_default);
+    return theme;
+  }
+  function normalizeAssetsBase(base) {
+    const value = (base ?? "").trim();
+    if (value === "") {
+      return DEFAULT_ASSETS_BASE;
     }
-    return cachedMap;
+    return value.replace(/\/+$/, "");
   }
-  function getButtons(override) {
-    return getToolbarMap(override).buttons;
+  function themeStylesheetHref(assetsBase, theme, version = null) {
+    return withVersion(`${assetsBase}/themes/${theme}/theme.css`, version);
   }
-  var DEFAULT_LANGUAGE = "cs";
-  function getAvailableLanguages() {
-    return Object.keys(translations_default);
+  function iconUrl(assetsBase, theme, icon, version = null) {
+    return withVersion(`${assetsBase}/themes/${theme}/${icon}`, version);
   }
-  function resolveLanguage(requested) {
-    if (typeof requested === "string") {
-      const normalized = requested.trim().toLowerCase();
-      if (getAvailableLanguages().includes(normalized)) {
-        return normalized;
+  function assetUrl(assetsBase, path, version = null) {
+    return withVersion(
+      `${assetsBase}/${path.replace(/^\/+/, "")}`,
+      version
+    );
+  }
+  function withVersion(url, version) {
+    if (version === null || version === "") {
+      return url;
+    }
+    return `${url}?v=${encodeURIComponent(version)}`;
+  }
+  function wrapperClassName(theme) {
+    return `texyla-wrap texyla-theme-${theme}`;
+  }
+  function ensureThemeStylesheet(assetsBase, theme, version = null) {
+    const href = themeStylesheetHref(assetsBase, theme, version);
+    const target = absoluteUrl(href);
+    const links = Array.from(
+      document.querySelectorAll('link[rel="stylesheet"]')
+    );
+    for (const link2 of links) {
+      if (absoluteUrl(link2.getAttribute("href") ?? "") === target) {
+        return;
       }
     }
-    return DEFAULT_LANGUAGE;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.dataset.texylaTheme = theme;
+    const head = document.head ?? document.documentElement;
+    head.appendChild(link);
+  }
+  function absoluteUrl(href) {
+    try {
+      return new URL(href, document.baseURI).href;
+    } catch {
+      return href;
+    }
+  }
+
+  // Texyla/Js/language.ts
+  var DEFAULT_LANGUAGE = "en";
+  var BAKED_LANGUAGES = ["cs", "en"];
+  var SUPPORTED_PACK_FORMAT = 1;
+  var MAX_PACK_BYTES = 256 * 1024;
+  var MAX_STRING_LENGTH = 2e3;
+  var MAX_NAME_LENGTH = 100;
+  var LANGUAGE_PACK_TIMEOUT_MS = 3e3;
+  var LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}$/;
+  var baked = translations_default;
+  var english = baked[DEFAULT_LANGUAGE] ?? {};
+  var loadedPacks = /* @__PURE__ */ new Map();
+  var packRequests = /* @__PURE__ */ new Map();
+  var indexRequests = /* @__PURE__ */ new Map();
+  function normalizeLanguageCode(requested) {
+    if (typeof requested !== "string") {
+      return null;
+    }
+    const normalized = requested.trim().toLowerCase();
+    return LANGUAGE_CODE_PATTERN.test(normalized) ? normalized : null;
+  }
+  function isBakedLanguage(code) {
+    return BAKED_LANGUAGES.includes(code);
+  }
+  function isLanguageReady(code) {
+    return isBakedLanguage(code) || loadedPacks.has(code);
+  }
+  function resolveLanguage(requested) {
+    return normalizeLanguageCode(requested) ?? DEFAULT_LANGUAGE;
   }
   function getTranslations(language) {
-    const all = translations_default;
-    return all[language] ?? {};
+    const code = normalizeLanguageCode(language);
+    if (code !== null) {
+      const pack = loadedPacks.get(code);
+      if (pack !== void 0) {
+        return pack.translations;
+      }
+      const dictionary = baked[code];
+      if (dictionary !== void 0) {
+        return dictionary;
+      }
+    }
+    return english;
+  }
+  function getLanguageName(language) {
+    const code = normalizeLanguageCode(language);
+    return code === null ? null : loadedPacks.get(code)?.name ?? null;
+  }
+  function parseLanguageList(raw) {
+    if (raw === null || raw === void 0) {
+      return null;
+    }
+    const languages = [];
+    for (const part of raw.split(",")) {
+      const code = normalizeLanguageCode(part);
+      if (code !== null && !languages.includes(code)) {
+        languages.push(code);
+      }
+    }
+    for (const code of BAKED_LANGUAGES) {
+      if (!languages.includes(code)) {
+        languages.push(code);
+      }
+    }
+    return languages;
+  }
+  function loadLanguagePack(code, assetsBase, assetsVersion = null) {
+    const normalized = normalizeLanguageCode(code);
+    if (normalized === null) {
+      console.warn(
+        `Texyla: invalid language code "${code}"; no language pack was loaded.`
+      );
+      return Promise.resolve(null);
+    }
+    if (isBakedLanguage(normalized)) {
+      return Promise.resolve({
+        language: normalized,
+        name: null,
+        translations: getTranslations(normalized)
+      });
+    }
+    const key = `${assetsBase}
+${assetsVersion ?? ""}
+${normalized}`;
+    const existing = packRequests.get(key);
+    if (existing !== void 0) {
+      return existing;
+    }
+    const request = fetchLanguagePack(normalized, assetsBase, assetsVersion);
+    packRequests.set(key, request);
+    void request.then((pack) => {
+      if (pack === null && packRequests.get(key) === request) {
+        packRequests.delete(key);
+      }
+    });
+    return request;
+  }
+  async function fetchLanguagePack(code, assetsBase, assetsVersion) {
+    const url = assetUrl(assetsBase, `lang/${code}.json`, assetsVersion);
+    const data = await fetchJson(url, `language pack "${code}"`);
+    if (data === null) {
+      return null;
+    }
+    const pack = validateLanguagePack(data, code);
+    if (pack === null) {
+      console.warn(
+        `Texyla: language pack "${code}" (${url}) is not a valid pack; ignoring it.`
+      );
+      return null;
+    }
+    loadedPacks.set(code, pack);
+    return pack;
+  }
+  function loadLanguageIndex(assetsBase, assetsVersion = null) {
+    const key = `${assetsBase}
+${assetsVersion ?? ""}`;
+    const existing = indexRequests.get(key);
+    if (existing !== void 0) {
+      return existing;
+    }
+    const request = fetchLanguageIndex(assetsBase, assetsVersion);
+    indexRequests.set(key, request);
+    void request.then((languages) => {
+      if (languages === null && indexRequests.get(key) === request) {
+        indexRequests.delete(key);
+      }
+    });
+    return request;
+  }
+  async function fetchLanguageIndex(assetsBase, assetsVersion) {
+    const url = assetUrl(assetsBase, "lang/index.json", assetsVersion);
+    const data = await fetchJson(url, "language index");
+    if (data === null) {
+      return null;
+    }
+    const languages = validateLanguageIndex(data);
+    if (languages === null) {
+      console.warn(
+        `Texyla: language index (${url}) is not valid; ignoring it.`
+      );
+      return null;
+    }
+    return languages;
+  }
+  async function fetchJson(url, what) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, LANGUAGE_PACK_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) {
+        console.warn(
+          `Texyla: ${what} could not be loaded (${url}: HTTP ${response.status}).`
+        );
+        return null;
+      }
+      const text = await response.text();
+      if (new TextEncoder().encode(text).length > MAX_PACK_BYTES) {
+        console.warn(
+          `Texyla: ${what} (${url}) is larger than ${MAX_PACK_BYTES} bytes; ignoring it.`
+        );
+        return null;
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        console.warn(`Texyla: ${what} (${url}) is not valid JSON; ignoring it.`);
+        return null;
+      }
+    } catch {
+      console.warn(`Texyla: ${what} could not be loaded (${url}).`);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function validateLanguagePack(value, code) {
+    if (!isObject(value)) {
+      return null;
+    }
+    if (!isSupportedFormat(value.format)) {
+      return null;
+    }
+    if (value.language !== code) {
+      return null;
+    }
+    if (!isObject(value.strings)) {
+      return null;
+    }
+    const translations = { ...english };
+    for (const [key, text] of Object.entries(value.strings)) {
+      const original = english[key];
+      if (original === void 0) {
+        continue;
+      }
+      if (typeof text !== "string" || text.length > MAX_STRING_LENGTH) {
+        continue;
+      }
+      if (!placeholdersAreSubset(text, original)) {
+        continue;
+      }
+      translations[key] = text;
+    }
+    return {
+      language: code,
+      name: validatePackName(value.name),
+      translations
+    };
+  }
+  function validatePackName(value) {
+    if (typeof value !== "string") {
+      return null;
+    }
+    const name = value.trim();
+    return name !== "" && name.length <= MAX_NAME_LENGTH ? name : null;
+  }
+  function validateLanguageIndex(value) {
+    if (!isObject(value) || !isSupportedFormat(value.format)) {
+      return null;
+    }
+    if (!Array.isArray(value.languages)) {
+      return null;
+    }
+    const languages = [...BAKED_LANGUAGES];
+    for (const entry of value.languages) {
+      const code = typeof entry === "string" ? normalizeLanguageCode(entry) : null;
+      if (code !== null && !languages.includes(code)) {
+        languages.push(code);
+      }
+    }
+    return languages;
+  }
+  function isSupportedFormat(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= SUPPORTED_PACK_FORMAT;
+  }
+  function placeholdersAreSubset(text, original) {
+    const allowed = new Set(placeholdersOf(original));
+    return placeholdersOf(text).every((name) => allowed.has(name));
+  }
+  function placeholdersOf(text) {
+    return [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1] ?? "");
   }
   function localizeMessage(language, code, fallback, params = {}) {
     const dictionary = getTranslations(language);
@@ -1807,6 +2084,24 @@
     });
     return unresolved ? fallback : text;
   }
+  function isObject(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  // Texyla/Js/button-registry.ts
+  var cachedMap = null;
+  function getToolbarMap(override) {
+    if (override !== void 0 && override !== null) {
+      return validateToolbarMap(override);
+    }
+    if (cachedMap === null) {
+      cachedMap = validateToolbarMap(toolbar_default);
+    }
+    return cachedMap;
+  }
+  function getButtons(override) {
+    return getToolbarMap(override).buttons;
+  }
   function isButtonAvailable(button, allowedSyntax, enabledOnly = true) {
     if (enabledOnly && !button.enabled) return false;
     if (button.syntax !== void 0) {
@@ -1823,7 +2118,7 @@
     );
   }
   function validateToolbarMap(value) {
-    if (!isObject(value)) {
+    if (!isObject2(value)) {
       throw new Error("Texyla: toolbar.json mus\xED b\xFDt objekt.");
     }
     const buttons = validateButtons(value.buttons);
@@ -1839,7 +2134,7 @@
     const seen = /* @__PURE__ */ new Set();
     for (let i = 0; i < value.length; i++) {
       const item = value[i];
-      if (!isObject(item)) {
+      if (!isObject2(item)) {
         throw new Error(`Texyla: toolbar.json: buttons[${i}] mus\xED b\xFDt objekt.`);
       }
       if (typeof item.id !== "string" || item.id === "") {
@@ -1905,7 +2200,7 @@
     const result = [];
     for (let i = 0; i < value.length; i++) {
       const item = value[i];
-      if (!isObject(item)) {
+      if (!isObject2(item)) {
         throw new Error(`Texyla: toolbar.json: layout[${i}] mus\xED b\xFDt objekt.`);
       }
       switch (item.type) {
@@ -1963,7 +2258,7 @@
     }
   }
   function validateDialog(value, index) {
-    if (!isObject(value)) {
+    if (!isObject2(value)) {
       throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog mus\xED b\xFDt objekt.`);
     }
     if (typeof value.id !== "string" || value.id === "") {
@@ -1974,7 +2269,7 @@
     }
     const types = ["text", "url", "textarea", "number", "select", "checkbox"];
     for (const field of value.fields) {
-      if (!isObject(field) || typeof field.name !== "string") {
+      if (!isObject2(field) || typeof field.name !== "string") {
         throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields obsahuje pole bez jm\xE9na.`);
       }
       if (typeof field.type !== "string" || !types.includes(field.type)) {
@@ -1986,7 +2281,7 @@
     }
   }
   function validateInsert(value, index) {
-    if (!isObject(value)) {
+    if (!isObject2(value)) {
       throw new Error(`Texyla: toolbar.json: buttons[${index}].insert mus\xED b\xFDt objekt.`);
     }
     for (const key of ["before", "after", "placeholder", "template"]) {
@@ -1996,7 +2291,7 @@
       }
     }
   }
-  function isObject(value) {
+  function isObject2(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
   }
 
@@ -3343,70 +3638,6 @@
     }
   };
 
-  // Texyla/Js/theme.ts
-  var DEFAULT_THEME = "classic";
-  var DEFAULT_ASSETS_BASE = "texyla";
-  var THEME_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i;
-  function normalizeThemeName(theme) {
-    if (theme === null || !THEME_NAME_PATTERN.test(theme)) {
-      return DEFAULT_THEME;
-    }
-    return theme;
-  }
-  function normalizeAssetsBase(base) {
-    const value = (base ?? "").trim();
-    if (value === "") {
-      return DEFAULT_ASSETS_BASE;
-    }
-    return value.replace(/\/+$/, "");
-  }
-  function themeStylesheetHref(assetsBase, theme, version = null) {
-    return withVersion(`${assetsBase}/themes/${theme}/theme.css`, version);
-  }
-  function iconUrl(assetsBase, theme, icon, version = null) {
-    return withVersion(`${assetsBase}/themes/${theme}/${icon}`, version);
-  }
-  function assetUrl(assetsBase, path, version = null) {
-    return withVersion(
-      `${assetsBase}/${path.replace(/^\/+/, "")}`,
-      version
-    );
-  }
-  function withVersion(url, version) {
-    if (version === null || version === "") {
-      return url;
-    }
-    return `${url}?v=${encodeURIComponent(version)}`;
-  }
-  function wrapperClassName(theme) {
-    return `texyla-wrap texyla-theme-${theme}`;
-  }
-  function ensureThemeStylesheet(assetsBase, theme, version = null) {
-    const href = themeStylesheetHref(assetsBase, theme, version);
-    const target = absoluteUrl(href);
-    const links = Array.from(
-      document.querySelectorAll('link[rel="stylesheet"]')
-    );
-    for (const link2 of links) {
-      if (absoluteUrl(link2.getAttribute("href") ?? "") === target) {
-        return;
-      }
-    }
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = href;
-    link.dataset.texylaTheme = theme;
-    const head = document.head ?? document.documentElement;
-    head.appendChild(link);
-  }
-  function absoluteUrl(href) {
-    try {
-      return new URL(href, document.baseURI).href;
-    } catch {
-      return href;
-    }
-  }
-
   // Texyla/Js/instance.ts
   var SERVER_CAP_DOCS = {
     cs: "https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/cs/security.md#serverov%C3%BD-strop",
@@ -3418,6 +3649,11 @@
   var Instance = class {
     constructor(textarea, config, options, onDestroyed) {
       this.errors = [];
+      /**
+       * Counter of language requests. Every new request (and destroy) bumps
+       * it, so a pack that arrives late for a superseded request is dropped.
+       */
+      this.languageRequestCounter = 0;
       this.abortController = null;
       this.requestCounter = 0;
       /** The created wrapper (contains the toolbar, textarea and preview). */
@@ -3453,7 +3689,14 @@
         textarea.getAttribute("data-assets-base")
       );
       this.assetsVersion = textarea.getAttribute("data-assets-version");
-      this.language = resolveLanguage(textarea.getAttribute("data-lang"));
+      this.initialLanguage = resolveLanguage(textarea.getAttribute("data-lang"));
+      this.language = isLanguageReady(this.initialLanguage) ? this.initialLanguage : DEFAULT_LANGUAGE;
+      const languageList = parseLanguageList(
+        textarea.getAttribute("data-lang-list")
+      );
+      this.hasLanguageListAttribute = languageList !== null;
+      this.languageList = languageList ?? [...BAKED_LANGUAGES];
+      this.includeInLanguageList(this.initialLanguage);
       this.languageSwitch = textarea.hasAttribute("data-lang-switch");
       this.maxBytes = parseMaxBytes(
         textarea.getAttribute("data-texyla-max-bytes")
@@ -3480,6 +3723,32 @@
             "instance"
           );
         }
+      } catch (err) {
+        this.cleanupAfterFailedInit();
+        this.lifecycle.transitionTo("failed");
+        throw err;
+      }
+      this.loadLanguageIndexInBackground();
+      if (isLanguageReady(this.initialLanguage)) {
+        this.language = this.initialLanguage;
+        this.finishInit();
+        return;
+      }
+      const requestId = ++this.languageRequestCounter;
+      const requested = this.initialLanguage;
+      void loadLanguagePack(requested, this.assetsBase, this.assetsVersion).then(
+        (pack) => {
+          if (requestId !== this.languageRequestCounter || !this.lifecycle.is("initializing")) {
+            return;
+          }
+          this.language = pack === null ? DEFAULT_LANGUAGE : requested;
+          this.finishInitInBackground();
+        }
+      );
+    }
+    /** Builds the DOM and marks the instance ready (synchronous init). */
+    finishInit() {
+      try {
         this.buildDom();
         this.lifecycle.transitionTo("ready");
       } catch (err) {
@@ -3488,10 +3757,49 @@
         throw err;
       }
     }
+    /**
+     * The same after an asynchronous language load. There is no caller left
+     * to throw to, so a build failure is logged and the instance fails.
+     */
+    finishInitInBackground() {
+      try {
+        this.finishInit();
+      } catch (err) {
+        console.error("Texyla: initialization failed:", err);
+      }
+    }
+    /**
+     * Without `data-lang-list`, the switch button's list comes from
+     * `lang/index.json`. It is fetched in the background and only updates
+     * the list for the next switch — the DOM is not rebuilt for it.
+     * The host's attribute always wins and no index is fetched then.
+     */
+    loadLanguageIndexInBackground() {
+      if (!this.languageSwitch || this.hasLanguageListAttribute) {
+        return;
+      }
+      void loadLanguageIndex(this.assetsBase, this.assetsVersion).then(
+        (languages) => {
+          if (languages === null || this.lifecycle.is("destroying") || this.lifecycle.is("destroyed")) {
+            return;
+          }
+          this.languageList = languages;
+          this.includeInLanguageList(this.language);
+          this.includeInLanguageList(this.initialLanguage);
+        }
+      );
+    }
+    /** Appends a language to the switch list when it is not there yet. */
+    includeInLanguageList(code) {
+      if (!this.languageList.includes(code)) {
+        this.languageList.push(code);
+      }
+    }
     destroy() {
       if (this.lifecycle.is("destroyed") || this.lifecycle.is("destroying")) {
         return;
       }
+      this.languageRequestCounter++;
       this.lifecycle.transitionTo("destroying");
       let cleanupError = void 0;
       try {
@@ -3632,21 +3940,72 @@
       return this.language;
     }
     /**
-     * Switches the interface language. An unknown language is ignored. The toolbar,
-     * dialogs and preview are rebuilt; the textarea content remains unchanged.
+     * Switches the interface language. An invalid code is ignored. A baked
+     * or already loaded language rebuilds the toolbar, dialogs and preview
+     * at once; an external one is fetched first and the rebuild happens
+     * when its pack arrives — a superseded request's late answer is
+     * dropped, and a failed load keeps the current language. The textarea
+     * content remains unchanged. `getLanguage()` reports the language the
+     * editor actually speaks, so it changes only with the rebuild.
      */
     setLanguage(language) {
-      const requested = language.trim().toLowerCase();
-      if (!getAvailableLanguages().includes(requested)) {
+      const requested = normalizeLanguageCode(language);
+      if (requested === null) {
         return;
       }
-      if (requested === this.language) {
+      if (this.lifecycle.is("destroying") || this.lifecycle.is("destroyed") || this.lifecycle.is("failed")) {
         return;
       }
-      this.language = requested;
-      if (!this.lifecycle.is("ready")) {
+      const requestId = ++this.languageRequestCounter;
+      if (this.lifecycle.is("created")) {
+        this.initialLanguage = requested;
+        this.language = isLanguageReady(requested) ? requested : DEFAULT_LANGUAGE;
+        this.includeInLanguageList(requested);
         return;
       }
+      if (isLanguageReady(requested)) {
+        if (this.lifecycle.is("ready") && requested === this.language) {
+          return;
+        }
+        this.language = requested;
+        this.includeInLanguageList(requested);
+        if (this.lifecycle.is("initializing")) {
+          this.finishInit();
+        } else if (this.lifecycle.is("ready")) {
+          this.rebuildDom();
+        }
+        return;
+      }
+      const initializing = this.lifecycle.is("initializing");
+      void loadLanguagePack(requested, this.assetsBase, this.assetsVersion).then(
+        (pack) => {
+          if (requestId !== this.languageRequestCounter) {
+            return;
+          }
+          if (initializing) {
+            if (!this.lifecycle.is("initializing")) {
+              return;
+            }
+            this.language = pack === null ? DEFAULT_LANGUAGE : requested;
+            this.includeInLanguageList(this.language);
+            this.finishInitInBackground();
+            return;
+          }
+          if (pack === null || !this.lifecycle.is("ready")) {
+            return;
+          }
+          this.language = requested;
+          this.includeInLanguageList(requested);
+          try {
+            this.rebuildDom();
+          } catch (err) {
+            console.error("Texyla: switching the language failed:", err);
+          }
+        }
+      );
+    }
+    /** Rebuilds the DOM in the current language, dropping the preview. */
+    rebuildDom() {
       this.abortController?.abort();
       this.abortController = null;
       this.requestCounter++;
@@ -3659,9 +4018,9 @@
         throw err;
       }
     }
-    /** The next language in order (for the switch button). */
+    /** The next language in this instance's list (for the switch button). */
     nextLanguage() {
-      const languages = getAvailableLanguages();
+      const languages = this.languageList;
       const index = languages.indexOf(this.language);
       return languages[(index + 1) % languages.length] ?? this.language;
     }
@@ -3894,7 +4253,7 @@
         const language = document.createElement("button");
         language.type = "button";
         language.className = "texyla-toolbar__btn texyla-toolbar__btn--language";
-        language.title = translations["language.switch"] ?? "Change language";
+        language.title = getLanguageName(this.language) ?? translations["language.switch"] ?? "Change language";
         language.setAttribute("aria-label", language.title);
         language.dataset.action = "language";
         if (this.theme === "classic") {
@@ -3953,7 +4312,7 @@
       const hasServerWarning = this.errors.some(
         (error) => error.code.startsWith("SERVER_")
       );
-      const docsLanguage = this.language === "en" ? "en" : "cs";
+      const docsLanguage = this.language === "cs" ? "cs" : "en";
       void dialogs.openContent({
         title: translations["errors.title"] ?? "Errors and warnings",
         content: buildErrorsContent(
@@ -4147,7 +4506,7 @@
         `Texyla: neplatn\xFD JSON v data-texyla-config: ${message}`
       );
     }
-    if (!isObject2(parsed)) {
+    if (!isObject3(parsed)) {
       throw new Error("Texyla: ko\u0159en data-texyla-config mus\xED b\xFDt objekt.");
     }
     assertRequiredKeys(
@@ -4229,7 +4588,7 @@
     const result = [];
     for (let i = 0; i < value.length; i++) {
       const item = value[i];
-      if (!isObject2(item)) {
+      if (!isObject3(item)) {
         throw new Error(`Texyla: warnings[${i}] mus\xED b\xFDt objekt.`);
       }
       assertRequiredKeys(
@@ -4261,7 +4620,7 @@
     return result;
   }
   function parseConfig(value) {
-    if (!isObject2(value)) {
+    if (!isObject3(value)) {
       throw new Error("Texyla: config mus\xED b\xFDt objekt.");
     }
     assertRequiredKeys(
@@ -4335,7 +4694,7 @@
     const map = parseMapObject(value, "config.locales");
     const result = {};
     for (const [locale, definition] of Object.entries(map)) {
-      if (locale.length === 0 || !isObject2(definition)) {
+      if (locale.length === 0 || !isObject3(definition)) {
         throw new Error(
           "Texyla: config.locales mus\xED mapovat n\xE1zvy locale na objekty."
         );
@@ -4361,7 +4720,7 @@
     return result;
   }
   function parseUrlPolicy(value) {
-    if (!isObject2(value)) {
+    if (!isObject3(value)) {
       throw new Error("Texyla: urlPolicy mus\xED b\xFDt objekt.");
     }
     assertRequiredKeys(value, ["linkPattern", "imagePattern"], "urlPolicy");
@@ -4378,7 +4737,7 @@
   }
   var TAG_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9-]*$/;
   function parseHtmlOutput(value) {
-    if (!isObject2(value)) {
+    if (!isObject3(value)) {
       throw new Error("Texyla: htmlOutput mus\xED b\xFDt objekt.");
     }
     assertRequiredKeys(
@@ -4506,7 +4865,7 @@
     if (Array.isArray(value) && value.length === 0) {
       return {};
     }
-    if (!isObject2(value)) {
+    if (!isObject3(value)) {
       throw new Error(`Texyla: ${path} mus\xED b\xFDt objekt.`);
     }
     return value;
@@ -4545,7 +4904,7 @@
     return value;
   }
   function parseHtmlPolicy(value) {
-    if (!isObject2(value)) {
+    if (!isObject3(value)) {
       throw new Error("Texyla: htmlPolicy mus\xED b\xFDt objekt.");
     }
     assertRequiredKeys(
@@ -4575,7 +4934,7 @@
     if (Array.isArray(value) && value.length === 0) {
       return {};
     }
-    if (!isObject2(value)) {
+    if (!isObject3(value)) {
       throw new Error(
         "Texyla: htmlPolicy.allowedTags mus\xED b\xFDt boolean nebo objekt."
       );
@@ -4630,7 +4989,7 @@
   function isSafeInteger(value) {
     return typeof value === "number" && Number.isSafeInteger(value);
   }
-  function isObject2(value) {
+  function isObject3(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
   }
 

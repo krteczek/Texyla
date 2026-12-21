@@ -1,6 +1,6 @@
 # Publikace do veřejného adresáře
 
-Texyla se instaluje přes Composer, ale část knihovny musí být dostupná z webu: JavaScript, obrázek `texyla.png`, nastavení toolbaru `toolbar.json`, CSS motivů, ikony, vlajky a obrázky motivů a **endpoint**, na který se editor připojuje kvůli náhledu. Zkopírujete je jedním příkazem:
+Texyla se instaluje přes Composer, ale část knihovny musí být dostupná z webu: JavaScript, obrázek `texyla.png`, nastavení toolbaru `toolbar.json`, jazykové balíčky v `lang/`, CSS motivů, ikony, vlajky a obrázky motivů a **endpoint**, na který se editor připojuje kvůli náhledu. Zkopírujete je jedním příkazem:
 
 ```bash
 vendor/bin/texyla publish
@@ -15,6 +15,8 @@ public/texyla/
 ├── texyla.js                 JavaScript editoru (bez odkazu na source mapu)
 ├── texyla.png
 ├── toolbar.json              nastavení toolbaru (můžete ho upravit)
+├── lang/<kód>.json           jazykové balíčky dodávané s knihovnou
+├── lang/index.json           seznam jazyků pro přepínač (generuje publish)
 ├── themes/<motiv>/…          CSS, používané ikony, vlajky a obrázky motivů
 ├── texyla-endpoint.php       endpoint pro AJAX náhled
 └── .texyla-manifest.json     otisky souborů (pro bezpečné aktualizace)
@@ -28,7 +30,7 @@ V šabloně editoru pak uvedete:
 $attributes = (new Texyla\Editor())->getAttributes(
     $texy,
     '/texyla/texyla-endpoint.php',  // adresa endpointu
-    assetsBaseUrl: '/texyla',       // kde leží texyla.js a themes/
+    assetsBaseUrl: '/texyla',       // kde leží texyla.js, themes/ a lang/
 );
 ```
 
@@ -51,6 +53,30 @@ Výchozí cíl vyžaduje, aby adresář `public/` vedle `vendor/` už existoval;
 Symlink samotného cíle (nebo jeho existující části) se následuje: zapisuje se do rozřešeného adresáře a zákaz `vendor/`/knihovny se posuzuje na skutečné cestě po rozřešení symlinků. Naproti tomu symlink uvnitř cíle na cestě žádaného souboru (včetně samotného souboru, manifestu, `toolbar.json` v cíli nebo cesty `*.new`) publikaci zastaví s kódem 2, ještě než se v cíli cokoli zapíše. Výjimkou je zaniklý evidovaný soubor nahrazený symlinkem: ten se ponechá (ohlásí se jako „kept“), cíl odkazu se nečte ani nemaže a publikace skončí s kódem 0. Symlink adresáře na cestě mazaného souboru ale publikaci zastaví stejně jako u žádaného souboru.
 
 Totéž platí pro nesprávné typy cest: adresář na místě žádaného souboru, manifestu nebo konfliktního `*.new`, soubor na místě adresáře, anebo cíl, který existuje a není adresář, publikaci zastaví s kódem 2 ještě před prvním zápisem (i v režimu `--check`). Nekanonické klíče v manifestu (například `./texyla.js`) se zahazují a manifest se přepíše do kanonického tvaru, takže podstrčený klíč nemůže smazat právě publikované soubory. Když se evidovaný soubor nepodaří smazat, publikace skončí chybou a záznam v manifestu zůstane, takže se mazání při další publikaci zopakuje.
+
+## Jazykové balíčky
+
+Čeština a angličtina jsou zapečené v editoru a soubor nepotřebují. Další
+jazyky dodávané s knihovnou publikuje příkaz jako `lang/<kód>.json`
+a zároveň generuje `lang/index.json` se seznamem dostupných jazyků
+(zapečených `cs`/`en` i publikovaných balíčků), ze kterého přepínač jazyka
+bere seznam, když aplikace nenastaví `data-lang-list` (parametr
+`$languages`, viz [Veřejné API](api.md)). Přepínač pro výběr jazyků příkaz
+nemá — publikují se všechny dodávané balíčky.
+
+Vlastní jazyk si lze přidat i ručně, bez publish: soubor
+`lang/<kód>.json` v cílovém adresáři (formát popisuje
+[Editor](editor.md)) a kód uvedený v `data-lang-list`. Publish takový cizí
+soubor v `lang/` nemaže ani nepřepisuje, stejně jako ostatní cizí soubory
+v cíli. Když později tentýž jazyk začne dodávat knihovna, leží cizí soubor
+přímo na cestě žádaného souboru a chová se jako vaše úprava: bez `--force`
+vznikne konflikt a nová verze se uloží jako `lang/<kód>.json.new`.
+
+Totéž platí pro upravený publikovaný balíček: publish ho nepřepíše, novou
+verzi uloží vedle jako `*.new` a editor dál čte původní soubor; `*.new`
+ignoruje. Až úpravy sloučíte, vlastní neupravený `*.new` při další
+publikaci zmizí podle obecných pravidel níže. Jazykové balíčky jsou veřejné
+soubory — nepatří do nich nic tajného.
 
 ## Ikony
 

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Texyla\Publish;
 
 /**
- * Copies the library's public files (JS, CSS, icons) and the endpoint into
- * the application's public directory.
+ * Copies the library's public files (JS, CSS, icons, language packs) and
+ * the endpoint into the application's public directory.
  *
  * Rules that protect the client's files:
  *  - writes only inside the target directory (e.g. `public/texyla/`),
@@ -431,6 +431,9 @@ final class Publisher
         // so that the application can load it and pass it to the editor.
         $files['toolbar.json'] = $this->read($this->libraryRoot . '/config/toolbar.json');
 
+        // Language packs and their generated index (see languageFiles()).
+        $files += $this->languageFiles();
+
         $themesRoot = $this->libraryRoot . '/themes';
         $available = [];
 
@@ -486,6 +489,60 @@ final class Publisher
         }
 
         $files[self::ENDPOINT_FILE] = $this->endpoint($target);
+
+        return $files;
+    }
+
+    /**
+     * Language packs from the library's `lang/` directory and the generated
+     * `lang/index.json` listing the available languages for the switch.
+     *
+     * Czech and English are baked into the editor bundle, so they are in
+     * the index always; only further languages ship as `lang/<code>.json`
+     * files. Only files named by a valid 2–3 letter code are taken over —
+     * an `index.json` in the repository is ignored, the published one is
+     * always generated here. The `lang/` directory may be missing entirely
+     * (an older package); then only the index is published.
+     *
+     * A language pack the user added to the target by hand is a foreign
+     * file: publishing neither deletes nor overwrites it, it only does not
+     * appear in the index (the host application can list it explicitly via
+     * the `data-lang-list` attribute).
+     *
+     * @return array<string, string>
+     */
+    private function languageFiles(): array
+    {
+        $files = [];
+        $extra = [];
+        $langRoot = $this->libraryRoot . '/lang';
+
+        if (is_dir($langRoot)) {
+            foreach ($this->listDirectory($langRoot) as $name) {
+                if (preg_match('/^([a-z]{2,3})\.json$/', $name, $match) !== 1) {
+                    continue;
+                }
+
+                $path = $langRoot . '/' . $name;
+
+                if (!is_file($path)) {
+                    continue;
+                }
+
+                $files['lang/' . $name] = $this->read($path);
+
+                if ($match[1] !== 'cs' && $match[1] !== 'en') {
+                    $extra[] = $match[1];
+                }
+            }
+        }
+
+        sort($extra);
+
+        $files['lang/index.json'] = json_encode(
+            ['format' => 1, 'languages' => ['cs', 'en', ...$extra]],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+        ) . "\n";
 
         return $files;
     }

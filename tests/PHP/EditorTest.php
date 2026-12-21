@@ -138,6 +138,7 @@ final class EditorTest extends TestCase
 
         self::assertArrayNotHasKey('data-lang', $attributes);
         self::assertArrayNotHasKey('data-lang-switch', $attributes);
+        self::assertArrayNotHasKey('data-lang-list', $attributes);
     }
 
     public function testGetAttributesContainsNormalizedLanguage(): void
@@ -163,6 +164,60 @@ final class EditorTest extends TestCase
             language: 'cs"><script>',
         );
     }
+
+    public function testGetAttributesContainsLanguageList(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            language: 'cs',
+            languageSwitch: true,
+            languages: ['cs', 'en', 'de'],
+        );
+
+        self::assertSame('cs,en,de', $attributes['data-lang-list']);
+    }
+
+    public function testLanguageListIsNormalizedAndDeduplicated(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            languages: [' DE ', 'cs', 'de', 'EN', 'cs'],
+        );
+
+        // Trimmed, lowercased, duplicates removed, order of first
+        // occurrences kept.
+        self::assertSame('de,cs,en', $attributes['data-lang-list']);
+    }
+
+    public function testEmptyLanguageListOmitsAttribute(): void
+    {
+        $attributes = (new Editor())->getAttributes(
+            $this->createTexy(),
+            '/texyla/preview',
+            languages: [],
+        );
+
+        self::assertArrayNotHasKey('data-lang-list', $attributes);
+    }
+
+    public function testInvalidLanguageInListThrows(): void
+    {
+        foreach (['en-US', 'e', 'english', '', '../../etc', 'cs"><script>'] as $invalid) {
+            try {
+                (new Editor())->getAttributes(
+                    $this->createTexy(),
+                    '/texyla/preview',
+                    languages: ['cs', $invalid],
+                );
+                self::fail('Kód "' . $invalid . '" měl být odmítnut.');
+            } catch (\InvalidArgumentException) {
+                self::addToAssertionCount(1);
+            }
+        }
+    }
+
     public function testMaxBytesAttributeIsOmittedByDefault(): void
     {
         $attributes = (new Editor())->getAttributes(

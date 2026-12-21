@@ -96,6 +96,44 @@ final class PublisherTest extends PublishTestCase
         return new Publisher($this->libraryRoot(), $this->vendorDir(), 'test');
     }
 
+    /**
+     * A minimal copy of the library in the temporary project, so a test can
+     * add language packs (or omit the `lang/` directory) without touching
+     * the repository. Only what publishing reads is created.
+     */
+    private function libraryCopy(): string
+    {
+        $root = $this->project . '/library';
+
+        mkdir($root . '/Js', 0775, true);
+        mkdir($root . '/config', 0775, true);
+        mkdir($root . '/themes/light', 0775, true);
+        mkdir($root . '/stubs', 0775, true);
+
+        file_put_contents($root . '/Js/texyla.js', "// bundle\n");
+        file_put_contents($root . '/texyla.png', 'png');
+        file_put_contents($root . '/config/toolbar.json', '{"buttons":[]}');
+        file_put_contents($root . '/config/required-icons.json', '{"icons":[]}');
+        file_put_contents($root . '/themes/light/theme.css', "/* theme */\n");
+        file_put_contents(
+            $root . '/stubs/texyla-endpoint.php.stub',
+            "<?php require {{AUTOLOAD}};\n",
+        );
+
+        return $root;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function languageIndex(): array
+    {
+        $data = json_decode($this->read('lang/index.json'), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        return $data;
+    }
+
     public function testFirstPublishCreatesFiles(): void
     {
         $report = $this->publisher()->publish($this->target());
@@ -109,6 +147,134 @@ final class PublisherTest extends PublishTestCase
         self::assertContains('texyla.js', $report->created);
         self::assertSame([], $report->updated);
         self::assertSame([], $report->conflicts);
+    }
+
+    public function testPublishCreatesLanguageIndexWithBakedLanguages(): void
+    {
+        $report = $this->publisher()->publish($this->target());
+
+        // Czech and English are baked into the bundle; Slovak ships as the
+        // first real language pack, so the index lists all three.
+        self::assertContains('lang/index.json', $report->created);
+        self::assertContains('lang/sk.json', $report->created);
+        self::assertFileExists($this->target() . '/lang/sk.json');
+        self::assertSame(
+            ['format' => 1, 'languages' => ['cs', 'en', 'sk']],
+            $this->languageIndex(),
+        );
+        self::assertFileDoesNotExist($this->target() . '/lang/.gitkeep');
+
+        $manifest = json_decode($this->read(Publisher::MANIFEST), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['files']);
+        self::assertArrayHasKey('lang/index.json', $manifest['files']);
+    }
+
+    public function testPublishCopiesLanguagePacksAndListsThemInIndex(): void
+    {
+        $library = $this->libraryCopy();
+        mkdir($library . '/lang', 0775, true);
+        mkdir($library . '/lang/fr.json', 0775, true);
+
+        $german = '{"format":1,"language":"de","strings":{}}' . "\n";
+        file_put_contents($library . '/lang/pl.json', '{"format":1,"language":"pl","strings":{}}');
+        file_put_contents($library . '/lang/de.json', $german);
+        // A pack for a baked language is copied, but not listed twice.
+        file_put_contents($library . '/lang/cs.json', '{"format":1,"language":"cs","strings":{}}');
+        // Not taken over: the repository index (the published one is
+        // generated), invalid codes and other files.
+        file_put_contents($library . '/lang/index.json', '{"format":1,"languages":["xx"]}');
+        file_put_contents($library . '/lang/DE.json', '{}');
+        file_put_contents($library . '/lang/de-DE.json', '{}');
+        file_put_contents($library . '/lang/notes.txt', 'poznámky');
+        file_put_contents($library . '/lang/.gitkeep', '');
+
+        $report = (new Publisher($library, $this->vendorDir(), 'test'))
+            ->publish($this->target());
+
+        self::assertContains('lang/de.json', $report->created);
+        self::assertSame($german, $this->read('lang/de.json'));
+        self::assertFileExists($this->target() . '/lang/pl.json');
+        self::assertFileExists($this->target() . '/lang/cs.json');
+        self::assertSame(
+            ['format' => 1, 'languages' => ['cs', 'en', 'de', 'pl']],
+            $this->languageIndex(),
+        );
+        self::assertFileDoesNotExist($this->target() . '/lang/DE.json');
+        self::assertFileDoesNotExist($this->target() . '/lang/de-DE.json');
+        self::assertFileDoesNotExist($this->target() . '/lang/notes.txt');
+        self::assertFileDoesNotExist($this->target() . '/lang/.gitkeep');
+        self::assertDirectoryDoesNotExist($this->target() . '/lang/fr.json');
+    }
+
+    public function testPublishWithoutLanguageDirectoryCreatesOnlyIndex(): void
+    {
+        // An older package without a lang/ directory at all.
+        $library = $this->libraryCopy();
+
+        (new Publisher($library, $this->vendorDir(), 'test'))
+            ->publish($this->target());
+
+        self::assertSame(
+            ['format' => 1, 'languages' => ['cs', 'en']],
+            $this->languageIndex(),
+        );
+
+        $entries = scandir($this->target() . '/lang');
+        self::assertIsArray($entries);
+        self::assertSame(['index.json'], array_values(array_diff($entries, ['.', '..'])));
+    }
+
+    public function testForeignLanguagePackInTargetIsKept(): void
+    {
+        // A language the user added by hand; it was never in the manifest.
+        mkdir($this->target() . '/lang', 0775, true);
+        $own = '{"format":1,"language":"de","strings":{"button.bold":"Fett"}}' . "\n";
+        file_put_contents($this->target() . '/lang/de.json', $own);
+
+        $report = $this->publisher()->publish($this->target());
+        $again = $this->publisher()->publish($this->target());
+
+        self::assertSame($own, $this->read('lang/de.json'));
+        self::assertNotContains('lang/de.json', $report->conflicts);
+        self::assertNotContains('lang/de.json', $report->removed);
+        self::assertNotContains('lang/de.json', $again->removed);
+        self::assertFalse($again->hasChanges());
+
+        // The foreign pack does not appear in the generated index; the
+        // host application lists it via data-lang-list instead.
+        self::assertSame(
+            ['format' => 1, 'languages' => ['cs', 'en', 'sk']],
+            $this->languageIndex(),
+        );
+    }
+
+    public function testModifiedLanguageIndexIsKeptAndNewVersionSavedNextToIt(): void
+    {
+        $this->publisher()->publish($this->target());
+        $generated = $this->read('lang/index.json');
+        $modified = '{"format":1,"languages":["cs","en","de"]}' . "\n";
+        file_put_contents($this->target() . '/lang/index.json', $modified);
+
+        $report = $this->publisher()->publish($this->target());
+
+        self::assertSame(['lang/index.json'], $report->conflicts);
+        self::assertSame($modified, $this->read('lang/index.json'));
+        self::assertSame($generated, $this->read('lang/index.json.new'));
+    }
+
+    public function testCheckOnlyReportsMissingLanguageIndexAndWritesNothing(): void
+    {
+        $this->publisher()->publish($this->target());
+        $manifest = $this->read(Publisher::MANIFEST);
+        unlink($this->target() . '/lang/index.json');
+
+        $report = $this->publisher()->publish($this->target(), checkOnly: true);
+
+        self::assertContains('lang/index.json', $report->created);
+        self::assertFileDoesNotExist($this->target() . '/lang/index.json');
+        self::assertFileDoesNotExist($this->target() . '/lang/index.json.new');
+        self::assertSame($manifest, $this->read(Publisher::MANIFEST));
     }
 
     public function testPublishIncludesAllThemesWithIcons(): void
