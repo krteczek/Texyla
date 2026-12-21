@@ -119,13 +119,22 @@ export async function requestPreview(
       parsed = false;
     }
 
-    // 422 je platná odpověď s HTML a messages — nechybová. I ostatní
-    // HTTP chyby mohou nést strukturovanou odpověď kontraktu (např.
-    // 400 s kódem a params); tu vracíme volajícímu, aby zobrazil
-    // konkrétní lokalizovaný důvod místo obecné HTTP chyby.
-    if (!response.ok && response.status !== 422) {
-      if (parsed && isValidResponse(data) && !data.success) {
-        return data;
+    // Kontrakt váže HTTP status na obsah odpovědi:
+    //   200 — success: true, html řetězec, messages.error prázdné;
+    //   422 — success: true, html řetězec (HTML vzniklo i přes chyby
+    //         konfigurace), messages.error neprázdné;
+    //   ostatní statusy — success: false, html: null,
+    //         messages.error neprázdné.
+    // Strukturovanou chybovou odpověď (např. 400 s kódem a params)
+    // vracíme volajícímu, aby zobrazil konkrétní lokalizovaný důvod
+    // místo obecné HTTP chyby. Odpověď, jejíž obsah statusu
+    // neodpovídá, kontrakt porušuje.
+    if (!parsed) {
+      if (response.status === 200 || response.status === 422) {
+        throw new EndpointClientError(
+          'ENDPOINT_INVALID_JSON',
+          'Invalid JSON in the endpoint response.',
+        );
       }
 
       throw new EndpointClientError(
@@ -134,21 +143,35 @@ export async function requestPreview(
       );
     }
 
-    if (!parsed) {
-      throw new EndpointClientError(
-        'ENDPOINT_INVALID_JSON',
-        'Invalid JSON in the endpoint response.',
-      );
-    }
-
     if (hasUnsupportedVersion(data)) {
+      if (response.status === 200 || response.status === 422) {
+        throw new EndpointClientError(
+          'ENDPOINT_INVALID_CONTRACT',
+          `Unsupported contract version ${(data as Record<string, unknown>).version}.`,
+        );
+      }
+
       throw new EndpointClientError(
-        'ENDPOINT_INVALID_CONTRACT',
-        `Unsupported contract version ${(data as Record<string, unknown>).version}.`,
+        'ENDPOINT_HTTP_ERROR',
+        `The endpoint returned HTTP ${response.status}.`,
       );
     }
 
     if (!isValidResponse(data)) {
+      if (response.status === 200 || response.status === 422) {
+        throw new EndpointClientError(
+          'ENDPOINT_INVALID_CONTRACT',
+          'The endpoint response does not follow the contract.',
+        );
+      }
+
+      throw new EndpointClientError(
+        'ENDPOINT_HTTP_ERROR',
+        `The endpoint returned HTTP ${response.status}.`,
+      );
+    }
+
+    if (!statusMatchesContent(response.status, data)) {
       throw new EndpointClientError(
         'ENDPOINT_INVALID_CONTRACT',
         'The endpoint response does not follow the contract.',
@@ -160,6 +183,25 @@ export async function requestPreview(
     clearTimeout(timer);
     signal.removeEventListener('abort', abortFromCaller);
   }
+}
+
+/**
+ * Obsah odpovědi odpovídá HTTP statusu podle kontraktu: 200 a 422 nesou
+ * success: true a HTML (422 navíc neprázdné messages.error, 200 prázdné),
+ * ostatní statusy success: false, html: null a neprázdné messages.error.
+ * Vztah success/html už ověřila isValidResponse().
+ */
+function statusMatchesContent(
+  status: number,
+  data: TexylaEndpointResponse,
+): boolean {
+  if (status === 200) {
+    return data.success && data.messages.error.length === 0;
+  }
+  if (status === 422) {
+    return data.success && data.messages.error.length > 0;
+  }
+  return !data.success && data.messages.error.length > 0;
 }
 
 /** Odpověď nese číselnou verzi kontraktu, kterou klient nepodporuje. */

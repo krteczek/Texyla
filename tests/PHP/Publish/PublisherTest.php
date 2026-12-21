@@ -340,6 +340,57 @@ final class PublisherTest extends PublishTestCase
     {
         self::assertSame('/a/c/d', Publisher::normalize('/a/b/../c/./d/'));
         self::assertSame('C:/x/z', Publisher::normalize('C:\\x\\y\\..\\z'));
+        self::assertSame('/', Publisher::normalize('/'));
+        self::assertSame('C:/', Publisher::normalize('C:\\'));
+    }
+
+    public function testNormalizePreservesUncPrefix(): void
+    {
+        // UNC cesta se nesmí tiše změnit na lokální /server/share/…
+        self::assertSame(
+            '//server/share/project/public',
+            Publisher::normalize('\\\\server\\share\\project\\public'),
+        );
+        self::assertSame(
+            '//server/share/project/public',
+            Publisher::normalize('//server/share/project/public/'),
+        );
+        self::assertSame('//server/share', Publisher::normalize('\\\\server\\share\\'));
+        // `..` nevystoupá nad sdílení.
+        self::assertSame(
+            '//server/share/public',
+            Publisher::normalize('\\\\server\\share\\project\\..\\..\\public'),
+        );
+        self::assertSame(
+            '//server/share',
+            Publisher::normalize('//server/share/..'),
+        );
+        // Rozšířený tvar Windows se převede na běžnou cestu.
+        self::assertSame(
+            '//server/share/project',
+            Publisher::normalize('\\\\?\\UNC\\server\\share\\project'),
+        );
+        self::assertSame(
+            'C:/project',
+            Publisher::normalize('\\\\?\\C:\\project'),
+        );
+    }
+
+    public function testNormalizeRelativePathFromFilesystemRootIsNotUnc(): void
+    {
+        $cwd = getcwd();
+        self::assertNotFalse($cwd);
+
+        try {
+            // Kořen disku, resp. souborového systému: relativní cesta
+            // se nesmí změnit na UNC tvar `//public/texyla`.
+            self::assertTrue(chdir(DIRECTORY_SEPARATOR));
+            $normalized = Publisher::normalize('public/texyla');
+            self::assertStringEndsWith('/public/texyla', $normalized);
+            self::assertStringStartsNotWith('//', $normalized);
+        } finally {
+            chdir($cwd);
+        }
     }
 
     public function testRelativePath(): void
@@ -356,6 +407,44 @@ final class PublisherTest extends PublishTestCase
         self::assertSame(
             'D:/v/autoload.php',
             Publisher::relativePath('C:/a/b', 'D:/v/autoload.php'),
+        );
+        // Stejné UNC sdílení: relativní cesta jako u lokální.
+        self::assertSame(
+            '../../vendor/autoload.php',
+            Publisher::relativePath(
+                '//server/share/p/public/texyla',
+                '//server/share/p/vendor/autoload.php',
+            ),
+        );
+        // Jiné sdílení, jiný server i UNC proti disku/lokální cestě:
+        // relativní cesta neexistuje, vrací se absolutní.
+        self::assertSame(
+            '//server/other/vendor/autoload.php',
+            Publisher::relativePath(
+                '//server/share/public/texyla',
+                '//server/other/vendor/autoload.php',
+            ),
+        );
+        self::assertSame(
+            '//jiny/share/vendor/autoload.php',
+            Publisher::relativePath(
+                '//server/share/public/texyla',
+                '//jiny/share/vendor/autoload.php',
+            ),
+        );
+        self::assertSame(
+            'C:/p/vendor/autoload.php',
+            Publisher::relativePath(
+                '//server/share/public/texyla',
+                'C:/p/vendor/autoload.php',
+            ),
+        );
+        self::assertSame(
+            '//server/share/vendor/autoload.php',
+            Publisher::relativePath(
+                '/p/public/texyla',
+                '//server/share/vendor/autoload.php',
+            ),
         );
     }
 

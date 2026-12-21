@@ -867,6 +867,9 @@ final class Publisher
                         !str_starts_with($linkTarget, '/')
                         && preg_match('#^[A-Za-z]:/#', $linkTarget) !== 1
                     ) {
+                        // Relativní cíl odkazu; UNC i rozšířený tvar
+                        // (`//server/…`, `//?/…`) začínají lomítkem,
+                        // takže sem nespadnou a normalize() je zachová.
                         $linkTarget = dirname($current) . '/' . $linkTarget;
                     }
 
@@ -884,11 +887,22 @@ final class Publisher
             $real = realpath($current);
 
             if ($real !== false) {
-                $resolved = str_replace('\\', '/', $real);
+                // normalize() zachová UNC prefix a rozšířený tvar
+                // (`\\?\UNC\…`, `\\?\C:\…`) převede na běžnou cestu;
+                // prostá záměna lomítek by UNC tiše přepsala.
+                $resolved = self::normalize($real);
 
                 return $suffix === []
                     ? $resolved
                     : rtrim($resolved, '/') . '/' . implode('/', array_reverse($suffix));
+            }
+
+            // Nad kořen UNC sdílení (ani nad kořen disku) se nestoupá:
+            // dirname() by z `//server/share` udělal `//server` a dál
+            // `/`, takže neexistující sdílení by se tiše změnilo na
+            // lokální cestu. Nerozřešená cesta se vrátí tak, jak je.
+            if (preg_match('#^(//[^/]+(/[^/]+)?|[A-Za-z]:/)$#', $current) === 1) {
+                return $path;
             }
 
             $parent = dirname($current);
@@ -939,22 +953,40 @@ final class Publisher
     }
 
     /**
-     * Absolutní cesta s lomítky a bez `.`/`..`, bez koncového lomítka.
+     * Absolutní cesta s lomítky a bez `.`/`..`, bez koncového lomítka
+     * (kořeny `/` a `C:/` lomítko nesou). Windows UNC cesta
+     * (`\\server\share\…`) si zachová prefix `//server/share` a `..`
+     * nad sdílení nevystoupá; rozšířený tvar (`\\?\UNC\…`, `\\?\C:\…`)
+     * se převede na běžnou UNC, resp. diskovou cestu. UNC se tak nikdy
+     * tiše nezmění na lokální cestu `/server/share/…`.
      */
     public static function normalize(string $path): string
     {
-        $path = str_replace('\\', '/', $path);
+        $path = self::stripExtendedPrefix(str_replace('\\', '/', $path));
 
         if (!str_starts_with($path, '/') && preg_match('#^[A-Za-z]:/#', $path) !== 1) {
             $cwd = getcwd();
-            $path = ($cwd === false ? '' : str_replace('\\', '/', $cwd)) . '/' . $path;
+            $base = $cwd === false
+                ? ''
+                : self::stripExtendedPrefix(str_replace('\\', '/', $cwd));
+            // Kořen cwd (`/`) nesmí s relativní cestou vytvořit `//…`,
+            // to by se dál četlo jako UNC prefix.
+            $path = rtrim($base, '/') . '/' . $path;
         }
 
         $prefix = '';
+        $minParts = 0;
 
-        if (preg_match('#^([A-Za-z]:)(/.*)?$#', $path, $match) === 1) {
-            $prefix = $match[1];
+        if (str_starts_with($path, '//')) {
+            // UNC: server a sdílení tvoří kořen, `..` nad něj nesmí.
+            $prefix = '//';
+            $minParts = 2;
+            $path = substr($path, 2);
+        } elseif (preg_match('#^([A-Za-z]:)(/.*)?$#', $path, $match) === 1) {
+            $prefix = $match[1] . '/';
             $path = $match[2] ?? '/';
+        } else {
+            $prefix = '/';
         }
 
         $parts = [];
@@ -965,7 +997,9 @@ final class Publisher
             }
 
             if ($part === '..') {
-                array_pop($parts);
+                if (count($parts) > $minParts) {
+                    array_pop($parts);
+                }
 
                 continue;
             }
@@ -973,21 +1007,51 @@ final class Publisher
             $parts[] = $part;
         }
 
-        return $prefix . '/' . implode('/', $parts);
+        return $prefix . implode('/', $parts);
     }
 
     /**
-     * Cesta k souboru `$toFile` vzhledem k adresáři `$fromDir`. Pro různé disky
-     * (Windows) vrací absolutní cestu `$toFile`.
+     * Windows rozšířený prefix cesty (`\\?\`) odstraní: `\\?\UNC\server\share`
+     * je UNC cesta `//server/share`, `\\?\C:\…` disková cesta `C:/…`.
+     * Vstup už má lomítka místo zpětných.
+     */
+    private static function stripExtendedPrefix(string $path): string
+    {
+        if (preg_match('#^//\?/UNC/#i', $path) === 1) {
+            return '//' . substr($path, 8);
+        }
+
+        if (str_starts_with($path, '//?/')) {
+            return substr($path, 4);
+        }
+
+        return $path;
+    }
+
+    /**
+     * Cesta k souboru `$toFile` vzhledem k adresáři `$fromDir`. Pro různé
+     * kořeny (jiný disk, jiné UNC sdílení, UNC proti lokální cestě)
+     * relativní cesta neexistuje a vrací se absolutní cesta `$toFile`.
      */
     public static function relativePath(string $fromDir, string $toFile): string
     {
-        $from = array_values(array_filter(explode('/', $fromDir), static fn (string $s): bool => $s !== ''));
-        $to = array_values(array_filter(explode('/', $toFile), static fn (string $s): bool => $s !== ''));
-
         $same = static fn (string $a, string $b): bool => DIRECTORY_SEPARATOR === '\\'
             ? strcasecmp($a, $b) === 0
             : $a === $b;
+
+        [$fromRoot, $from] = self::splitRoot($fromDir);
+        [$toRoot, $to] = self::splitRoot($toFile);
+
+        if (
+            count($fromRoot) !== count($toRoot)
+            || array_filter(
+                $fromRoot,
+                static fn (string $part, int $i): bool => !$same($part, $toRoot[$i]),
+                ARRAY_FILTER_USE_BOTH,
+            ) !== []
+        ) {
+            return $toFile;
+        }
 
         $common = 0;
 
@@ -999,13 +1063,35 @@ final class Publisher
             ++$common;
         }
 
-        if ($common === 0 && isset($from[0]) && preg_match('#^[A-Za-z]:$#', $from[0]) === 1) {
-            return $toFile;
-        }
-
         return implode('/', [
             ...array_fill(0, count($from) - $common, '..'),
             ...array_slice($to, $common),
         ]);
+    }
+
+    /**
+     * Rozdělí absolutní cestu na kořen a zbytek: disk (`C:`), UNC
+     * (`//server/share` — server a sdílení) nebo lokální kořen (`/`).
+     * Kořen se vrací jako seznam částí, zbytek jako seznam složek
+     * (u souboru včetně jeho názvu).
+     *
+     * @return array{list<string>, list<string>}
+     */
+    private static function splitRoot(string $path): array
+    {
+        $parts = array_values(array_filter(
+            explode('/', $path),
+            static fn (string $s): bool => $s !== '',
+        ));
+
+        if (str_starts_with($path, '//')) {
+            return [array_slice($parts, 0, 2), array_slice($parts, 2)];
+        }
+
+        if (isset($parts[0]) && preg_match('#^[A-Za-z]:$#', $parts[0]) === 1) {
+            return [[$parts[0]], array_slice($parts, 1)];
+        }
+
+        return [[], $parts];
     }
 }

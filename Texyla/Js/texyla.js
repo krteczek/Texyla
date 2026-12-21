@@ -111,28 +111,43 @@
         }
         parsed = false;
       }
-      if (!response.ok && response.status !== 422) {
-        if (parsed && isValidResponse(data) && !data.success) {
-          return data;
+      if (!parsed) {
+        if (response.status === 200 || response.status === 422) {
+          throw new EndpointClientError(
+            "ENDPOINT_INVALID_JSON",
+            "Invalid JSON in the endpoint response."
+          );
         }
         throw new EndpointClientError(
           "ENDPOINT_HTTP_ERROR",
           `The endpoint returned HTTP ${response.status}.`
         );
       }
-      if (!parsed) {
-        throw new EndpointClientError(
-          "ENDPOINT_INVALID_JSON",
-          "Invalid JSON in the endpoint response."
-        );
-      }
       if (hasUnsupportedVersion(data)) {
+        if (response.status === 200 || response.status === 422) {
+          throw new EndpointClientError(
+            "ENDPOINT_INVALID_CONTRACT",
+            `Unsupported contract version ${data.version}.`
+          );
+        }
         throw new EndpointClientError(
-          "ENDPOINT_INVALID_CONTRACT",
-          `Unsupported contract version ${data.version}.`
+          "ENDPOINT_HTTP_ERROR",
+          `The endpoint returned HTTP ${response.status}.`
         );
       }
       if (!isValidResponse(data)) {
+        if (response.status === 200 || response.status === 422) {
+          throw new EndpointClientError(
+            "ENDPOINT_INVALID_CONTRACT",
+            "The endpoint response does not follow the contract."
+          );
+        }
+        throw new EndpointClientError(
+          "ENDPOINT_HTTP_ERROR",
+          `The endpoint returned HTTP ${response.status}.`
+        );
+      }
+      if (!statusMatchesContent(response.status, data)) {
         throw new EndpointClientError(
           "ENDPOINT_INVALID_CONTRACT",
           "The endpoint response does not follow the contract."
@@ -143,6 +158,15 @@
       clearTimeout(timer);
       signal.removeEventListener("abort", abortFromCaller);
     }
+  }
+  function statusMatchesContent(status, data) {
+    if (status === 200) {
+      return data.success && data.messages.error.length === 0;
+    }
+    if (status === 422) {
+      return data.success && data.messages.error.length > 0;
+    }
+    return !data.success && data.messages.error.length > 0;
   }
   function hasUnsupportedVersion(value) {
     if (typeof value !== "object" || value === null) return false;

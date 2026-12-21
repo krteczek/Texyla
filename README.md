@@ -87,11 +87,23 @@ součástí `texyla.js`; načítá se jediný soubor a ten se sám inicializuje 
 každou `<textarea>`, které PHP připravilo atributy (`data-texyla-config`,
 `data-endpoint`, …).
 
-Endpoint (`texyla-endpoint.php`):
+Endpoint (`public/texyla/texyla-endpoint.php`) za vás vytvoří příkaz
+`vendor/bin/texyla publish` — včetně správné cesty k Composer autoloadu
+podle toho, kam publikujete, a povinných konstant. Ručně ho psát nemusíte;
+následující ukázka je jen pro pochopení, případně pro ruční vytvoření
+endpointu v `public/texyla/` (odtud cesta `/../../vendor/autoload.php`
+k `vendor/` v kořenu aplikace; při jiném umístění ji upravte):
 
 ```php
 <?php
-require __DIR__ . '/vendor/autoload.php';
+
+declare(strict_types=1);
+
+define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+define('TEXYLA_LOG_ERRORS', false);
+
+require __DIR__ . '/../../vendor/autoload.php';
+
 (new Texyla\Endpoint())->handle();
 ```
 

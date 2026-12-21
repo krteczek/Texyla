@@ -69,6 +69,7 @@ describe('endpoint-client', () => {
     const { requestPreview } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
+      status: 200,
       json: async () => ({
         version: 2,
         success: true,
@@ -98,6 +99,7 @@ describe('endpoint-client', () => {
     const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
+      status: 200,
       json: async () => { throw new Error('invalid'); },
     }) as any;
 
@@ -132,10 +134,49 @@ describe('endpoint-client', () => {
     expect(result.messages.error.length).toBe(1);
   });
 
+  it.each([
+    // 200 nesmí nést chyby konfigurace (to je 422) ani success: false.
+    [200, true, '<p>hello</p>', [{ code: 'E', message: 'x' }]],
+    [200, false, null, [{ code: 'E', message: 'x' }]],
+    // 422 nese success: true a HTML; bez chyb je to 200.
+    [422, false, null, [{ code: 'E', message: 'x' }]],
+    [422, true, '<p>hello</p>', []],
+    // Ostatní statusy nesou success: false, html: null a chybu.
+    [500, true, '<p>hello</p>', []],
+    [400, false, null, []],
+    [201, true, '<p>hello</p>', []],
+  ])(
+    'status %s nesouhlasí s obsahem (success=%s) → ENDPOINT_INVALID_CONTRACT',
+    async (status, success, html, error) => {
+      const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: status >= 200 && status < 300,
+        status,
+        json: async () => ({
+          version: 2,
+          success,
+          html,
+          messages: { error, warning: [] },
+        }),
+      }) as any;
+
+      const err = await requestPreview(
+        'http://localhost/endpoint',
+        makeRequest(),
+        new AbortController().signal,
+      ).catch((e: unknown) => e);
+
+      expect(err).toBeInstanceOf(EndpointClientError);
+      expect((err as InstanceType<typeof EndpointClientError>).code)
+        .toBe('ENDPOINT_INVALID_CONTRACT');
+    },
+  );
+
   it('neplatný kontrakt → EndpointClientError', async () => {
     const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
+      status: 200,
       json: async () => ({ foo: 'bar' }),
     }) as any;
 
@@ -152,6 +193,7 @@ describe('endpoint-client', () => {
       const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
+        status: 200,
         json: async () => ({
           version: 2,
           success,
@@ -178,6 +220,7 @@ describe('endpoint-client', () => {
       const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
+        status: 200,
         json: async () => ({
           version,
           success: true,
@@ -332,6 +375,7 @@ describe('endpoint-client: params ve zprávách', () => {
     const { requestPreview } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
+      status: 200,
       json: async () => ({ version: 2, success: true, html: '<p>x</p>', messages }),
     }) as any;
 
@@ -351,11 +395,11 @@ describe('endpoint-client: params ve zprávách', () => {
 
   it('zpráva bez params je dál platná', async () => {
     const result = await callWith({
-      error: [{ code: 'E', message: 'x' }],
-      warning: [],
+      error: [],
+      warning: [{ code: 'W', message: 'x' }],
     });
 
-    expect(result.messages.error[0]?.params).toBeUndefined();
+    expect(result.messages.warning[0]?.params).toBeUndefined();
   });
 
   it.each([
