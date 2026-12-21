@@ -5,23 +5,24 @@ declare(strict_types=1);
 namespace Texyla\Publish;
 
 /**
- * Zkopíruje veřejné soubory knihovny (JS, CSS, ikony) a endpoint do veřejného
- * adresáře aplikace.
+ * Copies the library's public files (JS, CSS, icons) and the endpoint into
+ * the application's public directory.
  *
- * Pravidla, která chrání soubory klienta:
- *  - zapisuje se jen dovnitř cílového adresáře (např. `public/texyla/`),
- *  - soubor se přepíše jen tehdy, když chybí, je shodný, nebo se od minulé
- *    publikace nezměnil (podle otisku v manifestu),
- *  - jinak zůstane beze změny a nová verze se uloží vedle jako `*.new`
- *    (s `$force` se přepíše),
- *  - soubory, které knihovna už nedodává, se smažou jen když je uživatel
- *    neupravil,
- *  - přes symlink se nezapisuje ani nemaže: cíl se nejdřív rozřeší na
- *    skutečnou cestu a symlink uvnitř cíle publikaci zastaví,
- *  - cizí `*.new` soubory se nepřepisují ani nemažou (vlastní `*.new`
- *    si Publisher eviduje otiskem v manifestu),
- *  - zápis je atomický (dočasný soubor + přejmenování), takže přerušení
- *    nenechá rozbitý soubor.
+ * Rules that protect the client's files:
+ *  - writes only inside the target directory (e.g. `public/texyla/`),
+ *  - a file is overwritten only if it is missing, identical, or unchanged
+ *    since the last publishing (by the fingerprint in the manifest),
+ *  - otherwise it remains unchanged and the new version is saved alongside
+ *    as `*.new` (with `$force` it is overwritten),
+ *  - files that the library no longer ships are deleted only if the user
+ *    has not modified them,
+ *  - nothing is written or deleted through a symlink: the target is first
+ *    resolved to its real path, and a symlink inside the target stops the
+ *    publishing,
+ *  - foreign `*.new` files are neither overwritten nor deleted (Publisher
+ *    records its own `*.new` files by fingerprint in the manifest),
+ *  - writing is atomic (temporary file + rename), so an interruption does
+ *    not leave a broken file.
  */
 final class Publisher
 {
@@ -33,9 +34,10 @@ final class Publisher
     private const SOURCE_MAP_COMMENT = '/\n\/\/# sourceMappingURL=[^\n]*\n?$/';
 
     /**
-     * @param string $libraryRoot adresář `Texyla/` uvnitř balíčku
-     * @param string $vendorDir adresář `vendor/` aplikace (kvůli cestě k autoloaderu)
-     * @param string $libraryVersion jen informativní údaj do manifestu
+     * @param string $libraryRoot the `Texyla/` directory inside the package
+     * @param string $vendorDir the application's `vendor/` directory (for the
+     *     path to the autoloader)
+     * @param string $libraryVersion only an informational entry for the manifest
      */
     public function __construct(
         private readonly string $libraryRoot,
@@ -45,12 +47,13 @@ final class Publisher
     }
 
     /**
-     * @param list<string> $themes názvy motivů; prázdný seznam = všechny
-     * @param bool $allIcons publikovat všechny ikony, ne jen používané
-     * @param list<string> $extraIcons názvy dalších ikon (např. `Cup` = `icons-svg/Cup.svg`)
+     * @param list<string> $themes theme names; an empty list = all of them
+     * @param bool $allIcons publish all icons, not only the used ones
+     * @param list<string> $extraIcons names of additional icons (e.g. `Cup` =
+     *     `icons-svg/Cup.svg`)
      *
-     * @throws \InvalidArgumentException neznámý motiv
-     * @throws \RuntimeException soubor nelze přečíst nebo zapsat
+     * @throws \InvalidArgumentException unknown theme
+     * @throws \RuntimeException a file cannot be read or written
      */
     public function publish(
         string $targetDir,
@@ -81,11 +84,12 @@ final class Publisher
     }
 
     /**
-     * Cesta k souboru zámku pro daný cíl. Zámek leží mimo cílový
-     * adresář (v systémovém dočasném adresáři), aby režim --check
-     * nemusel v cíli nic vytvářet ani měnit. Název je deterministický
-     * otisk rozřešené cesty cíle, takže publikace i kontrola vždy
-     * používají tentýž zámek, včetně první publikace.
+     * Path to the lock file for the given target. The lock lives outside
+     * the target directory (in the system temporary directory) so that
+     * --check mode does not have to create or change anything in the
+     * target. The name is a deterministic fingerprint of the resolved
+     * target path, so publishing and checking always use the same lock,
+     * including the first publishing.
      */
     public static function lockPath(string $targetDir): string
     {
@@ -103,10 +107,12 @@ final class Publisher
     }
 
     /**
-     * Zámek celé publikace: běžná publikace výhradní (souběžná selže
-     * hned), kontrola (--check) sdílený (počká na běžící publikaci).
-     * Při chybě vytvoření, otevření nebo zamykání se nepokračuje bez
-     * synchronizace. Soubor zámku se nemaže; mazání by otevřelo závod.
+     * Lock for the whole publishing: regular publishing takes it
+     * exclusively (a concurrent one fails immediately), checking (--check)
+     * takes it shared (it waits for a running publishing). On an error
+     * creating, opening or locking, it does not continue without
+     * synchronization. The lock file is not deleted; deleting it would
+     * open a race.
      *
      * @return resource
      */
@@ -156,10 +162,10 @@ final class Publisher
         bool $allIcons,
         array $extraIcons,
     ): PublishReport {
-        // Typy existujících cest se ověří ještě při plánování, tedy
-        // před prvním zápisem: adresář na místě souboru (nebo soubor
-        // na místě cíle) jinak --check ohlásí jako „would create“
-        // a publikace skončí částečným stavem.
+        // The types of existing paths are verified already while planning,
+        // i.e. before the first write: otherwise --check would report a
+        // directory in place of a file (or a file in place of the target)
+        // as "would create" and publishing would end in a partial state.
         self::assertTargetDirectory($target);
 
         if (is_link($target . '/' . self::MANIFEST)) {
@@ -236,7 +242,7 @@ final class Publisher
                     $existingHash !== $hash
                     && ($knownConflicts[$relative] ?? null) !== $existingHash
                 ) {
-                    // Cizí nebo uživatelem upravený .new se nepřepisuje.
+                    // A foreign or user-modified .new is not overwritten.
                     $report->warnings[] = sprintf(
                         '%s already exists and was not created by Texyla; it was left alone.',
                         $newRelative,
@@ -266,7 +272,8 @@ final class Publisher
             $path = $target . '/' . $relative;
 
             if (is_link($path)) {
-                // Soubor nahradil symlink; cíl odkazu se nemaže ani nečte.
+                // A symlink replaced the file; the link target is neither
+                // deleted nor read.
                 $report->kept[] = $relative;
 
                 continue;
@@ -274,9 +281,9 @@ final class Publisher
 
             if (!is_file($path)) {
                 if (file_exists($path)) {
-                    // Zaniklý soubor nahradil adresář nebo jiný typ
-                    // než běžný soubor: nemaže se a záznam v manifestu
-                    // zůstává, stejně jako u symlinku výše.
+                    // A directory or a type other than a regular file
+                    // replaced the obsolete file: it is not deleted and the
+                    // manifest record remains, as with the symlink above.
                     $report->kept[] = $relative;
                 } else {
                     unset($manifest[$relative]);
@@ -333,10 +340,11 @@ final class Publisher
             $this->write($target . '/' . $relative, $content);
         }
 
-        // `*.new` z minula, které už nemá smysl (soubor je zase v pořádku).
-        // Maže se jen vlastní .new: evidovaný otiskem v manifestu, případně
-        // (starší manifest bez evidence) shodný s aktuální verzí souboru.
-        // Cizí nebo upravený .new zůstává.
+        // A `*.new` from before that no longer makes sense (the file is
+        // fine again). Only our own .new is deleted: recorded by
+        // fingerprint in the manifest, or (an older manifest without the
+        // record) identical to the current version of the file. A foreign
+        // or modified .new remains.
         $knownConflicts = $previous['conflicts'] ?? [];
 
         foreach ([...$report->created, ...$report->updated, ...$report->unchanged] as $relative) {
@@ -397,7 +405,7 @@ final class Publisher
     }
 
     /**
-     * Soubory, které mají v cíli být: cesta uvnitř cíle => obsah.
+     * Files that should be in the target: path inside the target => content.
      *
      * @param list<string> $themes
      * @param list<string> $extraIcons
@@ -414,12 +422,13 @@ final class Publisher
         $files = [];
 
         $bundle = $this->read($this->libraryRoot . '/Js/texyla.js');
-        // Produkční kopie nemá odkaz na source mapu, kterou nepublikujeme.
+        // The production copy has no reference to a source map, which we
+        // do not publish.
         $files['texyla.js'] = preg_replace(self::SOURCE_MAP_COMMENT, "\n", $bundle) ?? $bundle;
         $files['texyla.png'] = $this->read($this->libraryRoot . '/texyla.png');
 
-        // Lidsky editovatelné nastavení toolbaru. Publikuje se vedle
-        // texyla.js, aby ho aplikace mohla načíst a předat do editoru.
+        // Human-editable toolbar settings. Published alongside texyla.js
+        // so that the application can load it and pass it to the editor.
         $files['toolbar.json'] = $this->read($this->libraryRoot . '/config/toolbar.json');
 
         $themesRoot = $this->libraryRoot . '/themes';
@@ -482,9 +491,10 @@ final class Publisher
     }
 
     /**
-     * Ikony, které se mají publikovat: povinné ikony kódu, ikony z toolbaru
-     * knihovny, ikony z toolbaru, který už leží v cíli (klient ho mohl upravit),
-     * a ikony vyžádané přes `--icon`. Cesty jsou vůči složce motivu.
+     * Icons to publish: the code's required icons, icons from the
+     * library's toolbar, icons from the toolbar already lying in the
+     * target (the client may have modified it), and icons requested via
+     * `--icon`. Paths are relative to the theme folder.
      *
      * @param list<string> $extraIcons
      *
@@ -536,8 +546,8 @@ final class Publisher
     }
 
     /**
-     * Hodnoty `icon` všech tlačítek v toolbar.json. Nečitelný nebo rozbitý
-     * soubor se přeskočí (ikony pak určuje jen knihovna).
+     * The `icon` values of all buttons in toolbar.json. An unreadable or
+     * broken file is skipped (the library alone then determines the icons).
      *
      * @return list<string>
      */
@@ -565,18 +575,19 @@ final class Publisher
     }
 
     /**
-     * Cíl nesmí obsahovat `vendor/` ani knihovnu a nesmí být uvnitř nich:
-     * publikace patří do veřejného adresáře, ne do kódu aplikace.
+     * The target must not contain `vendor/` or the library, and must not
+     * be inside them: publishing belongs in a public directory, not in the
+     * application's code.
      */
     private function assertSafeTarget(string $target): void
     {
         $vendor = self::resolvePath(self::normalize($this->vendorDir));
         $library = self::resolvePath(self::normalize($this->libraryRoot));
 
-        // Na Windows se cesty porovnávají bez ohledu na velikost písmen.
-        // Prefix adresáře končí právě jedním lomítkem: u kořene (`/` i
-        // `C:/`) by prosté připojení dalšího lomítka vytvořilo `//`
-        // a kontrola by kořen jako nadřazený adresář nepoznala.
+        // On Windows, paths are compared case-insensitively.
+        // A directory prefix ends with exactly one slash: at a root (`/` or
+        // `C:/`), simply appending another slash would create `//` and the
+        // check would not recognize the root as a parent directory.
         $prefix = static fn (string $path): string => rtrim(
             DIRECTORY_SEPARATOR === '\\' ? strtolower($path) : $path,
             '/',
@@ -610,7 +621,7 @@ final class Publisher
     }
 
     /**
-     * @return array<string, string> relativní cesta => absolutní cesta
+     * @return array<string, string> relative path => absolute path
      */
     private function scan(string $directory, string $prefix): array
     {
@@ -630,9 +641,10 @@ final class Publisher
 
     /**
      * @return array{files: array<string, string>, conflicts: array<string, string>, dropped: bool}|null
-     *         otisky z minulé publikace, null = manifest chybí nebo je rozbitý;
-     *         dropped = manifest obsahoval neplatné záznamy, které se zahodily
-     *         a manifest se má při publikaci přepsat do kanonického tvaru
+     *         fingerprints from the last publishing, null = the manifest is
+     *         missing or broken; dropped = the manifest contained invalid
+     *         records that were discarded and the manifest should be
+     *         rewritten into canonical form when publishing
      */
     private function readManifest(string $target): ?array
     {
@@ -679,11 +691,12 @@ final class Publisher
     }
 
     /**
-     * Klíč manifestu musí být kanonická relativní cesta. Segment `.`
-     * ani prázdný segment (tedy i `//` a koncové `/`) se nepřipouští:
-     * `./texyla.js` by se nepoznal jako žádaný soubor, prošel by jako
-     * zaniklý a právě publikovaný soubor by se smazal. Neplatné klíče
-     * se při čtení manifestu zahazují, stejně jako dosud `..` a spol.
+     * A manifest key must be a canonical relative path. Neither a `.`
+     * segment nor an empty segment (thus also `//` and a trailing `/`) is
+     * allowed: `./texyla.js` would not be recognized as a requested file,
+     * would pass as obsolete, and the file just published would be deleted.
+     * Invalid keys are discarded when reading the manifest, just as `..`
+     * and the like have been so far.
      */
     private static function isSafeRelativePath(string $path): bool
     {
@@ -701,7 +714,7 @@ final class Publisher
     }
 
     /**
-     * Názvy položek adresáře seřazené podle abecedy, bez `.` a `..`.
+     * Names of directory entries sorted alphabetically, without `.` and `..`.
      *
      * @return list<string>
      */
@@ -728,13 +741,15 @@ final class Publisher
     }
 
     /**
-     * Atomický zápis: obsah jde nejdřív do dočasného souboru ve stejném
-     * adresáři a teprve pak se přejmenuje na cíl. Přerušení tak nikdy
-     * nenechá rozbitý cílový soubor, nanejvýš osiřelý dočasný.
+     * Atomic write: the content first goes into a temporary file in the
+     * same directory and only then is renamed onto the target. An
+     * interruption thus never leaves a broken target file, at most an
+     * orphaned temporary one.
      *
-     * Když přejmenování přes existující soubor selže (Windows), původní
-     * soubor se nejdřív přesune do zálohy a při dalším selhání se vrátí
-     * zpět – původní obsah se nikdy nemaže před úspěšným nahrazením.
+     * If renaming over an existing file fails (Windows), the original
+     * file is first moved to a backup and, on a further failure, moved
+     * back — the original content is never deleted before a successful
+     * replacement.
      */
     private function write(string $path, string $content): void
     {
@@ -794,7 +809,7 @@ final class Publisher
                 throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
             }
 
-            // Windows přejmenování přes existující soubor nemusí povolit.
+            // Windows may not allow renaming over an existing file.
             $backup = $path . '.bak-' . bin2hex(random_bytes(6));
 
             if (!@rename($path, $backup)) {
@@ -815,8 +830,8 @@ final class Publisher
                 throw new \RuntimeException(sprintf('Cannot write file "%s".', $path));
             }
 
-            // Ani návrat zálohy nevyšel: oba soubory zůstávají na disku,
-            // aby se žádný obsah neztratil.
+            // Even restoring the backup failed: both files remain on disk
+            // so that no content is lost.
             $preserveTemporary = true;
 
             throw new \RuntimeException(sprintf(
@@ -835,10 +850,11 @@ final class Publisher
     }
 
     /**
-     * Uklidí dočasné soubory po přerušené publikaci. Mažou se jen starší
-     * než hodinu, aby se nesahalo na soubor právě běžící publikace.
-     * Zálohy (*.bak-*) se nikdy nemažou automaticky – můžou být jedinou
-     * kopií původního obsahu; jen se na ně upozorní.
+     * Cleans up temporary files after an interrupted publishing. Only
+     * those older than an hour are deleted, so as not to touch a file of
+     * a publishing currently running. Backups (*.bak-*) are never deleted
+     * automatically — they may be the only copy of the original content;
+     * they are only reported.
      */
     private function cleanOrphanedTemporaryFiles(string $target, PublishReport $report): void
     {
@@ -882,9 +898,10 @@ final class Publisher
     }
 
     /**
-     * Skutečná cesta: existující část se rozřeší přes realpath (včetně
-     * symlinků), zbytek se připojí lexikálně. Cíl zadaný přes symlink
-     * tak míří na rozřešený adresář a kontroly platí pro něj.
+     * Real path: the existing part is resolved via realpath (including
+     * symlinks), the rest is appended lexically. A target given through a
+     * symlink thus points to the resolved directory, and the checks apply
+     * to it.
      */
     private static function resolvePath(string $path): string
     {
@@ -893,8 +910,8 @@ final class Publisher
         $links = 0;
 
         while (true) {
-            // realpath() na Windows pro symlink na adresář vrací false,
-            // proto se odkaz rozřeší ručně přes readlink().
+            // realpath() on Windows returns false for a symlink to a
+            // directory, so the link is resolved manually via readlink().
             if (is_link($current)) {
                 $linkTarget = readlink($current);
 
@@ -905,14 +922,14 @@ final class Publisher
                         !str_starts_with($linkTarget, '/')
                         && preg_match('#^[A-Za-z]:/#', $linkTarget) !== 1
                     ) {
-                        // Relativní cíl odkazu; UNC i rozšířený tvar
-                        // (`//server/…`, `//?/…`) začínají lomítkem,
-                        // takže sem nespadnou a normalize() je zachová.
+                        // A relative link target; UNC and the extended form
+                        // (`//server/…`, `//?/…`) start with a slash, so they
+                        // do not fall in here and normalize() preserves them.
                         $linkTarget = dirname($current) . '/' . $linkTarget;
                     }
 
                     if (++$links > 40) {
-                        // Cyklický symlink; dál se nerozřešuje.
+                        // A cyclic symlink; it is not resolved further.
                         return $path;
                     }
 
@@ -925,9 +942,9 @@ final class Publisher
             $real = realpath($current);
 
             if ($real !== false) {
-                // normalize() zachová UNC prefix a rozšířený tvar
-                // (`\\?\UNC\…`, `\\?\C:\…`) převede na běžnou cestu;
-                // prostá záměna lomítek by UNC tiše přepsala.
+                // normalize() preserves the UNC prefix and converts the
+                // extended form (`\\?\UNC\…`, `\\?\C:\…`) to a regular path;
+                // a plain slash substitution would silently rewrite UNC.
                 $resolved = self::normalize($real);
 
                 return $suffix === []
@@ -935,10 +952,11 @@ final class Publisher
                     : rtrim($resolved, '/') . '/' . implode('/', array_reverse($suffix));
             }
 
-            // Nad kořen UNC sdílení (ani nad kořen disku) se nestoupá:
-            // dirname() by z `//server/share` udělal `//server` a dál
-            // `/`, takže neexistující sdílení by se tiše změnilo na
-            // lokální cestu. Nerozřešená cesta se vrátí tak, jak je.
+            // It does not climb above the root of a UNC share (nor above a
+            // drive root): dirname() would turn `//server/share` into
+            // `//server` and then `/`, so a nonexistent share would
+            // silently change into a local path. The unresolved path is
+            // returned as it is.
             if (preg_match('#^(//[^/]+(/[^/]+)?|[A-Za-z]:/)$#', $current) === 1) {
                 return $path;
             }
@@ -955,8 +973,9 @@ final class Publisher
     }
 
     /**
-     * Žádná složka cesty uvnitř cíle (včetně cílového souboru) nesmí být
-     * symlink; jinak by zápis nebo mazání mohlo skončit mimo cíl.
+     * No path component inside the target (including the target file)
+     * may be a symlink; otherwise writing or deleting could end up outside
+     * the target.
      */
     private static function assertNoSymlinks(string $target, string $relative): void
     {
@@ -975,9 +994,10 @@ final class Publisher
     }
 
     /**
-     * Cíl smí chybět (vytvoří se), ale existující cíl musí být adresář
-     * a nejbližší existující nadřazený adresář také; soubor na jejich
-     * místě by zápis znemožnil až uprostřed publikace.
+     * The target may be missing (it will be created), but an existing
+     * target must be a directory, and so must the nearest existing parent
+     * directory; a file in their place would make writing impossible only
+     * in the middle of publishing.
      */
     private static function assertTargetDirectory(string $target): void
     {
@@ -1012,9 +1032,10 @@ final class Publisher
     }
 
     /**
-     * Každý existující nadřazený adresář žádaného souboru uvnitř cíle
-     * musí být adresář; soubor na jeho místě by zápis znemožnil až
-     * uprostřed publikace. Symlinky už odmítl assertNoSymlinks().
+     * Every existing parent directory of a requested file inside the
+     * target must be a directory; a file in its place would make writing
+     * impossible only in the middle of publishing. Symlinks have already
+     * been rejected by assertNoSymlinks().
      */
     private static function assertParentDirectories(string $target, string $relative): void
     {
@@ -1035,9 +1056,9 @@ final class Publisher
     }
 
     /**
-     * Cesta smí chybět, ale existující musí být běžný soubor; adresář
-     * (nebo jiný typ) na místě souboru se nesmí hlásit jako chybějící.
-     * Symlinky volající odmítá předem.
+     * The path may be missing, but an existing one must be a regular
+     * file; a directory (or another type) in place of a file must not be
+     * reported as missing. The caller rejects symlinks beforehand.
      */
     private static function assertRegularFileOrMissing(string $path): void
     {
@@ -1050,11 +1071,11 @@ final class Publisher
     }
 
     /**
-     * Smaže soubor a selhání ohlásí výjimkou. Volá se před zápisem
-     * manifestu, takže při selhání záznam na disku zůstane a mazání
-     * se při další publikaci zopakuje; report nesmí tvrdit „removed“
-     * o souboru, který zůstal. Soubor mezitím smazaný někým jiným
-     * chybou není.
+     * Deletes a file and reports failure with an exception. It is called
+     * before writing the manifest, so on failure the record on disk
+     * remains and the deletion is repeated at the next publishing; the
+     * report must not claim "removed" about a file that remained. A file
+     * meanwhile deleted by someone else is not an error.
      */
     private function deleteFile(string $path): void
     {
@@ -1080,12 +1101,13 @@ final class Publisher
     }
 
     /**
-     * Absolutní cesta s lomítky a bez `.`/`..`, bez koncového lomítka
-     * (kořeny `/` a `C:/` lomítko nesou). Windows UNC cesta
-     * (`\\server\share\…`) si zachová prefix `//server/share` a `..`
-     * nad sdílení nevystoupá; rozšířený tvar (`\\?\UNC\…`, `\\?\C:\…`)
-     * se převede na běžnou UNC, resp. diskovou cestu. UNC se tak nikdy
-     * tiše nezmění na lokální cestu `/server/share/…`.
+     * An absolute path with slashes and without `.`/`..`, without a
+     * trailing slash (the roots `/` and `C:/` carry a slash). A Windows
+     * UNC path (`\\server\share\…`) keeps the `//server/share` prefix and
+     * `..` does not climb above the share; the extended form
+     * (`\\?\UNC\…`, `\\?\C:\…`) is converted to a regular UNC or drive
+     * path, respectively. UNC thus never silently changes into the local
+     * path `/server/share/…`.
      */
     public static function normalize(string $path): string
     {
@@ -1096,8 +1118,8 @@ final class Publisher
             $base = $cwd === false
                 ? ''
                 : self::stripExtendedPrefix(str_replace('\\', '/', $cwd));
-            // Kořen cwd (`/`) nesmí s relativní cestou vytvořit `//…`,
-            // to by se dál četlo jako UNC prefix.
+            // The cwd root (`/`) must not form `//…` with a relative path;
+            // that would then be read as a UNC prefix.
             $path = rtrim($base, '/') . '/' . $path;
         }
 
@@ -1105,7 +1127,8 @@ final class Publisher
         $minParts = 0;
 
         if (str_starts_with($path, '//')) {
-            // UNC: server a sdílení tvoří kořen, `..` nad něj nesmí.
+            // UNC: the server and share form the root; `..` must not go
+            // above it.
             $prefix = '//';
             $minParts = 2;
             $path = substr($path, 2);
@@ -1138,9 +1161,10 @@ final class Publisher
     }
 
     /**
-     * Windows rozšířený prefix cesty (`\\?\`) odstraní: `\\?\UNC\server\share`
-     * je UNC cesta `//server/share`, `\\?\C:\…` disková cesta `C:/…`.
-     * Vstup už má lomítka místo zpětných.
+     * Removes the Windows extended path prefix (`\\?\`):
+     * `\\?\UNC\server\share` is the UNC path `//server/share`, `\\?\C:\…`
+     * is the drive path `C:/…`. The input already has slashes instead of
+     * backslashes.
      */
     private static function stripExtendedPrefix(string $path): string
     {
@@ -1156,9 +1180,10 @@ final class Publisher
     }
 
     /**
-     * Cesta k souboru `$toFile` vzhledem k adresáři `$fromDir`. Pro různé
-     * kořeny (jiný disk, jiné UNC sdílení, UNC proti lokální cestě)
-     * relativní cesta neexistuje a vrací se absolutní cesta `$toFile`.
+     * Path to the file `$toFile` relative to the directory `$fromDir`. For
+     * different roots (another drive, another UNC share, UNC against a
+     * local path) no relative path exists and the absolute path `$toFile`
+     * is returned.
      */
     public static function relativePath(string $fromDir, string $toFile): string
     {
@@ -1197,10 +1222,10 @@ final class Publisher
     }
 
     /**
-     * Rozdělí absolutní cestu na kořen a zbytek: disk (`C:`), UNC
-     * (`//server/share` — server a sdílení) nebo lokální kořen (`/`).
-     * Kořen se vrací jako seznam částí, zbytek jako seznam složek
-     * (u souboru včetně jeho názvu).
+     * Splits an absolute path into the root and the rest: a drive (`C:`),
+     * UNC (`//server/share` — server and share) or a local root (`/`). The
+     * root is returned as a list of parts, the rest as a list of
+     * components (for a file, including its name).
      *
      * @return array{list<string>, list<string>}
      */

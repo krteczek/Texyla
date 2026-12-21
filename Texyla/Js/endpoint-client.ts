@@ -5,17 +5,17 @@ import type {
 import { getEndpointRequestContentType } from './endpoint-content-type.js';
 
 /**
- * HTTP klient pro komunikaci s PHP endpointem.
+ * HTTP client for communicating with the PHP endpoint.
  *
- * Posílá požadavek, zpracovává odpověď a vrací ji jako
- * TexylaEndpointResponse. Chyby (HTTP, JSON, kontrakt) hází jako
+ * Sends a request, processes the response and returns it as a
+ * TexylaEndpointResponse. Errors (HTTP, JSON, contract) are thrown as
  * EndpointClientError.
  */
 
-/** Podporovaná verze JSON kontraktu endpointu. */
+/** Supported version of the endpoint JSON contract. */
 const SUPPORTED_CONTRACT_VERSION = 2;
 
-/** Limit čekání na odpověď endpointu; po něm se požadavek zruší. */
+/** Timeout for waiting for the endpoint response; after it, the request is aborted. */
 export const ENDPOINT_TIMEOUT_MS = 15_000;
 
 export class EndpointClientError extends Error {
@@ -40,17 +40,17 @@ export interface EndpointRequest {
 }
 
 /**
- * Odešle požadavek na endpoint a vrátí odpověď.
+ * Sends a request to the endpoint and returns the response.
  *
- * @throws EndpointClientError při HTTP chybě, neplatném JSON nebo neplatném kontraktu
+ * @throws EndpointClientError on an HTTP error, invalid JSON or an invalid contract
  */
 export async function requestPreview(
   endpoint: string,
   request: EndpointRequest,
   signal: AbortSignal,
 ): Promise<TexylaEndpointResponse> {
-  // Vlastní controller spojuje zrušení od volajícího s timeoutem,
-  // aby zaseknutý endpoint nenechal náhled viset navždy.
+  // A dedicated controller combines the caller's abort with the timeout
+  // so that a stuck endpoint does not leave the preview hanging forever.
   const controller = new AbortController();
   let timedOut = false;
 
@@ -105,8 +105,8 @@ export async function requestPreview(
     try {
       data = await response.json();
     } catch (err) {
-      // Timeout i zrušení od volajícího mohou přijít až při čtení těla
-      // odpovědi; nesmí se zaměnit za neplatný JSON.
+      // Both the timeout and the caller's abort can arrive while reading the
+      // response body; they must not be mistaken for invalid JSON.
       if (timedOut) {
         throw new EndpointClientError(
           'ENDPOINT_TIMEOUT',
@@ -119,16 +119,16 @@ export async function requestPreview(
       parsed = false;
     }
 
-    // Kontrakt váže HTTP status na obsah odpovědi:
-    //   200 — success: true, html řetězec, messages.error prázdné;
-    //   422 — success: true, html řetězec (HTML vzniklo i přes chyby
-    //         konfigurace), messages.error neprázdné;
-    //   ostatní statusy — success: false, html: null,
-    //         messages.error neprázdné.
-    // Strukturovanou chybovou odpověď (např. 400 s kódem a params)
-    // vracíme volajícímu, aby zobrazil konkrétní lokalizovaný důvod
-    // místo obecné HTTP chyby. Odpověď, jejíž obsah statusu
-    // neodpovídá, kontrakt porušuje.
+    // The contract ties the HTTP status to the response content:
+    //   200 — success: true, html a string, messages.error empty;
+    //   422 — success: true, html a string (the HTML was produced despite
+    //         configuration errors), messages.error non-empty;
+    //   other statuses — success: false, html: null,
+    //         messages.error non-empty.
+    // A structured error response (e.g. 400 with a code and params) is
+    // returned to the caller so it can show the specific localized reason
+    // instead of a generic HTTP error. A response whose content does not
+    // match the status violates the contract.
     if (!parsed) {
       if (response.status === 200 || response.status === 422) {
         throw new EndpointClientError(
@@ -186,10 +186,10 @@ export async function requestPreview(
 }
 
 /**
- * Obsah odpovědi odpovídá HTTP statusu podle kontraktu: 200 a 422 nesou
- * success: true a HTML (422 navíc neprázdné messages.error, 200 prázdné),
- * ostatní statusy success: false, html: null a neprázdné messages.error.
- * Vztah success/html už ověřila isValidResponse().
+ * The response content matches the HTTP status per the contract: 200 and 422 carry
+ * success: true and HTML (422 additionally a non-empty messages.error, 200 an empty one),
+ * other statuses success: false, html: null and a non-empty messages.error.
+ * The success/html relationship has already been checked by isValidResponse().
  */
 function statusMatchesContent(
   status: number,
@@ -204,7 +204,7 @@ function statusMatchesContent(
   return !data.success && data.messages.error.length > 0;
 }
 
-/** Odpověď nese číselnou verzi kontraktu, kterou klient nepodporuje. */
+/** The response carries a numeric contract version that the client does not support. */
 function hasUnsupportedVersion(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
   const version = (value as Record<string, unknown>).version;
@@ -218,8 +218,8 @@ function isValidResponse(value: unknown): value is TexylaEndpointResponse {
 
   if (v.version !== SUPPORTED_CONTRACT_VERSION) return false;
   if (typeof v.success !== 'boolean') return false;
-  // Kontrakt: success:true nese html jako řetězec (i prázdný),
-  // success:false nese html: null.
+  // Contract: success:true carries html as a string (even an empty one),
+  // success:false carries html: null.
   if (v.success ? typeof v.html !== 'string' : v.html !== null) return false;
   if (typeof v.messages !== 'object' || v.messages === null) return false;
 
@@ -237,7 +237,7 @@ function isValidResponse(value: unknown): value is TexylaEndpointResponse {
   return true;
 }
 
-/** `params` je volitelné; když je, musí to být objekt s řetězci nebo čísly. */
+/** `params` is optional; when present, it must be an object with strings or numbers. */
 function isValidParams(params: unknown): boolean {
   if (params === undefined) return true;
   if (typeof params !== 'object' || params === null || Array.isArray(params)) {

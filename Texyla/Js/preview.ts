@@ -1,28 +1,28 @@
 /**
- * Vykreslení náhledu.
+ * Preview rendering.
  *
- * Tento modul umí pouze zobrazovat: přepínat panel, zobrazit načítání,
- * vykreslit HTML, prázdný stav a chybu. Komunikaci se serverem řeší
- * endpoint-client a rozhodování instance – díky tomu jde náhled
- * testovat bez sítě a síť bez DOM.
+ * This module can only display: toggle the panel, show loading,
+ * render HTML, the empty state and an error. Server communication is handled by
+ * endpoint-client and decision-making by the instance – thanks to that, the preview
+ * can be tested without the network and the network without the DOM.
  */
 
 export interface PreviewStrings {
-  /** Text tlačítka, když je zobrazený editor. */
+  /** Button text when the editor is shown. */
   show: string;
-  /** Text tlačítka, když je zobrazený náhled. */
+  /** Button text when the preview is shown. */
   hide: string;
-  /** Text během načítání. */
+  /** Text during loading. */
   loading: string;
-  /** Text prázdného náhledu. */
+  /** Empty preview text. */
   empty: string;
-  /** Nadpis chybové hlášky. */
+  /** Error message heading. */
   errorTitle: string;
-  /** Chybějící data-endpoint. */
+  /** Missing data-endpoint. */
   missingEndpoint: string;
-  /** Popis neznámé chyby. */
+  /** Description of an unknown error. */
   unknownError: string;
-  /** Popisek rozbalovacího zdrojového HTML. */
+  /** Label of the expandable source HTML. */
   source: string;
 }
 
@@ -58,8 +58,8 @@ export class PreviewView {
   }
 
   /**
-   * Zobrazí stav načítání. Tlačítko zůstává aktivní, aby se uživatel
-   * mohl kdykoli vrátit do editoru, i když endpoint neodpovídá.
+   * Shows the loading state. The button stays active so the user
+   * can return to the editor at any time, even if the endpoint does not respond.
    */
   setLoading(): void {
     this.clear();
@@ -70,13 +70,13 @@ export class PreviewView {
   }
 
   /**
-   * Vykreslí HTML náhledu.
+   * Renders the preview HTML.
    *
-   * HTML vrátil PHP endpoint podle konfigurace, kterou klient poslal;
-   * klient ji může pozměnit, takže endpoint není bezpečnostní filtr
-   * a vykreslení přes innerHTML není bezpečnostní hranice. Jde o náhled
-   * vlastního textu (self-XSS); za bezpečné zobrazení jiným uživatelům
-   * odpovídá hostitelská aplikace.
+   * The HTML was returned by the PHP endpoint according to the configuration the client sent;
+   * the client can modify it, so the endpoint is not a security filter
+   * and rendering via innerHTML is not a security boundary. This is a preview
+   * of one's own text (self-XSS); the host application is responsible for
+   * safe display to other users.
    */
   render(html: string): void {
     this.clear();
@@ -95,7 +95,7 @@ export class PreviewView {
     this.updateButton();
   }
 
-  /** Rozbalovací zobrazení zdrojového HTML náhledu. */
+  /** Expandable view of the preview source HTML. */
   private sourceDetails(html: string): HTMLElement {
     const details = document.createElement('details');
     details.className = 'texyla-preview-source-details';
@@ -114,7 +114,7 @@ export class PreviewView {
     return details;
   }
 
-  /** Zobrazí chybu náhledu. Obsah textarea zůstává nedotčen. */
+  /** Shows a preview error. The textarea content remains untouched. */
   setError(title: string, message: string): void {
     this.clear();
 
@@ -135,13 +135,13 @@ export class PreviewView {
     this.updateButton();
   }
 
-  /** Zruší stav načítání bez změny obsahu panelu (návrat do editoru). */
+  /** Cancels the loading state without changing the panel content (return to the editor). */
   cancelLoading(): void {
     this.busy = false;
     this.updateButton();
   }
 
-  /** Odstraní obsah panelu. */
+  /** Removes the panel content. */
   clear(): void {
     this.panel.replaceChildren();
   }
@@ -154,7 +154,7 @@ export class PreviewView {
   }
 
   private updateButton(): void {
-    // Tlačítko se nikdy nezamyká: během načítání musí jít náhled opustit.
+    // The button is never locked: during loading it must be possible to leave the preview.
     this.button.disabled = false;
     this.button.textContent = this.visible
       ? this.strings.hide

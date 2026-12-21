@@ -8,8 +8,8 @@ const PNG_DIR = join(THEME_DIR, 'icons');
 const SVG_DIR = join(THEME_DIR, 'icons-svg');
 
 /**
- * Zlatá mapa: každé tlačítko má přesně tuto ikonu (nebo null).
- * Cesta je relativní ke kořeni tématu, takže se počítá i s podsložkou.
+ * Golden map: every button has exactly this icon (or null).
+ * The path is relative to the theme root, so a subfolder counts too.
  */
 const GOLDEN_ICONS: Record<string, string | null> = {
   h1: 'icons-svg/Text heading 1.svg',

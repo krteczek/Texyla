@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 /**
- * Testy validace konfigurace z data-texyla-config.
+ * Tests for validation of the configuration from data-texyla-config.
  */
 
 let dom: JSDOM;

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Texyla\Publish;
 
 /**
- * Výsledek publikace: co se zapsalo, co zůstalo a co se nepodařilo bezpečně přepsat.
+ * Publishing result: what was written, what remained, and what could not
+ * be safely overwritten.
  */
 final class PublishReport
 {
@@ -22,14 +23,15 @@ final class PublishReport
     public array $removed = [];
 
     /**
-     * Soubory upravené uživatelem. Původní zůstaly, nová verze je vedle jako `*.new`.
+     * Files modified by the user. The originals remained; the new version
+     * is alongside as `*.new`.
      *
      * @var list<string>
      */
     public array $conflicts = [];
 
     /**
-     * Zaniklé soubory, které uživatel upravil, takže se nesmazaly.
+     * Obsolete files that the user had modified, so they were not deleted.
      *
      * @var list<string>
      */
@@ -38,13 +40,13 @@ final class PublishReport
     /** @var list<string> */
     public array $warnings = [];
 
-    /** Ikony ze složek motivů, které se publikují. */
+    /** Icons from the theme folders that are published. */
     public int $iconsPublished = 0;
 
-    /** Ikony, které nikdo nepoužívá a nepublikují se (viz `--all-icons`). */
+    /** Icons that nobody uses and that are not published (see `--all-icons`). */
     public int $iconsSkipped = 0;
 
-    /** Došlo (nebo v režimu kontroly dojde) ke změně souborů? */
+    /** Did files change (or, in check mode, would they change)? */
     public function hasChanges(): bool
     {
         return $this->created !== []
@@ -52,7 +54,7 @@ final class PublishReport
             || $this->removed !== [];
     }
 
-    /** Je potřeba zásah uživatele? */
+    /** Is user intervention needed? */
     public function hasConflicts(): bool
     {
         return $this->conflicts !== [] || $this->kept !== [];

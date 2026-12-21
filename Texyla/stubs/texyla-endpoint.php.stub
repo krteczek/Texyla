@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-// Texyla AJAX endpoint (vytvořeno příkazem `vendor/bin/texyla publish`).
+// Texyla AJAX endpoint (created by the `vendor/bin/texyla publish` command).
 //
-// Tento soubor můžete upravit. Další `publish` ho nepřepíše, pokud jste ho
-// změnili; novou verzi uloží vedle jako texyla-endpoint.php.new.
+// You may edit this file. A later `publish` will not overwrite it if you
+// have changed it; it saves the new version alongside as
+// texyla-endpoint.php.new.
 
-// Limit velikosti těla požadavku v bajtech (160 KiB). Text i konfigurace
-// se do něj musí vejít; upravte podle potřeb instalace. Konstanty lze
-// definovat i předem ve vstupním skriptu aplikace; předdefinované hodnoty
-// se nepřepíší.
+// Request body size limit in bytes (160 KiB). Both the text and the
+// configuration must fit into it; adjust it to the installation's needs.
+// The constants can also be defined beforehand in the application's entry
+// script; predefined values are not overwritten.
 if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
     define('TEXYLA_MAX_REQUEST_SIZE', 163840);
 }
@@ -20,20 +21,21 @@ if (!defined('TEXYLA_LOG_ERRORS')) {
 
 require {{AUTOLOAD}};
 
-// Serverový strop – co je na tomto serveru přípustné – se hledá takto:
+// The server cap — what is permissible on this server — is looked up as
+// follows:
 //
-//   1. {TEXYLA_CONFIG_DIR}/texyla-security.json   adresář aplikace (konstanta níže)
-//   2. Texyla/config/texyla-security.json         soubor dodávaný s knihovnou
+//   1. {TEXYLA_CONFIG_DIR}/texyla-security.json   application directory (constant below)
+//   2. Texyla/config/texyla-security.json         file shipped with the library
 //
-// Když soubor v adresáři aplikace neexistuje, použije se dodávaný.
-// Když existuje a je rozbitý, endpoint vrátí HTTP 500 – politika se
-// nikdy nesmí tiše změnit na jinou.
+// If the file does not exist in the application directory, the shipped one
+// is used. If it exists and is broken, the endpoint returns HTTP 500 — the
+// policy must never silently change into a different one.
 //
 // define('TEXYLA_CONFIG_DIR', __DIR__ . '/../../config');
 //
-// Pro tento konkrétní endpoint lze strop přebít nebo vypnout:
+// For this particular endpoint, the cap can be overridden or disabled:
 //
-//   (new Texyla\Endpoint(serverConfig: []))->handle();          // bez stropu
-//   (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle();  // vlastní strop
+//   (new Texyla\Endpoint(serverConfig: []))->handle();             // no cap
+//   (new Texyla\Endpoint(serverConfig: $customCap))->handle();    // custom cap
 
 (new Texyla\Endpoint())->handle();

@@ -47,11 +47,11 @@ final class EditorTest extends TestCase
 
         $value = $attributes['data-texyla-config'];
 
-        // Hodnota je připravená pro HTML atribut v uvozovkách.
+        // The value is ready for an HTML attribute in quotes.
         self::assertStringNotContainsString('"', $value);
         self::assertStringContainsString('&quot;', $value);
 
-        // Pro kontrolu JSON nejprve dekódujeme HTML entity.
+        // To check the JSON, we first decode the HTML entities.
         $json = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         $decoded = json_decode($json, true, flags: JSON_THROW_ON_ERROR);

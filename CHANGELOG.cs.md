@@ -17,6 +17,7 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 - [x] Počítadlo bajtů v editoru: aplikace předá velikost svého databázového pole parametrem `$maxBytes` metody `Editor::getAttributes()` (nebo atributem `data-texyla-max-bytes`), editor počítá skutečné UTF-8 bajty, ukazuje zbývající místo pod textareou (cs/en) a při překročení jen varuje. Bez limitu se nezobrazuje a do endpointu se neposílá.
 
 ### Změněno
+- [x] Komentáře a docblocky v kódu (PHP, TypeScript, testy, build a demo skripty, CSS témat i šablona generovaného endpointu) jsou nově anglicky. Uživatelské texty, lokalizace rozhraní a dvojjazyčná dokumentace se nemění.
 - [x] Seznam tlačítek toolbaru je nově v `toolbar.json` (místo `button-map.json`), věrněji podle původní Texyly; soubor se publikuje do cíle a hostitel ho může upravovat.
 - [x] Motiv `classic1` byl odstraněn; zůstávají motivy `classic`, `light` a `modern`.
 - [x] Téma `default` se přejmenovalo na `light` a `classic` je nově výchozí téma; `light` a `modern` mají vlastní Tabler SVG ikony (MIT) a vlajky, `modern` v tmavém režimu ikony invertuje.

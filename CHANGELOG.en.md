@@ -18,6 +18,7 @@ since the 1.0.1 release.
 - [x] Byte counter in the editor: the application passes its database field size through the `$maxBytes` parameter of `Editor::getAttributes()` (or the `data-texyla-max-bytes` attribute), the editor counts actual UTF-8 bytes, shows the remaining space under the textarea (cs/en), and only warns when the limit is exceeded. Without a limit it is not shown, and it is not sent to the endpoint.
 
 ### Changed
+- [x] Code comments and docblocks (PHP, TypeScript, tests, build and demo scripts, theme CSS, and the generated endpoint template) are now in English. User-facing texts, UI localization, and the bilingual documentation are unchanged.
 - [x] The toolbar button list now lives in `toolbar.json` (instead of `button-map.json`), closer to the original Texyla; the file is published into the target and the host can modify it.
 - [x] The `classic1` theme was removed; the remaining themes are `classic`, `light`, and `modern`.
 - [x] The `default` theme was renamed to `light` and `classic` is now the default theme; `light` and `modern` have their own Tabler SVG icons (MIT) and flags, and `modern` inverts the icons in dark mode.

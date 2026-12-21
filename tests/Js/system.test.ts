@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
-/** Testy stavových prvků toolbaru: chyby a dialog „O Texyle“. */
+/** Tests for the toolbar status elements: errors and the "About Texyla" dialog. */
 
 let dom: JSDOM;
 let window: Window;
@@ -137,7 +137,7 @@ describe('tlačítko chyb', () => {
 
     expect(items.length).toBe(1);
     expect(items[0]!.textContent).toContain('unknown-syntax');
-    // Varování se přeloží podle kódu a doplní se název syntaxe.
+    // The warning is translated by code and the syntax name is filled in.
     expect(items[0]!.textContent).toContain('Syntaxe „x“ je povolena');
 
     editor.destroy();

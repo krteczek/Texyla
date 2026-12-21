@@ -1,8 +1,8 @@
 /**
- * Veřejné typy a datové kontrakty.
+ * Public types and data contracts.
  */
 
-/** Stavy životního cyklu instance. Interní. */
+/** Instance lifecycle states. Internal. */
 export type LifecycleState =
   | 'created'
   | 'initializing'
@@ -11,26 +11,26 @@ export type LifecycleState =
   | 'destroyed'
   | 'failed';
 
-/** Pravidlo dostupnosti syntaxe: všechny musí být povolené. */
+/** Syntax availability rule: all must be allowed. */
 export interface SyntaxAllRule {
   syntax: string[];
 }
 
-/** Pravidlo dostupnosti syntaxe: alespoň jeden musí být povolený. */
+/** Syntax availability rule: at least one must be allowed. */
 export interface SyntaxAnyRule {
   syntaxAny: string[];
 }
 
 export type SyntaxRule = SyntaxAllRule | SyntaxAnyRule;
 
-/** Varování předané z PHP v data-texyla-config. */
+/** A warning passed from PHP in data-texyla-config. */
 export interface TexylaWarning {
   code: 'unknown-syntax';
   message: string;
   syntax: string;
 }
 
-/** Zdroj chyby nebo varování. */
+/** Source of an error or warning. */
 export type TexylaErrorSource =
   | 'config'
   | 'endpoint'
@@ -38,7 +38,7 @@ export type TexylaErrorSource =
   | 'instance'
   | 'external';
 
-/** Chyba nebo varování vzniklá při běhu Texyly. */
+/** An error or warning that arose while Texyla was running. */
 export interface TexylaError {
   code: string;
   message: string;
@@ -46,24 +46,24 @@ export interface TexylaError {
   source: TexylaErrorSource;
   timestamp: number;
   syntax?: string;
-  /** Proměnné části zprávy pro překlad (viz `TexylaEndpointMessage`). */
+  /** Variable parts of a message for translation (see `TexylaEndpointMessage`). */
   params?: TexylaMessageParams;
   /**
-   * Textarea, které se chyba týká. Vyplněné jen u globálních chyb
-   * z `initAll()`; instance svou textareu vrací přes `getElement()`.
+   * The textarea the error concerns. Filled in only for global errors
+   * from `initAll()`; an instance returns its textarea via `getElement()`.
    */
   element?: HTMLTextAreaElement;
 }
 
-/** Definice jednoho locale v bloku `config.locales`. */
+/** Definition of one locale in the `config.locales` block. */
 export interface TexylaLocaleDefinition {
-  /** Uvozovky: otevírací a zavírací dvojité, pak jednoduché. */
+  /** Quotes: opening and closing double, then single. */
   quotes: [string, string, string, string];
-  /** Jednopísmenná slova, která nesmí končit řádek. */
+  /** One-letter words that must not end a line. */
   oneLetterWords?: string;
 }
 
-/** Blok `config` z PHP `Config::extract()`. */
+/** The `config` block from PHP `Config::extract()`. */
 export interface TexylaTexyConfig {
   typography: boolean;
   locale: string;
@@ -78,20 +78,20 @@ export interface TexylaTexyConfig {
   mergeLines: boolean;
 }
 
-/** Blok `htmlPolicy` z PHP `Config::extract()`. */
+/** The `htmlPolicy` block from PHP `Config::extract()`. */
 export interface TexylaHtmlPolicy {
   allowedTags: boolean | Record<string, boolean | string | string[]>;
   allowedClasses: boolean | string[];
   allowedStyles: boolean | string[];
 }
 
-/** Blok `urlPolicy` z PHP `Config::extract()`. Null = bez omezení schémat. */
+/** The `urlPolicy` block from PHP `Config::extract()`. Null = no scheme restriction. */
 export interface TexylaUrlPolicy {
   linkPattern: string | null;
   imagePattern: string | null;
 }
 
-/** Blok `htmlOutput` z PHP `Config::extract()` (bez `imageBasePath`). */
+/** The `htmlOutput` block from PHP `Config::extract()` (without `imageBasePath`). */
 export interface TexylaHtmlOutput {
   indent: boolean;
   preserveSpaces: string[];
@@ -114,7 +114,7 @@ export interface TexylaHtmlOutput {
   phraseTags: Record<string, string>;
 }
 
-/** Celý payload z PHP `Config::extract()` (data-texyla-config). */
+/** The whole payload from PHP `Config::extract()` (data-texyla-config). */
 export interface TexylaConfigPayload {
   allowedSyntax: string[];
   warnings: TexylaWarning[];
@@ -123,34 +123,34 @@ export interface TexylaConfigPayload {
   urlPolicy: TexylaUrlPolicy;
   htmlOutput: TexylaHtmlOutput;
   /**
-   * Volitelná mapa toolbaru z `data-texyla-toolbar`. Když chybí,
-   * použije se mapa zabudovaná v balíčku.
+   * Optional toolbar map from `data-texyla-toolbar`. When missing,
+   * the map built into the package is used.
    */
   toolbar?: unknown;
 }
 
-/** Zpráva v odpovědi endpointu (chyba nebo varování). */
+/** A message in the endpoint response (error or warning). */
 export interface TexylaEndpointMessage {
   code: string;
   message: string;
   syntax?: string;
   /**
-   * Proměnné části zprávy (např. název syntaxe), podle nich klient dosazuje
-   * do překladu. Položka `reason` rozlišuje varianty téhož kódu.
+   * Variable parts of the message (e.g. a syntax name); the client substitutes
+   * them into the translation. The `reason` item distinguishes variants of the same code.
    */
   params?: TexylaMessageParams;
 }
 
-/** Proměnné části zprávy: název → řetězec nebo číslo. */
+/** Variable parts of a message: name → string or number. */
 export type TexylaMessageParams = Record<string, string | number>;
 
-/** Zprávy v odpovědi endpointu. */
+/** Messages in the endpoint response. */
 export interface TexylaEndpointMessages {
   error: TexylaEndpointMessage[];
   warning: TexylaEndpointMessage[];
 }
 
-/** Odpověď endpointu (úspěch i chyba). */
+/** Endpoint response (both success and error). */
 export interface TexylaEndpointResponse {
   version: number;
   success: boolean;
@@ -158,12 +158,12 @@ export interface TexylaEndpointResponse {
   messages: TexylaEndpointMessages;
 }
 
-/** Možnosti inicializace (options) — obsah se dopracuje. */
+/** Initialization options — the content is yet to be fleshed out. */
 export interface TexylaOptions {
-  // Zatím prázdné.
+  // Empty for now.
 }
 
-/** Veřejné rozhraní instance editoru (viz api.md). */
+/** Public interface of an editor instance (see api.md). */
 export interface TexylaEditor {
   getValue(): string;
   setValue(text: string): void;
@@ -172,9 +172,9 @@ export interface TexylaEditor {
   getElement(): HTMLTextAreaElement;
   destroy(): void;
   getErrors(): ReadonlyArray<TexylaError>;
-  /** Jazyk rozhraní editoru (např. `cs`, `en`). */
+  /** Editor interface language (e.g. `cs`, `en`). */
   getLanguage(): string;
-  /** Přepne jazyk rozhraní; neznámý jazyk ignoruje. */
+  /** Switches the interface language; ignores an unknown language. */
   setLanguage(language: string): void;
   addError(
     code: string,

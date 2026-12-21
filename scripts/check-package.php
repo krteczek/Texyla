@@ -3,21 +3,21 @@
 declare(strict_types=1);
 
 /**
- * Zkontroluje obsah Composer distribučního archivu.
+ * Checks the contents of the Composer distribution archive.
  *
- * Porovná skutečný ZIP vytvořený příkazem `composer archive` s tím,
- * co má balíček obsahovat: runtime soubory knihovny + uživatelskou
- * dokumentaci. Vývojové zázemí (demo, testy, build nástroje) v něm
- * nesmí být.
+ * Compares the actual ZIP created by the `composer archive` command with
+ * what the package is supposed to contain: the library's runtime files
+ * plus user documentation. Development material (demo, tests, build
+ * tools) must not be in it.
  *
- * Použití:
- *   php scripts/check-package.php            # najde ZIP ve var/package
- *   php scripts/check-package.php cesta.zip  # konkrétní archiv
+ * Usage:
+ *   php scripts/check-package.php            # finds the ZIP in var/package
+ *   php scripts/check-package.php path.zip   # a specific archive
  */
 
 $root = dirname(__DIR__);
 
-/** Rekurzivně vypíše soubory v adresáři jako cesty relativní ke kořeni repa. */
+/** Recursively lists files in a directory as paths relative to the repo root. */
 function scanFiles(string $directory, string $prefix): array
 {
     $result = [];
@@ -40,7 +40,7 @@ function scanFiles(string $directory, string $prefix): array
     return $result;
 }
 
-/** Vrátí očekávané soubory balíčku. */
+/** Returns the expected package files. */
 function expectedFiles(string $root): array
 {
     $expected = [
@@ -102,8 +102,8 @@ $actual = [];
 for ($i = 0; $i < $zip->numFiles; $i++) {
     $name = str_replace('\\', '/', (string) $zip->getNameIndex($i));
 
-    // Adresářové položky (včetně jedné s absolutní cestou, kterou
-    // Composer na Windows přidává) do seznamu souborů nepatří.
+    // Directory entries (including the one with an absolute path that
+    // Composer adds on Windows) do not belong in the file list.
     if (str_ends_with($name, '/')) {
         continue;
     }

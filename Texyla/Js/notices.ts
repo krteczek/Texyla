@@ -1,7 +1,7 @@
 import type { TexylaError } from './types.js';
 
 /**
- * Obsah dialogu se seznamem chyb a varování instance.
+ * Content of the dialog listing the instance's errors and warnings.
  */
 
 export interface NoticesStrings {
@@ -10,7 +10,7 @@ export interface NoticesStrings {
   warning: string;
 }
 
-/** Volitelný odkaz na dokumentaci pod seznamem chyb. */
+/** Optional documentation link below the error list. */
 export interface NoticesHelp {
   label: string;
   href: string;

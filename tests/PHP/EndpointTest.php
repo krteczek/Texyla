@@ -99,7 +99,7 @@ final class EndpointTest extends TestCase
     }
 
     /**
-     * Ověří úspěšnou odpověď a vrátí ji s konkrétním typem.
+     * Verifies a successful response and returns it with a concrete type.
      *
      * @param array<string, mixed> $response
      *
@@ -238,7 +238,7 @@ final class EndpointTest extends TestCase
 
     public function testTexyConfigAsJsonArrayIsRejected(): void
     {
-        // Kontrakt vyžaduje objekt; "[]" není "{}".
+        // The contract requires an object; "[]" is not "{}".
         $output = $this->runEndpointWithRawBody(
             '{"version":2,"text":"x","texyConfig":[]}',
         );
@@ -349,7 +349,7 @@ final class EndpointTest extends TestCase
 
     public function testAllowedSyntaxEmptyObjectIsRejectedLikeInJs(): void
     {
-        // {} není []: prázdný objekt nesmí projít jako prázdný seznam.
+        // {} is not []: an empty object must not pass as an empty list.
         $output = $this->runEndpointWithRawBody(
             '{"version":2,"text":"Test","texyConfig":{"allowedSyntax":{}}}',
             [],
@@ -392,8 +392,8 @@ final class EndpointTest extends TestCase
 
     public function testNumericKeyObjectIsNotAcceptedAsList(): void
     {
-        // {"0": …} je objekt, ne seznam – PHP ho nesmí přijmout tam,
-        // kde ho JavaScript odmítá.
+        // {"0": …} is an object, not a list – PHP must not accept it where
+        // JavaScript rejects it.
         foreach ([
             '{"htmlPolicy":{"allowedClasses":{"0":"notice"}}}',
             '{"htmlPolicy":{"allowedStyles":{"0":"color"}}}',
@@ -412,8 +412,8 @@ final class EndpointTest extends TestCase
 
     public function testNumericKeyObjectIsAcceptedWhereMapIsExpected(): void
     {
-        // Na mapovém místě je číselný klíč platný klíč mapy, stejně
-        // jako v JavaScriptu.
+        // At a map position, a numeric key is a valid map key, just as
+        // in JavaScript.
         $output = $this->runEndpointWithRawBody(
             '{"version":2,"text":"Test","texyConfig":{"htmlOutput":{"horizontalRuleClasses":{"0":"x"}}}}',
             [],
@@ -428,8 +428,8 @@ final class EndpointTest extends TestCase
 
     public function testEmptyListMainBlockIsRejected(): void
     {
-        // Hlavní blok je objekt; prázdné pole [] není objekt a JS ho
-        // odmítá, takže ho musí odmítnout i PHP.
+        // The main block is an object; an empty array [] is not an object and JS
+        // rejects it, so PHP must reject it too.
         foreach (['config', 'htmlPolicy', 'urlPolicy', 'htmlOutput'] as $block) {
             $output = $this->runEndpointWithRawBody(
                 '{"version":2,"text":"Test","texyConfig":{"' . $block . '":[]}}',
@@ -442,8 +442,8 @@ final class EndpointTest extends TestCase
 
     public function testClientEmoticonsAreIgnoredWithWarning(): void
     {
-        // Mapa emotikonů je serverová (texyla-emoticons.json); klient
-        // ji přes config poslat nemůže, klíč je neznámý jako ostatní.
+        // The emoticon map is server-side (texyla-emoticons.json); the client
+        // cannot send it via config; the key is unknown like the others.
         $output = $this->runEndpointWithRawBody(
             '{"version":2,"text":"Ahoj :-)","texyConfig":{"allowedSyntax":["blocks","emoticon"],'
             . '"config":{"emoticons":{":-)":"★"}}}}',
@@ -460,7 +460,7 @@ final class EndpointTest extends TestCase
             'UNKNOWN_TEXY_CONFIG_OPTION',
             $response['messages']['warning'][0]['code'],
         );
-        // Platí serverová (dodávaná nativní) mapa, ne klientská hvězda.
+        // The server (shipped native) map applies, not the client's star.
         self::assertStringContainsString('🙂', $response['html']);
         self::assertStringNotContainsString('★', $response['html']);
     }
@@ -490,7 +490,7 @@ final class EndpointTest extends TestCase
             [],
         );
 
-        // Prázdná mapa znamená žádné emotikony.
+        // An empty map means no emoticons.
         self::assertStringContainsString(':-)', $html);
         self::assertStringNotContainsString('★', $html);
     }
@@ -586,8 +586,8 @@ final class EndpointTest extends TestCase
 
     public function testLongTextWithinBodyLimitIsAccepted(): void
     {
-        // Samostatný limit délky textu od kontraktu V2 není; rozhoduje
-        // jen strop těla požadavku.
+        // There has been no separate text-length limit since contract V2; only
+        // the request-body ceiling decides.
         $output = $this->runEndpoint([
             'version' => 2,
             'text' => str_repeat('a', 100000),
@@ -711,8 +711,8 @@ final class EndpointTest extends TestCase
     }
 
     /**
-     * Integrační tok lokalizované zprávy, PHP polovina: endpoint pro
-     * fixturu vrátí přesně zprávu, kterou JS polovina testu zobrazí.
+     * Integration flow of a localized message, PHP half: for the fixture, the
+     * endpoint returns exactly the message the JS half of the test displays.
      */
     public function testLocalizedMessageFlowFixture(): void
     {
@@ -898,7 +898,7 @@ final class EndpointTest extends TestCase
                     ],
                 ],
             ],
-            serverConfig: [],  // explicitně bez stropu
+            serverConfig: [],  // explicitly without a ceiling
         );
         self::assertSame(200, $output->statusCode);
 

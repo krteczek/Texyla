@@ -1,4 +1,4 @@
-/* Texyla – generováno z Texyla/Js/*.ts, neupravujte ručně. */
+/* Texyla – generated from Texyla/Js/*.ts, do not edit manually. */
 "use strict";
 (() => {
   // Texyla/Js/lifecycle.ts
@@ -9,7 +9,7 @@
     destroying: ["destroyed"],
     destroyed: [],
     failed: ["initializing", "destroying"]
-    // destroy i po chybě inicializace
+    // destroy even after an initialization error
   };
   var Lifecycle = class {
     constructor() {
@@ -21,7 +21,7 @@
     is(state) {
       return this._state === state;
     }
-    /** Provede přechod, nebo vyhodí chybu. */
+    /** Performs the transition, or throws an error. */
     transitionTo(next) {
       const allowed = ALLOWED_TRANSITIONS[this._state];
       if (!allowed.includes(next)) {
@@ -2800,8 +2800,8 @@
       return this.current !== null;
     }
     /**
-     * Otevře dialog a vrátí vyplněné hodnoty, nebo null při zrušení.
-     * Otevřený dialog se vždy nejdřív zavře.
+     * Opens a dialog and returns the filled-in values, or null on cancellation.
+     * An already open dialog is always closed first.
      */
     open(request) {
       this.close();
@@ -2812,12 +2812,12 @@
         built.focus();
       });
     }
-    /** Zavře otevřený dialog bez výsledku. */
+    /** Closes the open dialog without a result. */
     close() {
       this.current?.finish(null);
     }
     /**
-     * Otevře dialog s připraveným obsahem a jediným tlačítkem pro zavření.
+     * Opens a dialog with prepared content and a single close button.
      */
     openContent(request) {
       this.close();
@@ -2972,10 +2972,10 @@
       };
     }
     /**
-     * Klávesy modálního dialogu: Escape zavírá a Tab cyklí jen uvnitř
-     * dialogu (focus trap), jak slibuje aria-modal. Posluchač je na
-     * dokumentu, aby fungoval i když fokus mezitím uteče ven.
-     * Vrací funkci pro odpojení posluchače při zavření.
+     * Modal dialog keys: Escape closes and Tab cycles only inside the
+     * dialog (focus trap), as aria-modal promises. The listener is on the
+     * document so that it works even if focus escapes outside meanwhile.
+     * Returns a function to detach the listener on close.
      */
     attachDialogKeys(dialog, escape) {
       const onKeydown = (event) => {
@@ -3104,7 +3104,7 @@
       }
       return values;
     }
-    /** Vrátí první neplatný ovládací prvek, nebo null. */
+    /** Returns the first invalid control, or null. */
     validate(fields, controls) {
       for (const field of fields) {
         const control = controls.get(field.name);
@@ -3260,8 +3260,8 @@
       this.updateButton();
     }
     /**
-     * Zobrazí stav načítání. Tlačítko zůstává aktivní, aby se uživatel
-     * mohl kdykoli vrátit do editoru, i když endpoint neodpovídá.
+     * Shows the loading state. The button stays active so the user
+     * can return to the editor at any time, even if the endpoint does not respond.
      */
     setLoading() {
       this.clear();
@@ -3270,13 +3270,13 @@
       this.updateButton();
     }
     /**
-     * Vykreslí HTML náhledu.
+     * Renders the preview HTML.
      *
-     * HTML vrátil PHP endpoint podle konfigurace, kterou klient poslal;
-     * klient ji může pozměnit, takže endpoint není bezpečnostní filtr
-     * a vykreslení přes innerHTML není bezpečnostní hranice. Jde o náhled
-     * vlastního textu (self-XSS); za bezpečné zobrazení jiným uživatelům
-     * odpovídá hostitelská aplikace.
+     * The HTML was returned by the PHP endpoint according to the configuration the client sent;
+     * the client can modify it, so the endpoint is not a security filter
+     * and rendering via innerHTML is not a security boundary. This is a preview
+     * of one's own text (self-XSS); the host application is responsible for
+     * safe display to other users.
      */
     render(html) {
       this.clear();
@@ -3292,7 +3292,7 @@
       this.busy = false;
       this.updateButton();
     }
-    /** Rozbalovací zobrazení zdrojového HTML náhledu. */
+    /** Expandable view of the preview source HTML. */
     sourceDetails(html) {
       const details = document.createElement("details");
       details.className = "texyla-preview-source-details";
@@ -3306,7 +3306,7 @@
       details.appendChild(pre);
       return details;
     }
-    /** Zobrazí chybu náhledu. Obsah textarea zůstává nedotčen. */
+    /** Shows a preview error. The textarea content remains untouched. */
     setError(title, message) {
       this.clear();
       const error = document.createElement("div");
@@ -3321,12 +3321,12 @@
       this.busy = false;
       this.updateButton();
     }
-    /** Zruší stav načítání bez změny obsahu panelu (návrat do editoru). */
+    /** Cancels the loading state without changing the panel content (return to the editor). */
     cancelLoading() {
       this.busy = false;
       this.updateButton();
     }
-    /** Odstraní obsah panelu. */
+    /** Removes the panel content. */
     clear() {
       this.panel.replaceChildren();
     }
@@ -3420,24 +3420,24 @@
       this.errors = [];
       this.abortController = null;
       this.requestCounter = 0;
-      /** Vytvořený wrapper (obsahuje toolbar, textarea a náhled). */
+      /** The created wrapper (contains the toolbar, textarea and preview). */
       this.wrapper = null;
-      /** Vytvořený toolbar. */
+      /** The created toolbar. */
       this.toolbar = null;
-      /** Vytvořený náhled. */
+      /** The created preview. */
       this.preview = null;
-      /** Správce dialogů této instance. */
+      /** This instance's dialog manager. */
       this.dialogs = null;
-      /** Zavření otevřených menu toolbaru (při destroy). */
+      /** Closing of the open toolbar menus (on destroy). */
       this.closeMenus = null;
-      /** Tlačítko chyb a jeho odznak. */
+      /** The errors button and its badge. */
       this.errorsButton = null;
       this.errorsBadge = null;
-      /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
+      /** Did Texyla add the data-texyla marker to the textarea? (for cleanup) */
       this.addedTexylaMarker = false;
-      /** Je náhled zobrazený? Textarea je kvůli němu skrytá. */
+      /** Is the preview shown? The textarea is hidden because of it. */
       this.previewVisible = false;
-      /** Počítadlo bajtů pod textareou (jen když je nastavený maxBytes). */
+      /** Byte counter under the textarea (only when maxBytes is set). */
       this.byteCounter = null;
       this.onTextareaInput = () => {
         this.updateByteCounter();
@@ -3596,8 +3596,8 @@
       }
     }
     /**
-     * CSS témat cílí na `textarea[data-texyla]`. PHP atribut posílá,
-     * ale instance ho musí mít i při ruční inicializaci.
+     * Theme CSS targets `textarea[data-texyla]`. PHP sends the attribute,
+     * but the instance must have it even with manual initialization.
      */
     ensureTexylaMarker() {
       if (this.textarea.hasAttribute("data-texyla")) {
@@ -3606,7 +3606,7 @@
       this.textarea.setAttribute("data-texyla", "1");
       this.addedTexylaMarker = true;
     }
-    // ── Veřejné API instance ──────────────────────────────────────
+    // ── Public instance API ───────────────────────────────────────
     getValue() {
       return this.textarea.value;
     }
@@ -3618,9 +3618,9 @@
       this.textarea.focus();
     }
     /**
-     * Vytvoří nový náhled. Nemění, zda je náhled zobrazený – to dělá
-     * tlačítko náhledu. Programová změna obsahu se tak neprojeví
-     * přepnutím režimu.
+     * Creates a new preview. It does not change whether the preview is shown –
+     * that is what the preview button does. A programmatic content change thus
+     * does not manifest as a mode switch.
      */
     refreshPreview() {
       this.loadPreview();
@@ -3632,8 +3632,8 @@
       return this.language;
     }
     /**
-     * Přepne jazyk rozhraní. Neznámý jazyk se ignoruje. Toolbar, dialogy
-     * a náhled se sestaví znovu, obsah textarey zůstává beze změny.
+     * Switches the interface language. An unknown language is ignored. The toolbar,
+     * dialogs and preview are rebuilt; the textarea content remains unchanged.
      */
     setLanguage(language) {
       const requested = language.trim().toLowerCase();
@@ -3659,13 +3659,13 @@
         throw err;
       }
     }
-    /** Další jazyk v pořadí (pro tlačítko přepnutí). */
+    /** The next language in order (for the switch button). */
     nextLanguage() {
       const languages = getAvailableLanguages();
       const index = languages.indexOf(this.language);
       return languages[(index + 1) % languages.length] ?? this.language;
     }
-    // ── Náhled ────────────────────────────────────────────────────
+    // ── Preview ───────────────────────────────────────────────────
     togglePreview() {
       const preview = this.preview;
       if (preview === null) {
@@ -3797,7 +3797,7 @@
         preview.setError(strings.errorTitle, strings.unknownError);
       });
     }
-    /** Odpovídá požadavek stále aktuální instanci a stavu? */
+    /** Does the request still match the current instance and state? */
     isCurrentRequest(requestId) {
       return requestId === this.requestCounter && !this.lifecycle.is("destroying") && !this.lifecycle.is("destroyed");
     }
@@ -3805,9 +3805,9 @@
       return this.endpoint !== null && this.endpoint !== "";
     }
     /**
-     * Přepočítá počítadlo bajtů podle skutečné UTF-8 délky textu
-     * (české písmeno 2 B, CJK 3 B, emoji 4 B) a ukáže zbývající místo.
-     * Jen zobrazuje a varuje – psaní ani náhled neblokuje.
+     * Recalculates the byte counter from the text's actual UTF-8 length
+     * (a Czech letter 2 B, CJK 3 B, emoji 4 B) and shows the remaining space.
+     * It only displays and warns – it blocks neither typing nor the preview.
      */
     updateByteCounter() {
       const counter = this.byteCounter;
@@ -3837,7 +3837,7 @@
         source: translations["preview.source"] ?? "Source HTML"
       };
     }
-    // ── Stavové prvky toolbaru ────────────────────────────────────
+    // ── Toolbar status elements ───────────────────────────────────
     buildSystemButtons(system, dialogs) {
       const translations = getTranslations(this.language);
       const errors = document.createElement("button");
@@ -4001,7 +4001,7 @@
         closeLabel: translations["about.close"] ?? "Close"
       });
     }
-    // ── Chyby a varování ──────────────────────────────────────────
+    // ── Errors and warnings ───────────────────────────────────────
     addError(code, message, severity = "error", source = "instance", syntax, params) {
       const error = {
         code,
@@ -4025,7 +4025,7 @@
       this.errors.push(error);
       this.refreshErrorsButton();
     }
-    /** Chyby s textem přeloženým do jazyka editoru (jen pro zobrazení). */
+    /** Errors with text translated into the editor language (for display only). */
     localizedErrors() {
       return this.errors.map((error) => ({
         ...error,
@@ -4412,9 +4412,9 @@
         value.preserveSpaces,
         "htmlOutput.preserveSpaces"
       ),
-      // Horní mez je vlastní ochrana Texyly inspirovaná MaxIndent
-      // Texy (není to horní mez Texy): ochrana endpointu před alokací
-      // obřího řetězce tabulátorů z klientské hodnoty.
+      // The upper bound is Texyla's own safeguard inspired by Texy's MaxIndent
+      // (it is not Texy's upper bound): it protects the endpoint from allocating
+      // a huge string of tabs from a client-supplied value.
       baseIndent: parseIntegerInRange(value.baseIndent, "htmlOutput.baseIndent", 0, 100),
       lineWrap: parseInteger(value.lineWrap, "htmlOutput.lineWrap"),
       textAlignClasses: parseStringMap(
@@ -4708,7 +4708,7 @@
       }
       this.instances.length = 0;
     }
-    /** Interní úklid evidence. Volá se z instance.destroy() přes callback. */
+    /** Internal registry cleanup. Called from instance.destroy() via the callback. */
     removeFromRegistry(textarea, instance) {
       const current = this.instancesByTextarea.get(textarea);
       if (current === instance) {
@@ -4719,11 +4719,11 @@
         this.instances.splice(idx, 1);
       }
     }
-    /** Vrátí globální chyby knihovny (např. z initAll). */
+    /** Returns the library's global errors (e.g. from initAll). */
     getGlobalErrors() {
       return Object.freeze([...this.globalErrors]);
     }
-    /** Vymaže globální chyby knihovny. */
+    /** Clears the library's global errors. */
     clearGlobalErrors() {
       this.globalErrors.length = 0;
     }

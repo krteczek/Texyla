@@ -135,13 +135,13 @@ describe('endpoint-client', () => {
   });
 
   it.each([
-    // 200 nesmí nést chyby konfigurace (to je 422) ani success: false.
+    // 200 must not carry configuration errors (that is 422) or success: false.
     [200, true, '<p>hello</p>', [{ code: 'E', message: 'x' }]],
     [200, false, null, [{ code: 'E', message: 'x' }]],
-    // 422 nese success: true a HTML; bez chyb je to 200.
+    // 422 carries success: true and HTML; without errors it is 200.
     [422, false, null, [{ code: 'E', message: 'x' }]],
     [422, true, '<p>hello</p>', []],
-    // Ostatní statusy nesou success: false, html: null a chybu.
+    // Other statuses carry success: false, html: null and an error.
     [500, true, '<p>hello</p>', []],
     [400, false, null, []],
     [201, true, '<p>hello</p>', []],

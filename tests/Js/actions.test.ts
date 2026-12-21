@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 /**
- * Testy provádění akcí (wrap, insert, dialog).
+ * Tests for performing actions (wrap, insert, dialog).
  */
 
 let dom: JSDOM;
@@ -93,7 +93,7 @@ describe('executeAction', () => {
       const ta = makeTextarea('hello', 0, 5);
       const button = makeButton({
         type: 'wrap',
-        insert: { before: '**' }, // chybí after
+        insert: { before: '**' }, // after is missing
       });
 
       expect(() => executeAction(makeContext(ta, button))).toThrow(/before\/after/);

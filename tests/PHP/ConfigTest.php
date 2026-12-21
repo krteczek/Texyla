@@ -38,7 +38,7 @@ final class ConfigTest extends TestCase
 
         self::assertContains('phrase/strong', $serverConfig['allowedSyntax']);
 
-        // Raw HTML není ve výchozím stropu povolený.
+        // Raw HTML is not allowed in the default ceiling.
         self::assertNotContains('html/tag', $serverConfig['allowedSyntax']);
         self::assertNotContains('script', $serverConfig['allowedSyntax']);
     }
@@ -94,7 +94,7 @@ final class ConfigTest extends TestCase
 
     public function testLoadServerConfigRejectsJsonArrayInsteadOfObject(): void
     {
-        // "[]" není "{}": prázdné pole nesmí tiše znamenat "žádný strop".
+        // "[]" is not "{}": an empty array must not silently mean "no ceiling".
         $dir = $this->makeTempConfigDir('[]');
 
         try {
@@ -154,7 +154,7 @@ final class ConfigTest extends TestCase
 
     public function testLoadEmoticonsReturnsBundledNativeMap(): void
     {
-        // Dodávaný soubor kopíruje nativní mapu Texy.
+        // The shipped file copies Texy's native map.
         self::assertSame(
             (new Texy())->config->emoticons,
             Config::loadEmoticons(),
@@ -169,7 +169,7 @@ final class ConfigTest extends TestCase
         );
 
         try {
-            // Klíče, které PHP nemění na int, jsou platné.
+            // Keys that PHP does not convert to int are valid.
             self::assertSame(
                 [':-)' => '★', '08' => '●', '007' => '▲', '-0' => '■', '+1' => '◆'],
                 Config::loadEmoticons($dir),
@@ -226,8 +226,8 @@ final class ConfigTest extends TestCase
     public function testLoadEmoticonsRejectsInvalidApplicationFile(
         string $contents,
     ): void {
-        // Existující, ale neplatný soubor je chyba, nikdy tichý
-        // fallback na nativní mapu.
+        // An existing but invalid file is an error, never a silent
+        // fallback to the native map.
         $dir = $this->makeTempConfigDir($contents, 'texyla-emoticons.json');
 
         try {
@@ -486,7 +486,7 @@ final class ConfigTest extends TestCase
 
         self::assertSame([], $ok['error']);
 
-        // Texy žádný limit délky nemá, Texyla ho nepřidává.
+        // Texy has no length limit; Texyla does not add one.
         $long = Config::apply($texy, [
             'config' => ['headingIdPrefix' => str_repeat('a', 500)],
         ]);
@@ -581,8 +581,8 @@ final class ConfigTest extends TestCase
 
         self::assertSame([], $messages['error']);
 
-        // Skutečný render s aktivním dělením slov na hranici PCRE2:
-        // vzor {65535,} je platný, jen žádné slovo nedělí.
+        // A real render with active hyphenation at the PCRE2 boundary:
+        // the pattern {65535,} is valid, it just hyphenates no word.
         $html = $texy->toHtml('dlouheslovo a další text');
         self::assertStringContainsString('dlouheslovo', $html);
     }
@@ -595,8 +595,8 @@ final class ConfigTest extends TestCase
         self::assertSame([], $ok['error']);
         self::assertSame(100, $texy->htmlOutput->baseIndent);
 
-        // Nad MaxIndent Texy už odsazení neroste a klientská hodnota
-        // by na endpointu znamenala alokaci obřího řetězce tabulátorů.
+        // Above MaxIndent, Texy's indentation no longer grows, and the client
+        // value would mean allocating a huge string of tabs at the endpoint.
         $tooBig = Config::apply($texy, ['htmlOutput' => ['baseIndent' => 101]]);
         self::assertCount(1, $tooBig['error']);
         self::assertSame(
@@ -615,8 +615,8 @@ final class ConfigTest extends TestCase
         self::assertSame([], $ok['error']);
         self::assertSame($maxSafe, $texy->htmlOutput->lineWrap);
 
-        // Nad bezpečným celým číslem JS hodnotu přesně nereprezentuje;
-        // PHP a JS musí přijímat stejnou množinu čísel.
+        // Above the safe integer, JS does not represent the value exactly;
+        // PHP and JS must accept the same set of numbers.
         $tooBig = Config::apply($texy, ['htmlOutput' => ['lineWrap' => $maxSafe + 1]]);
         self::assertCount(1, $tooBig['error']);
         self::assertSame($maxSafe, $texy->htmlOutput->lineWrap);
@@ -626,7 +626,7 @@ final class ConfigTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        // Číslo 0 není boolean – stejně striktně jako u klienta.
+        // The number 0 is not a boolean – just as strictly as on the client.
         Config::constrain([], ['config' => ['typography' => 0]]);
     }
 
@@ -752,7 +752,7 @@ final class ConfigTest extends TestCase
 
     public function testConstrainEmptyStringFromServerMeansNoAttributes(): void
     {
-        // V Texy 4 znamená '' u tagu „žádné atributy“, ne „všechny“.
+        // In Texy 4, '' for a tag means "no attributes", not "all".
         $result = Config::constrain(
             ['htmlPolicy' => ['allowedTags' => ['a' => ['href', 'onclick']]]],
             ['htmlPolicy' => ['allowedTags' => ['a' => '']]],
@@ -783,7 +783,7 @@ final class ConfigTest extends TestCase
 
     public function testConstrainDoesNotWidenClientWithoutAttributes(): void
     {
-        // Klient nechce u tagu žádné atributy, server by jich dovolil víc.
+        // The client wants no attributes on the tag; the server would allow more.
         $result = Config::constrain(
             ['htmlPolicy' => ['allowedTags' => ['a' => false]]],
             ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
@@ -1032,8 +1032,8 @@ final class ConfigTest extends TestCase
             ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
         );
 
-        // Texy ani HTML nerozlišují velikost písmen u tagů; zápis klienta
-        // zůstane a nevznikne zbytečné varování.
+        // Neither Texy nor HTML distinguishes tag case; the client's spelling
+        // stays and no unnecessary warning arises.
         self::assertSame(
             ['htmlPolicy' => ['allowedTags' => ['A' => ['href']]]],
             $result['config'],
@@ -1085,7 +1085,7 @@ final class ConfigTest extends TestCase
 
     public function testConstrainDuplicateTagKeysFollowTexyRule(): void
     {
-        // Texy bere klíč zapsaný přesně malými písmeny přednostně: 'a'.
+        // Texy preferentially takes the key written in exact lowercase: 'a'.
         $result = Config::constrain(
             ['htmlPolicy' => ['allowedTags' => ['A' => ['onclick'], 'a' => ['href']]]],
             ['htmlPolicy' => ['allowedTags' => ['a' => ['href']]]],
@@ -1111,9 +1111,9 @@ final class ConfigTest extends TestCase
     }
 
     /**
-     * Vlastní syntaxe hostitele, která v klientské konfiguraci není,
-     * musí po apply() zůstat zakázaná: chybějící klíč Texy bere jako
-     * povolenou syntaxi, takže se klíče instance nesmí zahodit.
+     * The host's custom syntax that is not in the client configuration
+     * must remain disabled after apply(): Texy treats a missing key as
+     * allowed syntax, so the instance keys must not be discarded.
      */
     public function testApplyKeepsCustomSyntaxesDisabled(): void
     {
@@ -1137,8 +1137,8 @@ final class ConfigTest extends TestCase
     }
 
     /**
-     * Strop má stejný tvar jako konfigurace instance, takže přijímá
-     * i nativní tvary Texy: seznamový prvek a globální klíč '*'.
+     * The ceiling has the same shape as the instance configuration, so it
+     * also accepts Texy's native shapes: a list element and the global '*' key.
      */
     public function testConstrainAcceptsNativeAllowedTagsCap(): void
     {
@@ -1165,8 +1165,8 @@ final class ConfigTest extends TestCase
     }
 
     /**
-     * Platné htmlPolicy:{} nesmí strop převést na prázdné pole [],
-     * které apply() odmítá; bez skutečného omezení se nezapisuje zpět.
+     * A valid htmlPolicy:{} must not turn the ceiling into an empty array [],
+     * which apply() rejects; without a real restriction it is not written back.
      */
     public function testEmptyHtmlPolicyWithDefaultCapIsAccepted(): void
     {

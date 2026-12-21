@@ -32,8 +32,8 @@ describe('button-registry', () => {
     const ids = available.map((b) => b.id);
     expect(ids).toContain('bold');
     expect(ids).toContain('italic');
-    expect(ids).not.toContain('inserted'); // phrase/ins není povoleno
-    expect(ids).not.toContain('span'); // phrase/span není povoleno
+    expect(ids).not.toContain('inserted'); // phrase/ins is not allowed
+    expect(ids).not.toContain('span'); // phrase/span is not allowed
   });
 
   it('seznamy vyžadují základní list i konkrétní typ', () => {
@@ -71,7 +71,7 @@ describe('button-registry', () => {
   it('getAvailableButtons s enabledOnly=false vrátí i vypnutá', () => {
     const available = getAvailableButtons(['blocks', 'block/html'], false);
     const ids = available.map((b) => b.id);
-    expect(ids).toContain('block-html'); // enabled: false, ale syntaxe povolená
+    expect(ids).toContain('block-html'); // enabled: false, but the syntax is allowed
   });
 
   it('layout odkazuje jen na existující tlačítka', () => {

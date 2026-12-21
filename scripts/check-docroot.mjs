@@ -2,12 +2,12 @@ import { lstat, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 /**
- * Kontrola veřejného docrootu `public/`.
+ * Check of the public docroot `public/`.
  *
- * Veřejné soubory Texyly vznikají příkazem `php bin/texyla publish` jen
- * v adresáři `public/texyla/`. Tato kontrola hlídá, aby v docrootu nezůstalo
- * nic ze starého uspořádání (`public/index.php`, `public/endpoint.php`,
- * `public/assets/`) a aby tam nebylo žádné jiné PHP než demo a endpoint.
+ * Texyla's public files are created by the `php bin/texyla publish` command only
+ * in the `public/texyla/` directory. This check makes sure nothing from the old
+ * layout (`public/index.php`, `public/endpoint.php`, `public/assets/`) remains
+ * in the docroot and that there is no PHP there other than the demo and endpoint.
  */
 
 const ALLOWED_PHP = new Set(['texyla/index.php', 'texyla/texyla-endpoint.php']);

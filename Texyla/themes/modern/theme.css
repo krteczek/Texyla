@@ -1,9 +1,9 @@
 /**
  * Texyla Modern
  *
- * Moderní téma s ikonami Tabler Icons (MIT); tlačítka bez ikony
- * kreslí znaky z toolbar.json. Respektuje světlý i tmavý
- * režim podle nastavení systému.
+ * Modern theme with Tabler Icons (MIT); buttons without an icon
+ * draw characters from toolbar.json. Respects both light and dark
+ * mode according to the system setting.
  */
 
 .texyla-theme-modern {
@@ -131,7 +131,7 @@
     padding: 0 8px;
 }
 
-/* Ikony Tabler Icons; znaky jako záloha */
+/* Tabler Icons; characters as fallback */
 
 .texyla-theme-modern .texyla-toolbar__icon {
     display: block;
@@ -157,7 +157,7 @@
     letter-spacing: -0.5px;
 }
 
-/* Oddělovač skupin */
+/* Group separator */
 
 .texyla-theme-modern .texyla-toolbar__separator {
     width: 1px;
@@ -195,7 +195,7 @@
 }
 
 /* =========================================================
-   Náhled
+   Preview
    ========================================================= */
 
 .texyla-theme-modern .texyla-byte-counter {
@@ -261,7 +261,7 @@
     font-style: italic;
 }
 
-/* Zdrojové HTML náhledu */
+/* Preview source HTML */
 
 .texyla-theme-modern .texyla-preview-source-details {
     margin-top: 10px;
@@ -290,7 +290,7 @@
 }
 
 /* =========================================================
-   Chyby a upozornění
+   Errors and warnings
    ========================================================= */
 
 .texyla-theme-modern .texyla-error {
@@ -325,7 +325,7 @@
 }
 
 /* =========================================================
-   Skrytí prvků
+   Hiding elements
    ========================================================= */
 
 .texyla-theme-modern [hidden] {
@@ -333,7 +333,7 @@
 }
 
 /* =========================================================
-   Dialogy
+   Dialogs
    ========================================================= */
 
 .texyla-theme-modern .texyla-dialog-overlay {
@@ -440,7 +440,7 @@
 }
 
 /* =========================================================
-   Menu v toolbaru
+   Toolbar menu
    ========================================================= */
 
 .texyla-theme-modern .texyla-toolbar__submenu,
@@ -535,7 +535,7 @@
 }
 
 /* =========================================================
-   Stavové prvky (chyby, o aplikaci)
+   Status elements (errors, about)
    ========================================================= */
 
 .texyla-theme-modern .texyla-toolbar__system {
@@ -581,7 +581,7 @@
 }
 
 /* =========================================================
-   Obsah dialogů: o aplikaci a seznam chyb
+   Dialog contents: about and error list
    ========================================================= */
 
 .texyla-theme-modern .texyla-about__head {
@@ -691,7 +691,7 @@
     margin: 10px 0 0;
 }
 
-/* Vlajka v tlačítku jazyka – jemný rámeček, aby bílá část nezanikla. */
+/* Flag in the language button – a subtle border so the white part does not blend in. */
 .texyla-theme-modern .texyla-toolbar__flag {
     width: 16px;
     height: 11px;

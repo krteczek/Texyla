@@ -3,9 +3,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * `php bin/texyla publish` publikuje jen ikony, na které odkazuje toolbar.json,
- * a ikony z `Texyla/config/required-icons.json`. Tento test hlídá, aby
- * v seznamu povinných ikon nechyběla žádná, na kterou odkazuje přímo kód editoru.
+ * `php bin/texyla publish` publishes only the icons referenced by toolbar.json
+ * and the icons from `Texyla/config/required-icons.json`. This test guards
+ * that the required-icon list misses no icon the editor code references directly.
  */
 
 const ROOT = process.cwd();
@@ -33,7 +33,7 @@ describe('povinné ikony pro publikaci', () => {
     for (const file of sources) {
       const text = readFileSync(join(ROOT, 'Texyla', 'Js', file), 'utf8');
 
-      // Pevné cesty typu 'icons-svg/Error.svg' (šablony se `${}` se řeší níže).
+      // Fixed paths like 'icons-svg/Error.svg' (templates with `${}` are handled below).
       for (const match of text.matchAll(
         /['"`](icons(?:-svg)?\/[^'"`$]+\.(?:svg|png))['"`]/g
       )) {

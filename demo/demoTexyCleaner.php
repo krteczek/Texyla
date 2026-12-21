@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /**
- * "Vše zakázáno" – výchozí stav pro demo.
- * Config::apply() samo nastaví všechny syntaxe na false
- * a htmlPolicy na false, takže stačí prázdné pole.
+ * "Everything disabled" – the default state for the demo.
+ * Config::apply() itself sets all syntaxes to false
+ * and htmlPolicy to false, so an empty array is enough.
  *
- * Tento soubor existuje, aby ukázal, že demo začíná od nuly.
+ * This file exists to show that the demo starts from scratch.
  */
 return [
     'allowedSyntax' => [],

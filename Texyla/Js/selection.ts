@@ -1,9 +1,9 @@
 /**
- * Práce s výběrem textu a kurzorem v textarea.
+ * Working with the text selection and cursor in the textarea.
  *
- * Všechny metody pracují s aktuálním výběrem v dané textarea.
- * Pokud textarea není zaměřená, metody vrátí prázdný výběr nebo
- * vloží text na konec (podle kontextu).
+ * All methods work with the current selection in the given textarea.
+ * If the textarea is not focused, the methods return an empty selection or
+ * insert the text at the end (depending on context).
  */
 
 export interface SelectionRange {
@@ -14,19 +14,19 @@ export interface SelectionRange {
 }
 
 /**
- * Může uživatel textarea upravovat?
+ * Can the user edit the textarea?
  *
- * Readonly ani disabled textarea se přes toolbar upravovat nesmí.
- * `:disabled` (na rozdíl od vlastnosti `disabled`) postihuje i
- * deaktivaci přes předka `<fieldset disabled>`, včetně výjimky pro
- * potomky prvního `<legend>`.
+ * Neither a readonly nor a disabled textarea may be edited via the toolbar.
+ * `:disabled` (unlike the `disabled` property) also covers
+ * disabling via an ancestor `<fieldset disabled>`, including the exception for
+ * descendants of the first `<legend>`.
  */
 export function isTextareaEditable(textarea: HTMLTextAreaElement): boolean {
   return !textarea.readOnly && !textarea.matches(':disabled');
 }
 
 /**
- * Vrátí aktuální výběr v textarea.
+ * Returns the current selection in the textarea.
  */
 export function getSelection(textarea: HTMLTextAreaElement): SelectionRange {
   const start = textarea.selectionStart ?? 0;
@@ -40,23 +40,23 @@ export function getSelection(textarea: HTMLTextAreaElement): SelectionRange {
 }
 
 /**
- * Nahradí rozsah textu novým textem tak, aby změna šla vrátit
- * přes nativní undo historii a hostitelská aplikace o ní věděla.
+ * Replaces a range of text with new text so that the change can be undone
+ * via the native undo history and the host application knows about it.
  *
- * `document.execCommand('insertText')` je sice deprecated, ale je to
- * jediný způsob, jak programovou úpravu textarey dostat do undo
- * historie prohlížeče; zároveň sám vysílá událost `input`.
- * Když není k dispozici nebo selže, náhrada proběhne přes
- * `setRangeText` a událost `input` se vyšle ručně — právě jednou.
+ * `document.execCommand('insertText')` is deprecated, but it is the
+ * only way to get a programmatic textarea edit into the browser's undo
+ * history; it also fires the `input` event itself.
+ * When it is unavailable or fails, the replacement happens via
+ * `setRangeText` and the `input` event is fired manually — exactly once.
  *
- * Readonly/disabled textarea se neupravuje vůbec: execCommand na ní
- * selže a fallback by zákaz obešel. `maxlength` se respektuje
- * oříznutím vkládaného textu, stejně jako při nativním psaní či
- * vkládání ze schránky (a stejně, jako by text ořízl execCommand) –
- * chování tak nezávisí na tom, která cesta zrovna proběhne.
+ * A readonly/disabled textarea is not edited at all: execCommand fails on it
+ * and the fallback would bypass the ban. `maxlength` is respected by
+ * truncating the inserted text, just as with native typing or
+ * pasting from the clipboard (and just as execCommand would truncate the text) –
+ * so the behavior does not depend on which path happens to run.
  *
- * Vrací délku skutečně vloženého textu (po případném oříznutí),
- * aby volající mohl správně umístit kurzor či výběr.
+ * Returns the length of the text actually inserted (after any truncation)
+ * so the caller can place the cursor or selection correctly.
  */
 export function replaceRange(
   textarea: HTMLTextAreaElement,
@@ -71,15 +71,15 @@ export function replaceRange(
   const effectiveText = truncateToMaxLength(textarea, start, end, text);
 
   if (effectiveText === '' && text !== '' && start === end) {
-    // Na limitu maxlength není co vložit; nativní psaní v tom stavu
-    // také nic nevloží a nevyšle input.
+    // At the maxlength limit there is nothing to insert; native typing in that
+    // state also inserts nothing and fires no input.
     return 0;
   }
 
   const lengthBefore = textarea.value.length;
 
-  // Fokus může být po dialogu jinde; execCommand pracuje
-  // s zaměřeným prvkem a jeho výběrem.
+  // Focus may be elsewhere after a dialog; execCommand works with the
+  // focused element and its selection.
   textarea.focus();
   textarea.selectionStart = start;
   textarea.selectionEnd = end;
@@ -133,9 +133,9 @@ export function replaceRange(
 }
 
 /**
- * Ořízne vkládaný text tak, aby výsledná hodnota nepřekročila
- * maxlength. Nahrazovaný rozsah místo uvolňuje, takže se počítá
- * s délkou hodnoty po jeho odstranění.
+ * Truncates the inserted text so that the resulting value does not exceed
+ * maxlength. The replaced range frees up space, so the calculation uses
+ * the value length after its removal.
  */
 function truncateToMaxLength(
   textarea: HTMLTextAreaElement,
@@ -161,7 +161,7 @@ function truncateToMaxLength(
 
   let truncated = text.slice(0, room);
 
-  // maxlength počítá jednotky UTF-16; řez nesmí rozdělit surrogate pár.
+  // maxlength counts UTF-16 units; the cut must not split a surrogate pair.
   const lastUnit = truncated.charCodeAt(truncated.length - 1);
 
   if (lastUnit >= 0xd800 && lastUnit <= 0xdbff) {
@@ -172,8 +172,8 @@ function truncateToMaxLength(
 }
 
 /**
- * Nahradí výběr (nebo vloží na pozici kurzoru) novým textem.
- * Po vložení nastaví kurzor za vložený text.
+ * Replaces the selection (or inserts at the cursor position) with new text.
+ * After insertion, places the cursor after the inserted text.
  */
 export function replaceSelection(
   textarea: HTMLTextAreaElement,
@@ -195,13 +195,13 @@ export function replaceSelection(
 }
 
 /**
- * Obalí výběr (nebo vloží zástupný text) předponou a příponou.
+ * Wraps the selection (or inserts placeholder text) with a prefix and suffix.
  *
- * Pokud je výběr prázdný, vloží `before + placeholder + after`
- * a označí placeholder, aby ho uživatel mohl přepsat.
+ * If the selection is empty, inserts `before + placeholder + after`
+ * and selects the placeholder so the user can overwrite it.
  *
- * Pokud výběr není prázdný, obalí ho `before + výběr + after`
- * a ponechá výběr na původním textu (bez before/after).
+ * If the selection is not empty, wraps it as `before + selection + after`
+ * and keeps the selection on the original text (without before/after).
  */
 export function wrapSelection(
   textarea: HTMLTextAreaElement,
@@ -218,9 +218,9 @@ export function wrapSelection(
   const selected = textarea.value.substring(start, end);
 
   if (selected.length === 0) {
-    // Prázdný výběr — vložíme before + placeholder + after
-    // a označíme placeholder, aby ho uživatel mohl přepsat.
-    // Při oříznutí maxlength se výběr drží uvnitř vloženého textu.
+    // Empty selection — insert before + placeholder + after
+    // and select the placeholder so the user can overwrite it.
+    // With maxlength truncation, the selection stays inside the inserted text.
     const inserted = before + placeholder + after;
     const insertedLength = replaceRange(textarea, start, end, inserted);
 
@@ -238,13 +238,13 @@ export function wrapSelection(
     return;
   }
 
-  // Ne-prázdný výběr — obalíme ho before + výběr + after
-  // a ponecháme výběr na původním textu.
+  // Non-empty selection — wrap it as before + selection + after
+  // and keep the selection on the original text.
   const wrapped = before + selected + after;
   const insertedLength = replaceRange(textarea, start, end, wrapped);
 
-  // Výběr zůstane na původním textu (bez before/after), při oříznutí
-  // maxlength uvnitř skutečně vloženého textu.
+  // The selection stays on the original text (without before/after); with
+  // maxlength truncation, inside the text actually inserted.
   const selectionStart = Math.min(
     start + before.length,
     start + insertedLength,
@@ -258,9 +258,9 @@ export function wrapSelection(
 }
 
 /**
- * Vloží text na pozici kurzoru (nebo nahradí výběr).
- * Pokud je `cursorOffset` zadán, nastaví kurzor na tuto pozici
- * relativně vůči začátku vloženého textu.
+ * Inserts text at the cursor position (or replaces the selection).
+ * If `cursorOffset` is given, places the cursor at that position
+ * relative to the start of the inserted text.
  */
 export function insertAtCursor(
   textarea: HTMLTextAreaElement,
@@ -284,14 +284,14 @@ export function insertAtCursor(
 }
 
 /**
- * Vrátí aktuální pozici kurzoru.
+ * Returns the current cursor position.
  */
 export function getCursorPosition(textarea: HTMLTextAreaElement): number {
   return textarea.selectionStart ?? 0;
 }
 
 /**
- * Nastaví pozici kurzoru.
+ * Sets the cursor position.
  */
 export function setCursorPosition(
   textarea: HTMLTextAreaElement,

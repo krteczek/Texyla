@@ -7,18 +7,19 @@ namespace Texyla;
 use Texy\Texy;
 
 /**
- * Připravuje HTML atributy pro textarea.
+ * Prepares HTML attributes for the textarea.
  */
 final class Editor
 {
     /**
-     * Vrátí mapu HTML atribut → hodnota.
+     * Returns a map of HTML attribute → value.
      *
-     * Všechny hodnoty jsou escapované pro HTML atributový kontext.
+     * All values are escaped for the HTML attribute context.
      *
-     * @param array<string, mixed>|null $toolbar volitelná mapa z publikovaného toolbar.json
-     * @param int|null $maxBytes velikost databázového pole v bajtech pro počítadlo
-     *     v editoru; null počítadlo nezobrazí
+     * @param array<string, mixed>|null $toolbar optional map from the published
+     *     toolbar.json
+     * @param int|null $maxBytes database field size in bytes for the counter
+     *     in the editor; null hides the counter
      *
      * @return array<string, string>
      */
@@ -43,20 +44,20 @@ final class Editor
             'data-assets-base' => $this->escapeAttribute($assetsBaseUrl),
         ];
 
-        // Volitelná mapa toolbaru z publikovaného toolbar.json.
+        // Optional toolbar map from the published toolbar.json.
         if ($toolbar !== null) {
             $attributes['data-texyla-toolbar'] = $this->escapeAttribute(
                 $this->encodeToolbar($toolbar),
             );
         }
 
-        // Verze assetů brání prohlížeči použít zastaralé téma z cache.
+        // The asset version prevents the browser from using a stale cached theme.
         if ($assetsVersion !== null && $assetsVersion !== '') {
             $attributes['data-assets-version'] = $this->escapeAttribute($assetsVersion);
         }
 
-        // Jazyk rozhraní editoru. Nesouvisí s typografickým Texy `locale`.
-        // Bez atributu použije JS výchozí jazyk knihovny.
+        // Editor interface language. Unrelated to Texy's typographic `locale`.
+        // Without the attribute, the JS uses the library's default language.
         if ($language !== null && trim($language) !== '') {
             $attributes['data-lang'] = $this->escapeAttribute($this->normalizeLanguage($language));
         }
@@ -65,8 +66,8 @@ final class Editor
             $attributes['data-lang-switch'] = '1';
         }
 
-        // Velikost databázového pole pro počítadlo bajtů v editoru.
-        // Čistě klientská informace, endpoint ji nepotřebuje.
+        // Database field size for the byte counter in the editor.
+        // Purely client-side information; the endpoint does not need it.
         if ($maxBytes !== null) {
             if ($maxBytes < 1) {
                 throw new \InvalidArgumentException(

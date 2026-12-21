@@ -5,9 +5,9 @@ import * as esbuild from 'esbuild';
 const watch = process.argv.includes('--watch');
 
 /**
- * Veřejné soubory (JS, motivy, endpoint) do `public/texyla/` nekopíruje build,
- * ale příkaz `php bin/texyla publish` – stejný, který používají klienti.
- * Ve vývojovém režimu (`--watch`) se spustí po každém sestavení.
+ * Public files (JS, themes, endpoint) are not copied into `public/texyla/`
+ * by the build, but by the `php bin/texyla publish` command – the same one
+ * clients use. In development mode (`--watch`) it runs after every build.
  */
 function publishDemo() {
   return new Promise((resolve) => {
@@ -26,10 +26,10 @@ function publishDemo() {
 }
 
 /**
- * Source mapa vkládá zdroje doslova (`sourcesContent`), takže by se do ní
- * dostaly konce řádků z pracovního stromu – na Windows CRLF, na CI LF.
- * Stejný commit by pak vyrobil jinou mapu a CI by hlásilo rozdíl.
- * Plugin proto soubory načítá sám a esbuildu je předá s LF.
+ * The source map embeds sources verbatim (`sourcesContent`), so the line endings
+ * from the working tree would end up in it – CRLF on Windows, LF on CI. The same
+ * commit would then produce a different map and CI would report a difference. The
+ * plugin therefore loads the files itself and passes them to esbuild with LF.
  */
 const normalizeLineEndings = {
   name: 'normalize-line-endings',
@@ -46,17 +46,17 @@ const options = {
   entryPoints: ['Texyla/Js/index.ts'],
   bundle: true,
   format: 'iife',
-  // Bez globalName: IIFE se jen spustí a nezanechá žádnou globální
-  // proměnnou. Jediným globálem knihovny je window.Texyla.
+  // Without globalName: the IIFE only runs and leaves no global
+  // variable behind. The library's only global is window.Texyla.
   outfile: 'Texyla/Js/texyla.js',
   target: 'es2020',
   sourcemap: true,
   plugins: [normalizeLineEndings],
   minify: false,
   banner: {
-    // Statický banner – build musí být reprodukovatelný, aby CI poznalo
-    // rozdíl mezi zdroji a commitnutým balíčkem.
-    js: '/* Texyla – generováno z Texyla/Js/*.ts, neupravujte ručně. */'
+    // Static banner – the build must be reproducible so that CI can
+    // detect a difference between the sources and the committed bundle.
+    js: '/* Texyla – generated from Texyla/Js/*.ts, do not edit manually. */'
   }
 };
 

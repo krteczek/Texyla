@@ -141,8 +141,8 @@ final class PublishCommandTest extends PublishTestCase
 
     public function testCheckAndPublishFailWithDirectoryWhereFileBelongs(): void
     {
-        // Adresář na místě texyla.js: --check nesmí hlásit „would
-        // create“ (exit 1), ale chybu (exit 2), stejně jako publikace.
+        // A directory in place of texyla.js: --check must not report "would
+        // create" (exit 1), but an error (exit 2), just like publishing.
         mkdir($this->project . '/public/texyla/texyla.js', 0775, true);
 
         self::assertSame(2, $this->runCommand(['publish', '--check']));

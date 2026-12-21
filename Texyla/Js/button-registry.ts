@@ -1,7 +1,7 @@
 import toolbarMap from '../config/toolbar.json';
 import translations from '../config/translations.json';
 
-/** Co tlačítko vloží do textu (u typu wrap/insert, nebo šablona dialogu). */
+/** What the button inserts into the text (for wrap/insert, or a dialog template). */
 export interface InsertDefinition {
   before?: string;
   after?: string;
@@ -9,13 +9,13 @@ export interface InsertDefinition {
   template?: string;
 }
 
-/** Volba ve výběrovém poli dialogu. */
+/** An option in a dialog select field. */
 export interface DialogFieldOption {
   value: string;
   labelKey: string;
 }
 
-/** Jedno pole dialogu. */
+/** A single dialog field. */
 export interface DialogFieldDefinition {
   name: string;
   type: 'text' | 'url' | 'textarea' | 'number' | 'select' | 'checkbox';
@@ -25,53 +25,53 @@ export interface DialogFieldDefinition {
   options?: DialogFieldOption[];
 }
 
-/** Definice dialogu jednoho tlačítka. */
+/** Dialog definition for a single button. */
 export interface DialogDefinition {
   id: string;
   fields: DialogFieldDefinition[];
 }
 
-/** Definice tlačítka. */
+/** Button definition. */
 export interface ButtonDefinition {
   id: string;
   labelKey: string;
   titleKey: string;
   icon: string | null;
-  /** Výchozí znak tlačítka, nezávislý na tématu. Chybí/null = textový label. */
+  /** Default button glyph, independent of the theme. Missing/null = text label. */
   glyph?: string | null;
   type: 'wrap' | 'insert' | 'dialog';
   syntax?: string[];
   syntaxAny?: string[];
   enabled: boolean;
-  /** Vložit jako samostatný blok (nadpisy, tabulka, /-- bloky). */
+  /** Insert as a standalone block (headings, table, /-- blocks). */
   block?: boolean;
   /**
-   * Pořadí nadpisového tlačítka 1–4. Skutečná úroveň se počítá
-   * z config.headingTop: slot 1 = headingTop, slot 4 = headingTop + 3.
+   * Heading button slot 1–4. The actual level is computed
+   * from config.headingTop: slot 1 = headingTop, slot 4 = headingTop + 3.
    */
   headingSlot?: number;
   insert?: InsertDefinition;
   dialog?: DialogDefinition;
 }
 
-/** Položka layoutu: odkaz na tlačítko. */
+/** Layout item: a reference to a button. */
 export interface ToolbarButtonItem {
   type: 'button';
   id: string;
 }
 
-/** Položka layoutu: oddělovač. */
+/** Layout item: a separator. */
 export interface ToolbarSeparatorItem {
   type: 'separator';
 }
 
-/** Položka layoutu: popisek sekce. */
+/** Layout item: a section label. */
 export interface ToolbarLabelItem {
   type: 'label';
   labelKey: string;
 }
 
-/** Položka layoutu: podnabídka. */
+/** Layout item: a submenu. */
 export interface ToolbarSubmenuItem {
   type: 'submenu';
   labelKey: string;
@@ -84,21 +84,21 @@ export type ToolbarLayoutItem =
   | ToolbarLabelItem
   | ToolbarSubmenuItem;
 
-/** Celá mapa toolbaru: definice tlačítek + jejich uspořádání. */
+/** The whole toolbar map: button definitions + their arrangement. */
 export interface ToolbarMap {
   buttons: ButtonDefinition[];
   layout: ToolbarLayoutItem[];
 }
 
-/** Překlady pro jeden jazyk. */
+/** Translations for one language. */
 export type Translations = Record<string, string>;
 
 let cachedMap: ToolbarMap | null = null;
 
 /**
- * Vrátí mapu toolbaru. Bez argumentu použije mapu zabudovanou v balíčku.
- * Argumentem lze předat mapu z `data-texyla-toolbar` (publikovaný
- * `toolbar.json`), která se nejdřív zvaliduje.
+ * Returns the toolbar map. Without an argument, uses the map built into the package.
+ * A map from `data-texyla-toolbar` (the published `toolbar.json`) can be
+ * passed as an argument; it is validated first.
  */
 export function getToolbarMap(override?: unknown): ToolbarMap {
   if (override !== undefined && override !== null) {
@@ -121,22 +121,22 @@ export function getLayout(override?: unknown): ToolbarLayoutItem[] {
 }
 
 /**
- * Vrátí překlady pro daný jazyk.
- * Pokud jazyk není dostupný, vrátí prázdný objekt.
+ * Returns the translations for the given language.
+ * If the language is not available, returns an empty object.
  */
 /**
- * Výchozí jazyk rozhraní editoru. Je to jiná věc než `config.locale`
- * (to je typografické nastavení Texy, ne jazyk tlačítek a hlášek).
+ * Default editor interface language. This is different from `config.locale`
+ * (that is Texy's typographic setting, not the language of buttons and messages).
  */
 export const DEFAULT_LANGUAGE = 'cs';
 
-/** Jazyky, pro které existují překlady. */
+/** Languages for which translations exist. */
 export function getAvailableLanguages(): string[] {
   return Object.keys(translations);
 }
 
 /**
- * Vybere jazyk rozhraní. Neznámý nebo chybějící jazyk nahradí výchozím.
+ * Selects the interface language. An unknown or missing language is replaced by the default.
  */
 export function resolveLanguage(requested: string | null | undefined): string {
   if (typeof requested === 'string') {
@@ -156,12 +156,12 @@ export function getTranslations(language: string): Translations {
 }
 
 /**
- * Přeloží zprávu podle jejího kódu.
+ * Translates a message by its code.
  *
- * Hledá se `message.<KÓD>.<reason>` (když `params.reason` existuje)
- * a potom `message.<KÓD>`. V překladu se `{název}` nahradí hodnotou z `params`.
- * Chybí-li překlad nebo některý parametr, vrátí se původní text (například
- * anglický ze serveru), takže uživatel nikdy neuvidí nevyplněný zástupný znak.
+ * Looks up `message.<CODE>.<reason>` (when `params.reason` exists)
+ * and then `message.<CODE>`. In the translation, `{name}` is replaced by the value from `params`.
+ * If the translation or a parameter is missing, the original text is returned (for example
+ * the English one from the server), so the user never sees an unfilled placeholder.
  */
 export function localizeMessage(
   language: string,
@@ -195,7 +195,7 @@ export function localizeMessage(
   return unresolved ? fallback : text;
 }
 
-/** Je tlačítko dostupné pro danou sadu syntaxí? */
+/** Is the button available for the given set of syntaxes? */
 export function isButtonAvailable(
   button: ButtonDefinition,
   allowedSyntax: string[],
@@ -211,12 +211,12 @@ export function isButtonAvailable(
     return button.syntaxAny.some((s) => allowedSyntax.includes(s));
   }
 
-  // Tlačítko bez syntaxe (např. horizontální čára) — vždy dostupné.
+  // A button without syntax (e.g. a horizontal rule) — always available.
   return true;
 }
 
 /**
- * Vrátí tlačítka, která jsou enabled a jejichž syntaxe je povolená.
+ * Returns the buttons that are enabled and whose syntax is allowed.
  */
 export function getAvailableButtons(
   allowedSyntax: string[],
@@ -228,7 +228,7 @@ export function getAvailableButtons(
   );
 }
 
-// ── Validace ──────────────────────────────────────────────────
+// ── Validation ────────────────────────────────────────────────
 
 function validateToolbarMap(value: unknown): ToolbarMap {
   if (!isObject(value)) {

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 /**
- * Testy počítadla bajtů (data-texyla-max-bytes).
+ * Tests for the byte counter (data-texyla-max-bytes).
  */
 
 let dom: JSDOM;
@@ -103,7 +103,7 @@ describe('počítadlo bajtů', () => {
 
   it('počítá skutečné UTF-8 bajty a zbývající místo', async () => {
     const Texyla = await loadLibrary();
-    // á = 2 B, čínský znak = 3 B, emoji = 4 B, a = 1 B → celkem 10 B.
+    // á = 2 B, a Chinese character = 3 B, an emoji = 4 B, a = 1 B → 10 B in total.
     Texyla.init(makeTextarea('100', 'á漢🙂a'));
 
     const el = counter();
@@ -115,7 +115,7 @@ describe('počítadlo bajtů', () => {
 
   it('kombinované znaky počítá po bajtech, ne po grafémech', async () => {
     const Texyla = await loadLibrary();
-    // e (1 B) + U+0301 kombinující čárka (2 B) = 3 B, jeden grafém.
+    // e (1 B) + U+0301 combining acute accent (2 B) = 3 B, one grapheme.
     Texyla.init(makeTextarea('100', 'e\u0301'));
 
     const el = counter();

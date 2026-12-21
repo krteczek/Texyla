@@ -15,9 +15,9 @@ import type { DialogManager } from './dialog.js';
 import type { TexylaConfigPayload } from './types.js';
 
 /**
- * Sestaví toolbar z dostupných tlačítek podle uspořádaného layoutu.
+ * Builds the toolbar from the available buttons according to the arranged layout.
  *
- * Třídy odpovídají kontraktu témat (viz Texyla/themes):
+ * The classes match the theme contract (see Texyla/themes):
  * .texyla-toolbar, .texyla-toolbar__btn, .texyla-toolbar__icon,
  * .texyla-toolbar__glyph, .texyla-toolbar__separator,
  * .texyla-toolbar__label, .texyla-toolbar__submenu,
@@ -26,13 +26,13 @@ import type { TexylaConfigPayload } from './types.js';
  */
 
 export interface ToolbarElements {
-  /** Kořenový element toolbaru. */
+  /** Root element of the toolbar. */
   element: HTMLElement;
-  /** Prázdný kontejner vpravo pro stavové prvky (chyby, o aplikaci). */
+  /** Empty container on the right for status elements (errors, about). */
   system: HTMLElement;
   /**
-   * Zavře otevřená menu a odpojí sledování stavu textarey
-   * (volá se při destroy).
+   * Closes open menus and detaches the textarea state watching
+   * (called on destroy).
    */
   closeMenus: () => void;
 }
@@ -43,7 +43,7 @@ interface ToolbarContext {
   iconUrl: (icon: string) => string;
   dialogs: DialogManager;
   onError: (code: string, message: string) => void;
-  /** Úroveň nejvyššího nadpisu z config.headingTop (1–6). */
+  /** Level of the top heading from config.headingTop (1–6). */
   headingTop: number;
 }
 
@@ -142,14 +142,14 @@ export function buildToolbar(
 
   container.appendChild(toolbar);
 
-  // Akční tlačítka (včetně spouštěčů a položek podnabídek) se pro
-  // readonly/disabled textareu deaktivují, aby bylo vidět, že editace
-  // není možná; samotnou úpravu navíc hlídá guard v executeAction.
-  // Stavové prvky v system (chyby, o aplikaci, jazyk) se přidávají až
-  // po návratu odsud a zůstávají aktivní. Hostitel může readonly/
-  // disabled přepnout i později, proto se stav sleduje – jinak by po
-  // odemčení textarey zůstal toolbar mrtvý. Sledují se i předci
-  // <fieldset>, přes které jde textarea deaktivovat nepřímo.
+  // Action buttons (including submenu triggers and items) are disabled for a
+  // readonly/disabled textarea so it is visible that editing is not possible;
+  // the edit itself is additionally guarded in executeAction. The status
+  // elements in system (errors, about, language) are added only after
+  // returning from here and stay active. The host can toggle readonly/
+  // disabled later too, so the state is watched – otherwise the toolbar
+  // would stay dead after the textarea is unlocked. Ancestor <fieldset>
+  // elements, through which the textarea can be disabled indirectly, are watched too.
   const actionButtons = Array.from(
     toolbar.querySelectorAll<HTMLButtonElement>(
       '[data-button-id], [data-submenu]',
@@ -205,10 +205,10 @@ export function buildToolbar(
 }
 
 /**
- * Převede layout na viditelné položky:
- * - vyfiltruje nedostupná tlačítka a prázdné podnabídky,
- * - odstraní popisky bez obsahu,
- * - znormalizuje oddělovače (žádný na začátku/konci, žádné dva za sebou).
+ * Converts the layout into visible items:
+ * - filters out unavailable buttons and empty submenus,
+ * - removes labels without content,
+ * - normalizes separators (none at the start/end, no two in a row).
  */
 function buildVisibleItems(
   map: ToolbarMap,
@@ -256,7 +256,7 @@ function buildVisibleItems(
     }
   }
 
-  // Popisek má smysl jen tehdy, když za ním do dalšího popisku něco je.
+  // A label only makes sense if there is something after it up to the next label.
   const withLabels = raw.filter((item, index) => {
     if (item.type !== 'label') return true;
 
@@ -313,7 +313,7 @@ function buildLabel(labelKey: string, context: ToolbarContext): HTMLElement {
   return label;
 }
 
-/** Vytvoří šipku podnabídky a její panel. */
+/** Creates the submenu arrow and its panel. */
 function buildSubmenu(
   labelKey: string,
   items: ButtonDefinition[],
@@ -376,8 +376,8 @@ function buildSubmenu(
   };
 
   const open = (focusFirst: boolean): void => {
-    // Deaktivovaná spouštěč (readonly/disabled textarea) nesmí panel
-    // otevřít ani najetím myši na wrapper.
+    // A disabled trigger (readonly/disabled textarea) must not open the panel
+    // even by hovering the mouse over the wrapper.
     if (trigger.disabled) {
       return;
     }
@@ -419,7 +419,7 @@ function buildSubmenu(
 
   trigger.addEventListener('click', (event) => {
     event.preventDefault();
-    // Klik nesmí probublat k dokumentu, jinak by ho hned zavřel.
+    // The click must not bubble to the document, otherwise it would close it at once.
     event.stopPropagation();
 
     if (panel.hidden) {
@@ -633,14 +633,14 @@ function buildButton(
     img.alt = '';
     img.className = 'texyla-toolbar__icon';
 
-    // Když téma ikonu nemá, přepne tlačítko na výchozí znak.
+    // When the theme has no icon, switch the button to the default glyph.
     img.addEventListener('error', () => {
       btn.dataset.noIcon = '1';
     });
 
     btn.appendChild(img);
   } else if (glyph !== null) {
-    // Téma, které kreslí ikony, musí u tlačítka bez ikony zobrazit znak.
+    // A theme that draws icons must show a glyph for a button without an icon.
     btn.dataset.noIcon = '1';
   }
 
@@ -652,7 +652,7 @@ function buildButton(
       span.classList.add('texyla-toolbar__glyph--wide');
     }
 
-    // Znak je dekorace; přístupný název nese aria-label tlačítka.
+    // The glyph is decoration; the accessible name is carried by the button's aria-label.
     span.setAttribute('aria-hidden', 'true');
     span.textContent = glyph;
     btn.appendChild(span);
@@ -663,7 +663,7 @@ function buildButton(
     btn.textContent = label;
   }
 
-  // Napojení na akci.
+  // Wiring up the action.
   btn.addEventListener('click', (event) => {
     event.preventDefault();
 

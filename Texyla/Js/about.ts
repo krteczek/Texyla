@@ -1,5 +1,5 @@
 /**
- * Obsah dialogu „O Texyle“.
+ * Content of the “About Texyla” dialog.
  */
 
 export interface AboutStrings {

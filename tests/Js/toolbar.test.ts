@@ -88,7 +88,7 @@ describe('toolbar', () => {
     const buttons = toolbar!.querySelectorAll('.texyla-toolbar__btn');
     expect(buttons.length).toBeGreaterThan(0);
 
-    // Bold by měl být dostupný (phrase/strong je povoleno).
+    // Bold should be available (phrase/strong is allowed).
     const boldBtn = toolbar!.querySelector('[data-button-id="bold"]');
     expect(boldBtn).not.toBeNull();
 
@@ -99,14 +99,14 @@ describe('toolbar', () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea({
       ...VALID_CONFIG,
-      allowedSyntax: [],  // nic není povoleno
+      allowedSyntax: [],  // nothing is allowed
     });
     const editor = Texyla.init(ta);
 
     const toolbar = document.querySelector('.texyla-toolbar');
     expect(toolbar).not.toBeNull();
 
-    // Stavová tlačítka (chyby, o aplikaci) nejsou akce z button-map.
+    // The status buttons (errors, about) are not actions from button-map.
     const buttons = toolbar!.querySelectorAll('.texyla-toolbar__btn[data-button-id]');
     expect(buttons.length).toBe(0);
 

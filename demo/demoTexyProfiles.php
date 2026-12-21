@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 /**
- * Testovací profily dema.
+ * Demo test profiles.
  *
- * Nejsou to výchozí profily Texy ani doporučená produkční nastavení.
- * Jsou to jen tři různá nastavení, na kterých demo ukazuje, jak se mění
- * dostupnost tlačítek a jak funguje náhled. V reálné aplikaci by
- * konfigurace pocházela z Texy instance, kterou aplikace skutečně používá.
+ * They are neither Texy's default profiles nor recommended production settings.
+ * They are just three different settings on which the demo shows how button
+ * availability changes and how the preview works. In a real application, the
+ * configuration would come from the Texy instance the application actually uses.
  *
- * htmlPolicy je u profilů záměrně širší než serverový strop
- * (texyla-security.json). Endpoint ji při náhledu zúží a vrátí varování
- * SERVER_RESTRICTED_HTML_POLICY – to je ukázka stropu, ne chyba.
+ * htmlPolicy in the profiles is deliberately broader than the server ceiling
+ * (texyla-security.json). The endpoint narrows it for the preview and returns
+ * the SERVER_RESTRICTED_HTML_POLICY warning – a ceiling demo, not an error.
  */
 return [
     'admin' => [
@@ -54,7 +54,7 @@ return [
             'image/definition' ,
         ],
         'config' => [
-            // Ukázka: admin začíná na H1, tlačítka nabídnou H1–H4.
+            // Example: admin starts at H1, the buttons offer H1–H4.
             'headingTop' => 1,
             'mergeLines' => true,
         ],
@@ -93,7 +93,7 @@ return [
             'heading/underlined' ,
         ],
         'config' => [
-            // Ukázka: forum začíná na H2, tlačítka nabídnou H2–H5.
+            // Example: forum starts at H2, the buttons offer H2–H5.
             'headingTop' => 2,
             'mergeLines' => true,
         ],
@@ -117,7 +117,7 @@ return [
             'phrase/span',
         ],
         'config' => [
-            // Ukázka: lite začíná na H3, tlačítka nabídnou H3–H6.
+            // Example: lite starts at H3, the buttons offer H3–H6.
             'headingTop' => 3,
             'mergeLines' => true,
         ],

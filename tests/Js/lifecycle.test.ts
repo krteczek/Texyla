@@ -3,7 +3,7 @@ import { JSDOM } from 'jsdom';
 import { Lifecycle } from '../../Texyla/Js/lifecycle.js';
 
 /**
- * Testy životního cyklu — idempotence init/destroy, izolace instancí.
+ * Lifecycle tests — init/destroy idempotence, instance isolation.
  */
 
 let dom: JSDOM;

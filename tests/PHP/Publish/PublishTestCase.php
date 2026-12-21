@@ -7,7 +7,7 @@ namespace Texyla\Tests\Publish;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Společný základ: dočasný „projekt“ s `vendor/` a `public/`.
+ * Shared base: a temporary "project" with `vendor/` and `public/`.
  */
 abstract class PublishTestCase extends TestCase
 {
@@ -62,8 +62,8 @@ abstract class PublishTestCase extends TestCase
             $path = $directory . '/' . $item;
 
             if (is_link($path)) {
-                // Symlink na adresář se na Windows maže přes rmdir, ne unlink
-                // (is_dir() na něm přitom vrací false).
+                // A symlink to a directory is deleted on Windows via rmdir, not unlink
+                // (is_dir() returns false on it, though).
                 if (DIRECTORY_SEPARATOR === '\\' && @rmdir($path)) {
                     continue;
                 }

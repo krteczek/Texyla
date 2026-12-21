@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
-/** Testy podnabídek v toolbaru. */
+/** Tests for toolbar submenus. */
 
 let dom: JSDOM;
 let window: Window;

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 /**
- * Testy dialogů: otevření, validace, zrušení a vložená syntaxe.
+ * Tests for dialogs: opening, validation, cancelling and inserted syntax.
  */
 
 let dom: JSDOM;
@@ -352,13 +352,13 @@ describe('dialogy', () => {
     click('link');
     expect(dialog()).not.toBeNull();
 
-    // Hostitel odstraní celý wrapper i s otevřeným dialogem
-    // a teprve potom zavolá destroy().
+    // The host removes the whole wrapper together with the open dialog
+    // and only then calls destroy().
     document.querySelector('.texyla-wrap')!.remove();
     editor.destroy();
 
-    // Posluchač na dokumentu musí být odpojený: Tab ani Escape
-    // už nesmí být pohlcovány.
+    // The listener on the document must be detached: neither Tab nor Escape
+    // may be swallowed anymore.
     for (const key of ['Tab', 'Escape']) {
       const event = new (window as any).KeyboardEvent('keydown', {
         key,

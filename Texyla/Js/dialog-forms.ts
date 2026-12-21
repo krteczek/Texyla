@@ -2,26 +2,26 @@ import type { ButtonDefinition, DialogFieldDefinition } from './button-registry.
 import type { SelectionRange } from './selection.js';
 
 /**
- * Skládání Texy syntaxe z hodnot vyplněných v dialogu.
+ * Building Texy syntax from the values filled in in a dialog.
  *
- * Většina dialogů má v toolbar.json šablonu (`insert.template`),
- * ta se jen doplní. Tabulka a obrázek se skládají v kódu, protože
- * potřebují počítat řádky/sloupce, respektive správně uzavřít
- * zarovnání obrázku.
+ * Most dialogs have a template in toolbar.json (`insert.template`)
+ * that is simply filled in. The table and the image are built in code, because
+ * they need to count rows/columns, or close the image alignment
+ * correctly, respectively.
  */
 
-/** Dialog, po jehož vložení má text zůstat jako samostatný blok. */
+/** A dialog after whose insertion the text should remain a standalone block. */
 export function isBlockDialog(button: ButtonDefinition): boolean {
   return button.block === true;
 }
 
 /**
- * Pole, která obalují existující text: předvyplní se výběrem
- * a po potvrzení dialogu výběr nahradí.
+ * Fields that wrap existing text: they are prefilled with the selection
+ * and replace the selection when the dialog is confirmed.
  */
 const SELECTION_FIELD_NAMES = new Set(['text', 'content']);
 
-/** Obaluje dialog existující text, takže má nahradit výběr? */
+/** Does the dialog wrap existing text, so it should replace the selection? */
 export function dialogWrapsSelection(button: ButtonDefinition): boolean {
   return (
     button.dialog?.fields.some((field) =>
@@ -30,7 +30,7 @@ export function dialogWrapsSelection(button: ButtonDefinition): boolean {
   );
 }
 
-/** Počáteční hodnoty polí – textové pole se předvyplní výběrem. */
+/** Initial field values – the text field is prefilled with the selection. */
 export function initialDialogValues(
   button: ButtonDefinition,
   selection: SelectionRange,
@@ -59,7 +59,7 @@ function initialValue(
       return '1';
 
     default:
-      // U dialogů, které obalují existující text, nabídni výběr.
+      // For dialogs that wrap existing text, offer the selection.
       if (SELECTION_FIELD_NAMES.has(field.name)) {
         return selection.text;
       }
@@ -69,7 +69,7 @@ function initialValue(
 }
 
 /**
- * Vytvoří text k vložení do textarea, nebo null když dialog nejde sestavit.
+ * Creates the text to insert into the textarea, or null when the dialog cannot be built.
  */
 export function buildDialogInsertion(
   button: ButtonDefinition,
@@ -127,7 +127,7 @@ function buildImage(values: Record<string, string>): string | null {
   const align = values.align ?? '';
 
   const altPart = alt === '' ? '' : ` .(${alt})`;
-  // Zarovnání uzavírá obrázek místo hvězdičky: [* url .(popis) <]
+  // The alignment closes the image instead of the asterisk: [* url .(caption) <]
   const closing = align === '' ? ' *' : align;
 
   return `[* ${url}${altPart}${closing}]`;
@@ -141,8 +141,8 @@ function buildSpan(values: Record<string, string>): string | null {
     return null;
   }
 
-  // Styl zapisuje Texy do složených závorek (`"text .{color:red}"`),
-  // takže se nedá vložit šablonou – ta by závorky spletla s placeholdery.
+  // Texy writes the style in curly braces (`"text .{color:red}"`),
+  // so it cannot be inserted via a template – that would confuse the braces with placeholders.
   return `"${text} .{${style}}"`;
 }
 
@@ -159,7 +159,7 @@ function renderTemplate(
     (_match: string, name: string): string => values[name] ?? '',
   );
 
-  // Prázdné volitelné hodnoty nesmí nechat na konci řádků mezery.
+  // Empty optional values must not leave spaces at the ends of lines.
   return rendered.replace(/[ \t]+$/gm, '').trim();
 }
 

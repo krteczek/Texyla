@@ -24,18 +24,18 @@ export interface ActionContext {
 }
 
 /**
- * Provede akci tlačítka.
+ * Performs a button action.
  *
- * Dialogy se otevírají asynchronně; chyby se hlásí přes onError,
- * aby neskončily jako neodchycená výjimka.
+ * Dialogs open asynchronously; errors are reported via onError
+ * so they do not end up as an unhandled exception.
  */
 export function executeAction(context: ActionContext): void {
   const { textarea, button } = context;
 
-  // Readonly/disabled textarea se přes toolbar neupravuje a dialog
-  // pro vložení do ní nemá smysl ani otevírat. (setValue() hostitele
-  // se to netýká – to jde mimo akce.) Kdyby se stav změnil až během
-  // otevřeného dialogu, vložení zastaví guard v replaceRange.
+  // A readonly/disabled textarea is not edited via the toolbar, and
+  // opening a dialog to insert into it makes no sense either.
+  // (The host's setValue() is unaffected – it bypasses actions.) If
+  // the state changed mid-dialog, the replaceRange guard stops it.
   if (!isTextareaEditable(textarea)) {
     return;
   }
@@ -151,8 +151,8 @@ async function openDialog(context: ActionContext): Promise<void> {
 }
 
 /**
- * Vloží text jako samostatný blok. Když dialog obaluje existující text,
- * nahradí výběr; jinak vloží na kurzor a výběr nechá být.
+ * Inserts text as a standalone block. When the dialog wraps existing text,
+ * it replaces the selection; otherwise inserts at the cursor, leaving it be.
  */
 function insertBlock(
   textarea: HTMLTextAreaElement,

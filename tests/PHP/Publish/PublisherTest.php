@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Přepisy funkcí v namespace Publisheru pro injekci skutečných selhání
- * (zápis, přejmenování, obnova zálohy, mazání). Bez nastaveného hooku
- * delegují na skutečné funkce. Mazání se simuluje hookem, protože
- * read-only adresář běh pod rootem nezastaví.
+ * Overrides of functions in the Publisher namespace for injecting real failures
+ * (writing, renaming, restoring a backup, deleting). Without a hook set, they
+ * delegate to the real functions. Deletion is simulated with a hook because
+ * a read-only directory does not stop a run as root.
  */
 
 namespace Texyla\Publish;
@@ -69,7 +69,7 @@ namespace Texyla\Tests\Publish;
 
 use Texyla\Publish\Publisher;
 
-/** Hooky pro injekci selhání do Publisheru; null = skutečné chování. */
+/** Hooks for injecting failures into the Publisher; null = real behavior. */
 final class FaultInjection
 {
     /** @var (\Closure(string, string): ?bool)|null */
@@ -152,11 +152,12 @@ final class PublisherTest extends PublishTestCase
         self::assertStringContainsString("require __DIR__ . '/../../vendor/autoload.php';", $endpoint);
         self::assertStringNotContainsString('{{AUTOLOAD}}', $endpoint);
 
-        // Předdefinované konstanty z aplikace se nesmí přepsat ani vyvolat warning.
+        // Constants predefined by the application must neither be overwritten
+        // nor raise a warning.
         self::assertStringContainsString("if (!defined('TEXYLA_MAX_REQUEST_SIZE'))", $endpoint);
         self::assertStringContainsString("if (!defined('TEXYLA_LOG_ERRORS'))", $endpoint);
 
-        // Nesmí vyhodit ParseError.
+        // Must not throw a ParseError.
         self::assertNotEmpty(token_get_all($endpoint, TOKEN_PARSE));
     }
 
@@ -197,7 +198,7 @@ final class PublisherTest extends PublishTestCase
 
         self::assertSame(['texyla-endpoint.php'], $again->conflicts);
 
-        // Uživatel konflikt vyřeší převzetím nové verze; `.new` zmizí.
+        // The user resolves the conflict by taking the new version; `.new` disappears.
         file_put_contents($this->target() . '/texyla-endpoint.php', $generated);
 
         $resolved = $this->publisher()->publish($this->target());
@@ -210,7 +211,8 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        // Jako by minulá verze knihovny zapsala jiný obsah a uživatel ho nezměnil.
+        // As if a previous library version had written different content and
+        // the user had not changed it.
         $old = "starý obsah\n";
         file_put_contents($this->target() . '/texyla.js', $old);
         $this->setManifestHash('texyla.js', hash('sha256', $old));
@@ -320,8 +322,8 @@ final class PublisherTest extends PublishTestCase
 
     public function testFilesystemRootTargetIsRejected(): void
     {
-        // Kořen souborového systému (na Windows kořen disku, na kterém
-        // leží vendor) obsahuje vendor i knihovnu, takže nesmí projít.
+        // The filesystem root (on Windows the root of the drive on which
+        // vendor lies) contains both vendor and the library, so it must not pass.
         $root = DIRECTORY_SEPARATOR === '\\'
             ? substr(Publisher::normalize($this->vendorDir()), 0, 3)
             : '/';
@@ -352,7 +354,7 @@ final class PublisherTest extends PublishTestCase
         $report = $this->publisher()->publish($this->target());
 
         self::assertNotSame([], $report->warnings);
-        // Soubory shodné s nabízenými se nepovažují za konflikt.
+        // Files identical to the offered ones are not considered a conflict.
         self::assertSame([], $report->conflicts);
         self::assertSame([], $report->created);
     }
@@ -367,7 +369,7 @@ final class PublisherTest extends PublishTestCase
 
     public function testNormalizePreservesUncPrefix(): void
     {
-        // UNC cesta se nesmí tiše změnit na lokální /server/share/…
+        // A UNC path must not silently turn into a local /server/share/…
         self::assertSame(
             '//server/share/project/public',
             Publisher::normalize('\\\\server\\share\\project\\public'),
@@ -377,7 +379,7 @@ final class PublisherTest extends PublishTestCase
             Publisher::normalize('//server/share/project/public/'),
         );
         self::assertSame('//server/share', Publisher::normalize('\\\\server\\share\\'));
-        // `..` nevystoupá nad sdílení.
+        // `..` does not climb above the share.
         self::assertSame(
             '//server/share/public',
             Publisher::normalize('\\\\server\\share\\project\\..\\..\\public'),
@@ -386,7 +388,7 @@ final class PublisherTest extends PublishTestCase
             '//server/share',
             Publisher::normalize('//server/share/..'),
         );
-        // Rozšířený tvar Windows se převede na běžnou cestu.
+        // The extended Windows form is converted to a normal path.
         self::assertSame(
             '//server/share/project',
             Publisher::normalize('\\\\?\\UNC\\server\\share\\project'),
@@ -403,8 +405,8 @@ final class PublisherTest extends PublishTestCase
         self::assertNotFalse($cwd);
 
         try {
-            // Kořen disku, resp. souborového systému: relativní cesta
-            // se nesmí změnit na UNC tvar `//public/texyla`.
+            // A drive root, or filesystem root: the relative path
+            // must not turn into the UNC form `//public/texyla`.
             self::assertTrue(chdir(DIRECTORY_SEPARATOR));
             $normalized = Publisher::normalize('public/texyla');
             self::assertStringEndsWith('/public/texyla', $normalized);
@@ -424,12 +426,12 @@ final class PublisherTest extends PublishTestCase
             '../vendor/autoload.php',
             Publisher::relativePath('/p/public', '/p/vendor/autoload.php'),
         );
-        // Různé disky na Windows: relativní cesta neexistuje.
+        // Different drives on Windows: no relative path exists.
         self::assertSame(
             'D:/v/autoload.php',
             Publisher::relativePath('C:/a/b', 'D:/v/autoload.php'),
         );
-        // Stejné UNC sdílení: relativní cesta jako u lokální.
+        // The same UNC share: a relative path as with a local one.
         self::assertSame(
             '../../vendor/autoload.php',
             Publisher::relativePath(
@@ -437,8 +439,8 @@ final class PublisherTest extends PublishTestCase
                 '//server/share/p/vendor/autoload.php',
             ),
         );
-        // Jiné sdílení, jiný server i UNC proti disku/lokální cestě:
-        // relativní cesta neexistuje, vrací se absolutní.
+        // A different share, a different server, and UNC against a drive/local path:
+        // no relative path exists; the absolute one is returned.
         self::assertSame(
             '//server/other/vendor/autoload.php',
             Publisher::relativePath(
@@ -502,7 +504,8 @@ final class PublisherTest extends PublishTestCase
 
     private function unusedIcon(): string
     {
-        // Ikona, na kterou neodkazuje toolbar ani kód; musí v knihovně existovat.
+        // An icon referenced by neither the toolbar nor the code; it must exist
+        // in the library.
         self::assertFileExists($this->libraryRoot() . '/themes/classic/icons-svg/Cup.svg');
 
         return 'icons-svg/Cup.svg';
@@ -600,8 +603,8 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        // Přerušení po zápisu souboru, před zápisem manifestu:
-        // záznam v manifestu chybí, soubor už je nový.
+        // Interruption after writing a file, before writing the manifest:
+        // the manifest record is missing, the file is already new.
         $path = $this->target() . '/' . Publisher::MANIFEST;
         $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
         self::assertIsArray($manifest);
@@ -666,7 +669,7 @@ final class PublisherTest extends PublishTestCase
             fclose($lock);
         }
 
-        // Po uvolnění zámku publikace zase projde.
+        // After the lock is released, publishing goes through again.
         $report = $this->publisher()->publish($this->target());
         self::assertSame([], $report->conflicts);
     }
@@ -675,9 +678,9 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        // Přerušení uprostřed zápisů: jeden soubor už je nový (obsah
-        // shodný s nabízeným), druhý je pořád starý a manifest o tom
-        // nic neví (záznamy odpovídají starému obsahu).
+        // Interruption in the middle of the writes: one file is already new
+        // (content identical to the offered one), the second is still old, and
+        // the manifest knows nothing about it (records match the old content).
         $old = "starý obsah\n";
         file_put_contents($this->target() . '/texyla.png', $old);
         $this->setManifestHash('texyla.png', hash('sha256', $old));
@@ -706,7 +709,7 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        // Přerušení těsně před zápisem manifestu.
+        // Interruption just before writing the manifest.
         unlink($this->target() . '/' . Publisher::MANIFEST);
 
         $report = $this->publisher()->publish($this->target());
@@ -719,8 +722,8 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        // Soubor už je smazaný, manifest ho pořád eviduje a knihovna
-        // ho nedodává (záznam navíc).
+        // The file is already deleted, the manifest still records it, and the
+        // library does not ship it (an extra record).
         $this->setManifestHash('themes/zaniklé/theme.css', hash('sha256', 'a'));
 
         $report = $this->publisher()->publish($this->target());
@@ -740,7 +743,7 @@ final class PublisherTest extends PublishTestCase
         $this->publisher()->publish($this->target());
         self::assertFileExists($this->target() . '/texyla.js.new');
 
-        // Přerušení po zápisu .new, před evidencí v manifestu.
+        // Interruption after writing .new, before recording it in the manifest.
         $path = $this->target() . '/' . Publisher::MANIFEST;
         $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
         self::assertIsArray($manifest);
@@ -761,8 +764,8 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        // Stav po selhání návratu zálohy: cílový soubor chybí, původní
-        // obsah je v .bak-*, nový v .tmp-*.
+        // State after a failed backup restore: the target file is missing, the
+        // original content is in .bak-*, the new content in .tmp-*.
         unlink($this->target() . '/texyla.js');
         $backup = $this->target() . '/texyla.js.bak-0123456789ab';
         $temporary = $this->target() . '/texyla.js.tmp-0123456789ab';
@@ -774,7 +777,7 @@ final class PublisherTest extends PublishTestCase
 
         self::assertContains('texyla.js', $report->created);
         self::assertFileExists($this->target() . '/texyla.js');
-        // Záloha se nemaže, jen se ohlásí; starý tmp se uklidí.
+        // The backup is not deleted, only reported; the old tmp is cleaned up.
         self::assertFileExists($backup);
         self::assertNotSame([], $report->warnings);
         self::assertFileDoesNotExist($temporary);
@@ -802,7 +805,7 @@ final class PublisherTest extends PublishTestCase
 
         self::assertSame([], $report->conflicts);
         self::assertSame($before, $this->snapshot($this->target()));
-        // Zámek leží mimo cílový adresář.
+        // The lock lies outside the target directory.
         self::assertFalse(str_starts_with(
             Publisher::lockPath($this->target()),
             $this->target() . '/',
@@ -811,15 +814,15 @@ final class PublisherTest extends PublishTestCase
 
     public function testCheckOnlyCreatesNoDirectories(): void
     {
-        // Cíl ani jeho rodiče neexistují; kontrola nesmí vytvořit
-        // ani prázdné adresáře.
+        // Neither the target nor its parents exist; the check must not create
+        // even empty directories.
         $nested = $this->target() . '/a/b';
         $report = $this->publisher()->publish($nested, checkOnly: true);
 
         self::assertNotSame([], $report->created);
         self::assertDirectoryDoesNotExist($this->target());
 
-        // Existující cíl s chybějícími podadresáři zůstane beze změny.
+        // An existing target with missing subdirectories remains unchanged.
         $this->publisher()->publish($this->target());
         $before = $this->snapshot($this->target());
         $this->publisher()->publish($this->target(), checkOnly: true);
@@ -828,8 +831,8 @@ final class PublisherTest extends PublishTestCase
 
     public function testCheckOnlyWaitsForFirstPublishLock(): void
     {
-        // Cíl ještě neexistuje a zámek v něm nikdy nebyl; kontrola se
-        // přesto synchronizuje na stejném zámku jako první publikace.
+        // The target does not exist yet and the lock was never in it; the check
+        // still synchronizes on the same lock as the first publish.
         self::assertDirectoryDoesNotExist($this->target());
 
         $lock = fopen(Publisher::lockPath($this->target()), 'cb');
@@ -875,7 +878,7 @@ final class PublisherTest extends PublishTestCase
 
             self::assertSame(0, $exitCode);
             self::assertSame('done', $output);
-            // Kontrola v cíli nic nevytvořila.
+            // The check created nothing in the target.
             self::assertDirectoryDoesNotExist($this->target());
         } finally {
             if ($lock !== null) {
@@ -890,7 +893,7 @@ final class PublisherTest extends PublishTestCase
         }
     }
 
-    /** @return array<string, string> relativní cesta => otisk obsahu */
+    /** @return array<string, string> relative path => content fingerprint */
     private function snapshot(string $directory): array
     {
         $result = [];
@@ -910,7 +913,7 @@ final class PublisherTest extends PublishTestCase
         return $result;
     }
 
-    /** Připraví aktualizaci texyla.js (starý obsah evidovaný v manifestu). */
+    /** Prepares an update of texyla.js (old content recorded in the manifest). */
     private function prepareOutdatedJs(): string
     {
         $this->publisher()->publish($this->target());
@@ -943,8 +946,8 @@ final class PublisherTest extends PublishTestCase
     {
         $old = $this->prepareOutdatedJs();
 
-        // Přejmenování dočasného souboru na cíl selže i po přesunu
-        // původního do zálohy; návrat zálohy projde.
+        // Renaming the temporary file onto the target fails even after moving
+        // the original into a backup; restoring the backup succeeds.
         FaultInjection::$renameHook = static function (string $from, string $to): ?bool {
             return str_contains($from, '.tmp-') && str_ends_with($to, '/texyla.js')
                 ? false
@@ -964,7 +967,7 @@ final class PublisherTest extends PublishTestCase
         self::assertSame([], self::globOrEmpty($this->target() . '/*.tmp-*'));
         self::assertSame([], self::globOrEmpty($this->target() . '/*.bak-*'));
 
-        // Další publikace aktualizaci dokončí.
+        // The next publish completes the update.
         $report = $this->publisher()->publish($this->target());
         self::assertSame(['texyla.js'], $report->updated);
     }
@@ -973,7 +976,7 @@ final class PublisherTest extends PublishTestCase
     {
         $old = $this->prepareOutdatedJs();
 
-        // Selže přejmenování dočasného souboru i návrat zálohy.
+        // Both renaming the temporary file and restoring the backup fail.
         FaultInjection::$renameHook = static function (string $from, string $to): ?bool {
             return str_ends_with($to, '/texyla.js') ? false : null;
         };
@@ -998,7 +1001,7 @@ final class PublisherTest extends PublishTestCase
             (string) file_get_contents($temporaries[0]),
         );
 
-        // Další publikace soubor vytvoří, zálohu nechá a ohlásí.
+        // The next publish creates the file, leaves the backup and reports it.
         touch($temporaries[0], time() - 7200);
         $report = $this->publisher()->publish($this->target());
         self::assertContains('texyla.js', $report->created);
@@ -1027,11 +1030,11 @@ final class PublisherTest extends PublishTestCase
             FaultInjection::reset();
         }
 
-        // Soubor už je aktualizovaný, manifest zůstal původní.
+        // The file is already updated; the manifest remained the original.
         self::assertStringNotContainsString('starý obsah', $this->read('texyla.js'));
         self::assertSame($manifestBefore, $this->read(Publisher::MANIFEST));
 
-        // Další publikace manifest srovná bez konfliktu.
+        // The next publish reconciles the manifest without a conflict.
         $report = $this->publisher()->publish($this->target());
         self::assertSame([], $report->conflicts);
         $manifest = json_decode($this->read(Publisher::MANIFEST), true, 8, JSON_THROW_ON_ERROR);
@@ -1132,9 +1135,9 @@ final class PublisherTest extends PublishTestCase
     {
         $this->publisher()->publish($this->target());
 
-        // Podstrčený manifest: nekanonické klíče s otisky právě
-        // publikovaných souborů. Kdyby prošly, './texyla.js' by se
-        // nepoznal jako žádaný soubor a smazal by se jako zaniklý.
+        // A planted manifest: non-canonical keys with fingerprints of the
+        // just-published files. If they passed, './texyla.js' would not be
+        // recognized as a requested file and would be deleted as vanished.
         $path = $this->target() . '/' . Publisher::MANIFEST;
         $manifest = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
         self::assertIsArray($manifest);
@@ -1155,8 +1158,8 @@ final class PublisherTest extends PublishTestCase
         self::assertFileExists($this->target() . '/themes/classic/theme.css');
         self::assertFileExists($this->target() . '/toolbar.json');
 
-        // Nekanonické klíče se jako neplatné zahodí a do manifestu
-        // se nevrátí; kanonické záznamy zůstanou.
+        // Non-canonical keys are discarded as invalid and do not return to the
+        // manifest; the canonical records remain.
         $restored = $this->manifestData();
         self::assertIsArray($restored['files']);
         self::assertArrayHasKey('texyla.js', $restored['files']);
@@ -1180,7 +1183,7 @@ final class PublisherTest extends PublishTestCase
             }
         }
 
-        // Nic se nezapsalo: v cíli je jen ten adresář.
+        // Nothing was written: only that directory is in the target.
         $entries = scandir($this->target());
         self::assertNotFalse($entries);
         self::assertSame(['texyla.js'], array_values(array_diff($entries, ['.', '..'])));
@@ -1202,7 +1205,7 @@ final class PublisherTest extends PublishTestCase
             }
         }
 
-        // Konflikt se nestihl zapsat jako .new; žádný částečný stav.
+        // The conflict did not get written as .new in time; no partial state.
         self::assertFileDoesNotExist($this->target() . '/texyla-endpoint.php.new');
         self::assertSame("<?php // vlastní\n", $this->read('texyla-endpoint.php'));
     }
@@ -1242,7 +1245,7 @@ final class PublisherTest extends PublishTestCase
 
         self::assertSame("soubor, ne adresář\n", file_get_contents($this->target()));
 
-        // Totéž pro cíl pod souborem.
+        // The same for a target under a file.
         try {
             $this->publisher()->publish($this->target() . '/texyla', checkOnly: true);
             self::fail('Cíl pod souborem měl být odmítnut.');
@@ -1265,7 +1268,7 @@ final class PublisherTest extends PublishTestCase
             }
         }
 
-        // Ani soubory mimo themes se nezapsaly.
+        // Not even files outside themes were written.
         self::assertFileDoesNotExist($this->target() . '/texyla.js');
         self::assertFileDoesNotExist($this->target() . '/' . Publisher::MANIFEST);
     }
@@ -1311,7 +1314,7 @@ final class PublisherTest extends PublishTestCase
             FaultInjection::reset();
         }
 
-        // Soubor i záznam v manifestu zůstaly, takže se mazání zopakuje.
+        // Both the file and the manifest record remained, so deletion is retried.
         self::assertFileExists($this->target() . '/themes/zaniklé/theme.css');
         $manifest = $this->manifestData();
         self::assertIsArray($manifest['files']);
@@ -1334,7 +1337,7 @@ final class PublisherTest extends PublishTestCase
         $this->publisher()->publish($this->target());
         self::assertFileExists($this->target() . '/texyla.js.new');
 
-        // Konflikt vyřešen převzetím nové verze; .new má zmizet.
+        // Conflict resolved by taking the new version; .new is to disappear.
         file_put_contents($this->target() . '/texyla.js', $generated);
 
         FaultInjection::$unlinkHook = static fn (string $path): ?bool => str_ends_with(
@@ -1351,7 +1354,7 @@ final class PublisherTest extends PublishTestCase
             FaultInjection::reset();
         }
 
-        // .new i evidence konfliktu v manifestu zůstaly pro opakování.
+        // Both .new and the conflict record in the manifest remained for a retry.
         self::assertFileExists($this->target() . '/texyla.js.new');
         $manifest = $this->manifestData();
         self::assertIsArray($manifest['conflicts']);

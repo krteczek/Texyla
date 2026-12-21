@@ -4,11 +4,11 @@ export default defineConfig({
     test: {
         environment: 'jsdom',
         include: ['tests/Js/**/*.test.{js,ts}'],
-        // Testy si v každém beforeEach vytvářejí nový JSDOM a znovu importují
-        // celou knihovnu (vi.resetModules). Na pomalých strojích (Windows,
-        // antivirus, studená cache) první test snadno přesáhne výchozích 5 s.
-        // Vypršený test pak nechá doběhnout import knihovny do cizího testu
-        // a ten spadne na „window.Texyla již existuje“.
+        // The tests create a new JSDOM in every beforeEach and re-import the
+        // whole library (vi.resetModules). On slow machines (Windows,
+        // antivirus, cold cache) the first test easily exceeds the default
+        // 5 s. The timed-out test then lets the library import finish inside
+        // another test, which fails with "window.Texyla already exists".
         testTimeout: 30_000,
         hookTimeout: 30_000,
     },

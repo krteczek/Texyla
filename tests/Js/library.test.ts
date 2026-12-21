@@ -91,8 +91,8 @@ describe('Library.init s konfigurací', () => {
 
   it('initAll: jedna neplatná, druhá platná → druhá vznikne', async () => {
     const Texyla = await loadLibrary();
-    makeTextarea(null);                    // neplatná
-    const ok = makeTextarea(VALID_CONFIG); // platná
+    makeTextarea(null);                    // invalid
+    const ok = makeTextarea(VALID_CONFIG); // valid
     const created = Texyla.initAll(document);
     expect(created.length).toBe(1);
     expect(Texyla.getInstance(ok)).not.toBeNull();

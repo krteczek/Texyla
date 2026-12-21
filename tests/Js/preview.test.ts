@@ -448,7 +448,7 @@ describe('integrační tok lokalizované zprávy', () => {
     expect(items.length).toBe(1);
     expect(items[0]!.textContent).toContain(fixture.expectedDisplay.cs);
 
-    // Zavřít dialog a přepnout jazyk; tatáž zpráva se zobrazí anglicky.
+    // Close the dialog and switch the language; the same message is shown in English.
     (document.querySelector('.texyla-dialog__button--submit') as HTMLButtonElement).click();
     editor.setLanguage('en');
     (document.querySelector('[data-action="errors"]') as HTMLButtonElement).click();

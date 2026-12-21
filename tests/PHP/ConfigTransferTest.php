@@ -11,13 +11,13 @@ use Texyla\Config;
 use Texyla\Endpoint;
 
 /**
- * Kompletní přenos konfigurace Texy! 4: extrakce, aplikace, validace
- * a shoda výstupu původní instance s endpointem.
+ * Complete transfer of the Texy! 4 configuration: extraction, application,
+ * validation, and matching output of the original instance and the endpoint.
  */
 final class ConfigTransferTest extends TestCase
 {
     /**
-     * Instance s výrazně nestandardní, ale přenositelnou konfigurací.
+     * An instance with a markedly non-standard but transferable configuration.
      */
     private function configuredTexy(): Texy
     {
@@ -41,7 +41,7 @@ final class ConfigTransferTest extends TestCase
         $texy->config->headingBalancing = HeadingBalancing::Fixed;
         $texy->config->headingMoreMeansHigher = false;
         $texy->config->mergeLines = false;
-        // emoticons se nepřenáší: mapa žije v texyla-emoticons.json.
+        // emoticons are not transferred: the map lives in texyla-emoticons.json.
         $texy->config->emoticons = [':-)' => '🙂', '(vlastni)' => '★'];
 
         $texy->htmlPolicy->allowedTags = ['div' => ['class'], 'span' => true];
@@ -96,7 +96,7 @@ final class ConfigTransferTest extends TestCase
     }
 
     /**
-     * Konfigurace tak, jak ji vidí endpoint: přes JSON round-trip.
+     * The configuration as the endpoint sees it: through a JSON round-trip.
      *
      * @return array<string, mixed>
      */
@@ -173,7 +173,7 @@ final class ConfigTransferTest extends TestCase
         self::assertSame($original->config->headingBalancing, $restored->config->headingBalancing);
         self::assertSame($original->config->headingMoreMeansHigher, $restored->config->headingMoreMeansHigher);
         self::assertSame($original->config->mergeLines, $restored->config->mergeLines);
-        // Mapa emotikonů se nepřenáší, obnovená instance má výchozí.
+        // The emoticon map is not transferred; the restored instance has the default.
         self::assertSame((new Texy())->config->emoticons, $restored->config->emoticons);
 
         self::assertSame($original->htmlPolicy->allowedTags, $restored->htmlPolicy->allowedTags);
@@ -182,7 +182,7 @@ final class ConfigTransferTest extends TestCase
 
         self::assertSame($original->urlPolicy->linkPattern, $restored->urlPolicy->linkPattern);
         self::assertSame($original->urlPolicy->imagePattern, $restored->urlPolicy->imagePattern);
-        // Sdílená instance: htmlPolicy musí vidět tutéž politiku.
+        // Shared instance: htmlPolicy must see the same policy.
         self::assertSame($restored->urlPolicy, $restored->htmlPolicy->urlPolicy);
 
         foreach ([
@@ -200,7 +200,7 @@ final class ConfigTransferTest extends TestCase
             );
         }
 
-        // Server-only cesta se nepřenáší.
+        // The server-only path is not transferred.
         self::assertNull($restored->htmlOutput->imageBasePath);
     }
 
@@ -243,9 +243,9 @@ final class ConfigTransferTest extends TestCase
     }
 
     /**
-     * Výchozí new Texy() má allowedTags se všemi známými značkami
-     * a globálním '*'; extract ho musí normalizovat tak, aby vlastní
-     * validace (JS i apply()) konfiguraci přijala.
+     * A default new Texy() has allowedTags with all known tags
+     * and the global '*'; extract must normalize it so that its own
+     * validation (JS and apply()) accepts the configuration.
      */
     public function testDefaultTexyRoundTrip(): void
     {
@@ -258,7 +258,7 @@ final class ConfigTransferTest extends TestCase
         self::assertArrayNotHasKey('*', $allowedTags);
         self::assertSame(true, $allowedTags['strong'] ?? null);
 
-        // Tvar jako na endpointu: JSON objekty zůstávají stdClass.
+        // The shape as at the endpoint: JSON objects remain stdClass.
         $decoded = json_decode(
             Config::toJson($config),
             false,
@@ -285,8 +285,8 @@ final class ConfigTransferTest extends TestCase
     }
 
     /**
-     * Seznamový tvar allowedTags ('strong' = značka bez atributů)
-     * se extrahuje jako mapa, ne jako JSON objekt s číselnými klíči.
+     * The list shape of allowedTags ('strong' = a tag without attributes)
+     * is extracted as a map, not as a JSON object with numeric keys.
      */
     public function testListShapeAllowedTagsRoundTrip(): void
     {
@@ -310,8 +310,8 @@ final class ConfigTransferTest extends TestCase
     }
 
     /**
-     * Globální '*' atributy platí v Texy na každém prvku; kontrakt
-     * klíč '*' nezná, takže se rozpustí do jednotlivých značek.
+     * The global '*' attributes apply in Texy to every element; the contract
+     * does not know the '*' key, so it dissolves into the individual tags.
      */
     public function testGlobalStarAttributesDissolveIntoTags(): void
     {
@@ -360,14 +360,14 @@ final class ConfigTransferTest extends TestCase
     }
 
     /**
-     * Shoda výstupu původní instance a endpointu na korpusu textů,
-     * který cvičí jednotlivé přenášené vlastnosti.
+     * Matching output of the original instance and the endpoint on a corpus of
+     * texts that exercises the individual transferred properties.
      */
     public function testEndpointOutputMatchesOriginalInstance(): void
     {
         $original = $this->configuredTexy();
-        // Generování id nadpisů potřebuje ext-intl (Texy Helpers::toAscii).
-        // CI ji instaluje vždy; tam její absence nesmí test tiše oslabit.
+        // Generating heading ids needs ext-intl (Texy Helpers::toAscii).
+        // CI always installs it; there its absence must not silently weaken the test.
         if (getenv('CI') !== false) {
             self::assertTrue(
                 extension_loaded('intl'),
@@ -376,39 +376,39 @@ final class ConfigTransferTest extends TestCase
         }
         $original->config->headingIds = extension_loaded('intl');
         $config = $this->transferredConfig($original);
-        // Mapa emotikonů se nepřenáší; endpoint ji dostane ze serveru
-        // (tady injekcí téže mapy, jakou má originál).
+        // The emoticon map is not transferred; the endpoint gets it from the server
+        // (here by injecting the same map the original has).
         $endpoint = new Endpoint(
             serverConfig: [],
             emoticons: $original->config->emoticons,
         );
 
         $corpus = [
-            // Nadpisy: headingTop, headingIds, prefix, balancing, moreMeansHigher.
+            // Headings: headingTop, headingIds, prefix, balancing, moreMeansHigher.
             "#### Hlavní nadpis ####\n\n### Podnadpis ###\n\nText.",
             "Nadpis\n======\n\nPodnadpis\n---------",
-            // Typografie a vlastní locale (uvozovky «»), jednopísmenná slova.
+            // Typography and a custom locale (quotes «»), single-letter words.
             '"uvozovky" a slovo a další -- pomlčka',
-            // Dělení slov a mergeLines=false.
+            // Hyphenation and mergeLines=false.
             "dlouheslovo a další text\nnový řádek téhož odstavce",
-            // Emotikony ze serverové mapy.
+            // Emoticons from the server map.
             'Ahoj :-) a (vlastni)',
-            // Odkazy: urlPolicy, linkBaseUrl, linkNoFollow, shortenUrls=false.
+            // Links: urlPolicy, linkBaseUrl, linkNoFollow, shortenUrls=false.
             '"relativní":/cesta a "telefon":tel:123 a "špatný":javascript:alert(1) a https://example.com/velmi/dlouha/cesta/k/souboru.html a mail@example.com',
-            // Obrázky: imageBaseUrl, imagePattern, floatClasses, figure.
+            // Images: imageBaseUrl, imagePattern, floatClasses, figure.
             '[* obrazek.jpg <] vlevo',
             "[* obrazek.jpg *]\n\n[* https://example.com/obrazek.jpg *]",
-            // Fráze a phraseTags, včetně strong-emphasis a kombinování.
+            // Phrases and phraseTags, including strong-emphasis and combining.
             '**tučné** //kurzíva// ***oboji*** **tučné //kurzíva//** ++vložené++ --smazané-- ^^horní^^ __dolní__ `kód` >>citace<< "zkratka"((vysvětlení))',
-            // Zarovnání přes třídy.
+            // Alignment via classes.
             'odstavec .{text-align: center; vertical-align: top}',
-            // Vodorovné čáry a jejich třídy.
+            // Horizontal rules and their classes.
             "---\n\n***",
-            // Raw HTML podle htmlPolicy.
+            // Raw HTML according to htmlPolicy.
             '<div class="x" style="color:red">raw</div>',
-            // HTML komentář se nepředává (passHtmlComments=false).
+            // The HTML comment is not passed through (passHtmlComments=false).
             "<!-- komentar -->\n\ntext",
-            // Odsazení, baseIndent a lineWrap.
+            // Indentation, baseIndent and lineWrap.
             '> citace s dostatečně dlouhým textem na zalomení řádku v HTML výstupu',
             // preserveSpaces.
             "```\n  předformátovaný   text\n```",
@@ -528,7 +528,7 @@ final class ConfigTransferTest extends TestCase
 
         self::assertNotSame([], $messages['error']);
         self::assertArrayHasKey('cs', $texy->config->locales);
-        // Render nesmí spadnout na validaci Texy.
+        // The render must not fail on Texy validation.
         self::assertStringContainsString('text', $texy->toHtml('text'));
     }
 

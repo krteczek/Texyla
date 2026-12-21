@@ -32,9 +32,9 @@ import {
 
 
 /**
- * Dokumentace k serverovému stropu. Odkaz se zobrazí jen u varování
- * `SERVER_*`, protože ta vznikají právě protnutím klientské konfigurace
- * se serverovým stropem.
+ * Documentation for the server ceiling. The link is shown only for `SERVER_*`
+ * warnings, because those arise precisely from intersecting the client
+ * configuration with the server ceiling.
  */
 const SERVER_CAP_DOCS: Record<'cs' | 'en', string> = {
   cs: 'https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/cs/security.md#serverov%C3%BD-strop',
@@ -42,8 +42,8 @@ const SERVER_CAP_DOCS: Record<'cs' | 'en', string> = {
 };
 
 /**
- * Parametry pro překlad zprávy. Starší pole `syntax` se bere jako parametr
- * `syntax`, takže `{syntax}` v překladu funguje i pro varování bez `params`.
+ * Parameters for translating a message. The older `syntax` field is taken as the
+ * `syntax` parameter, so `{syntax}` in a translation also works for warnings without `params`.
  */
 function messageParams(message: {
   params?: TexylaMessageParams;
@@ -55,8 +55,8 @@ function messageParams(message: {
 }
 
 /**
- * Jedna instance editoru. Navenek implementuje TexylaEditor,
- * uvnitř drží stav, konfiguraci, vlastní DOM a životní cyklus.
+ * A single editor instance. Externally it implements TexylaEditor;
+ * internally it holds the state, configuration, its own DOM and lifecycle.
  */
 export class Instance implements TexylaEditor {
   readonly textarea: HTMLTextAreaElement;
@@ -71,36 +71,36 @@ export class Instance implements TexylaEditor {
   private readonly theme: string;
   private readonly assetsBase: string;
   private readonly assetsVersion: string | null;
-  /** Jazyk rozhraní editoru (nezávislý na typografickém config.locale). */
+  /** Editor interface language (independent of the typographic config.locale). */
   private language: string;
-  /** Zobrazit v toolbaru tlačítko přepnutí jazyka? */
+  /** Show the language-switch button in the toolbar? */
   private readonly languageSwitch: boolean;
-  /** Velikost databázového pole v bajtech pro počítadlo, nebo null. */
+  /** Database field size in bytes for the counter, or null. */
   private readonly maxBytes: number | null;
 
   private abortController: AbortController | null = null;
   private requestCounter = 0;
 
-  /** Vytvořený wrapper (obsahuje toolbar, textarea a náhled). */
+  /** The created wrapper (contains the toolbar, textarea and preview). */
   private wrapper: HTMLElement | null = null;
-  /** Vytvořený toolbar. */
+  /** The created toolbar. */
   private toolbar: HTMLElement | null = null;
-  /** Vytvořený náhled. */
+  /** The created preview. */
   private preview: PreviewView | null = null;
-  /** Správce dialogů této instance. */
+  /** This instance's dialog manager. */
   private dialogs: DialogManager | null = null;
-  /** Zavření otevřených menu toolbaru (při destroy). */
+  /** Closing of the open toolbar menus (on destroy). */
   private closeMenus: (() => void) | null = null;
-  /** Tlačítko chyb a jeho odznak. */
+  /** The errors button and its badge. */
   private errorsButton: HTMLButtonElement | null = null;
   private errorsBadge: HTMLElement | null = null;
-  /** Přidal Texyla textaree marker data-texyla? (kvůli úklidu) */
+  /** Did Texyla add the data-texyla marker to the textarea? (for cleanup) */
   private addedTexylaMarker = false;
-  /** Původní stav hidden textarey před inicializací (kvůli obnovení). */
+  /** The textarea's original hidden state before initialization (for restoration). */
   private readonly originalHidden: boolean;
-  /** Je náhled zobrazený? Textarea je kvůli němu skrytá. */
+  /** Is the preview shown? The textarea is hidden because of it. */
   private previewVisible = false;
-  /** Počítadlo bajtů pod textareou (jen když je nastavený maxBytes). */
+  /** Byte counter under the textarea (only when maxBytes is set). */
   private byteCounter: HTMLElement | null = null;
   private readonly onTextareaInput = (): void => {
     this.updateByteCounter();
@@ -135,7 +135,7 @@ export class Instance implements TexylaEditor {
     this.lifecycle.transitionTo('initializing');
 
     try {
-      // Převod warnings z PHP na chyby instance.
+      // Converting warnings from PHP into instance errors.
       for (const warning of this.config.warnings) {
         this.addError(
           warning.code,
@@ -200,7 +200,7 @@ export class Instance implements TexylaEditor {
   // ── DOM ──────────────────────────────────────────────────────
 
   private buildDom(): void {
-    // Wrapper kolem celého editoru.
+    // Wrapper around the whole editor.
     const wrapper = document.createElement('div');
     wrapper.className = wrapperClassName(this.theme);
 
@@ -214,15 +214,15 @@ export class Instance implements TexylaEditor {
 
     parent.insertBefore(wrapper, this.textarea);
 
-    // Wrapper si zapamatujeme hned – když cokoli níže selže,
-    // destroyDom() už má co uklidit.
+    // Remember the wrapper right away – if anything below fails,
+    // destroyDom() already has something to clean up.
     this.wrapper = wrapper;
 
-    // Přesunout textarea do wrapperu.
+    // Move the textarea into the wrapper.
     wrapper.appendChild(this.textarea);
     this.ensureTexylaMarker();
 
-    // Toolbar nad textareou.
+    // Toolbar above the textarea.
     const dialogs = new DialogManager(wrapper);
     this.dialogs = dialogs;
 
@@ -245,7 +245,7 @@ export class Instance implements TexylaEditor {
 
     this.buildSystemButtons(built.system, dialogs);
 
-    // Počítadlo bajtů pod textareou (jen s nastaveným limitem).
+    // Byte counter under the textarea (only with a limit set).
     if (this.maxBytes !== null) {
       const counter = document.createElement('div');
       counter.className = 'texyla-byte-counter';
@@ -255,7 +255,7 @@ export class Instance implements TexylaEditor {
       this.updateByteCounter();
     }
 
-    // Tlačítko náhledu a panel náhledu pod textareou.
+    // Preview button and preview panel under the textarea.
     const preview = new PreviewView(this.previewStrings());
     preview.button.addEventListener('click', () => {
       this.togglePreview();
@@ -269,13 +269,13 @@ export class Instance implements TexylaEditor {
   }
 
   private destroyDom(): void {
-    // Marker data-texyla jsme si přidali, tak ho zase odebereme.
+    // We added the data-texyla marker ourselves, so remove it again.
     if (this.addedTexylaMarker) {
       this.textarea.removeAttribute('data-texyla');
       this.addedTexylaMarker = false;
     }
 
-    // Náhled textareu skryl, tak ji vrať do původního stavu.
+    // The preview hid the textarea, so restore it to its original state.
     if (this.previewVisible) {
       this.textarea.hidden = this.originalHidden;
       this.previewVisible = false;
@@ -301,7 +301,7 @@ export class Instance implements TexylaEditor {
 
       if (wrapper.contains(this.textarea)) {
         if (wrapper.parentNode !== null) {
-          // Vrátit textarea přesně na původní místo.
+          // Put the textarea back exactly where it was.
           wrapper.parentNode.insertBefore(this.textarea, wrapper);
         } else {
           wrapper.removeChild(this.textarea);
@@ -314,8 +314,8 @@ export class Instance implements TexylaEditor {
   }
 
   /**
-   * CSS témat cílí na `textarea[data-texyla]`. PHP atribut posílá,
-   * ale instance ho musí mít i při ruční inicializaci.
+   * Theme CSS targets `textarea[data-texyla]`. PHP sends the attribute,
+   * but the instance must have it even with manual initialization.
    */
   private ensureTexylaMarker(): void {
     if (this.textarea.hasAttribute('data-texyla')) {
@@ -326,7 +326,7 @@ export class Instance implements TexylaEditor {
     this.addedTexylaMarker = true;
   }
 
-  // ── Veřejné API instance ──────────────────────────────────────
+  // ── Public instance API ───────────────────────────────────────
 
   getValue(): string {
     return this.textarea.value;
@@ -342,9 +342,9 @@ export class Instance implements TexylaEditor {
   }
 
   /**
-   * Vytvoří nový náhled. Nemění, zda je náhled zobrazený – to dělá
-   * tlačítko náhledu. Programová změna obsahu se tak neprojeví
-   * přepnutím režimu.
+   * Creates a new preview. It does not change whether the preview is shown –
+   * that is what the preview button does. A programmatic content change thus
+   * does not manifest as a mode switch.
    */
   refreshPreview(): void {
     this.loadPreview();
@@ -359,8 +359,8 @@ export class Instance implements TexylaEditor {
   }
 
   /**
-   * Přepne jazyk rozhraní. Neznámý jazyk se ignoruje. Toolbar, dialogy
-   * a náhled se sestaví znovu, obsah textarey zůstává beze změny.
+   * Switches the interface language. An unknown language is ignored. The toolbar,
+   * dialogs and preview are rebuilt; the textarea content remains unchanged.
    */
   setLanguage(language: string): void {
     const requested = language.trim().toLowerCase();
@@ -393,7 +393,7 @@ export class Instance implements TexylaEditor {
     }
   }
 
-  /** Další jazyk v pořadí (pro tlačítko přepnutí). */
+  /** The next language in order (for the switch button). */
   private nextLanguage(): string {
     const languages = getAvailableLanguages();
     const index = languages.indexOf(this.language);
@@ -401,7 +401,7 @@ export class Instance implements TexylaEditor {
     return languages[(index + 1) % languages.length] ?? this.language;
   }
 
-  // ── Náhled ────────────────────────────────────────────────────
+  // ── Preview ───────────────────────────────────────────────────
 
   private togglePreview(): void {
     const preview = this.preview;
@@ -411,7 +411,7 @@ export class Instance implements TexylaEditor {
     }
 
     if (preview.isVisible()) {
-      // Návrat do editoru ruší i rozběhnutý požadavek na náhled.
+      // Returning to the editor also cancels an in-flight preview request.
       this.abortController?.abort();
       preview.cancelLoading();
       this.setPreviewVisible(false);
@@ -421,7 +421,7 @@ export class Instance implements TexylaEditor {
     if (this.hasEndpoint()) {
       this.setPreviewVisible(true);
     } else {
-      // Bez endpointu nemá smysl skrývat editor – jen ukážeme chybu.
+      // Without an endpoint there is no point hiding the editor – just show an error.
       preview.setVisible(true);
     }
 
@@ -452,7 +452,7 @@ export class Instance implements TexylaEditor {
     const preview = this.preview;
 
     if (preview === null) {
-      return; // Instance ještě není inicializovaná.
+      return; // The instance is not initialized yet.
     }
 
     const strings = this.previewStrings();
@@ -496,7 +496,7 @@ export class Instance implements TexylaEditor {
           return;
         }
 
-        // Chyby z endpointu (i při success: false).
+        // Errors from the endpoint (also on success: false).
         for (const err of data.messages.error) {
           this.addError(
             err.code,
@@ -508,7 +508,7 @@ export class Instance implements TexylaEditor {
           );
         }
 
-        // Varování z endpointu (i při success: true).
+        // Warnings from the endpoint (also on success: true).
         for (const w of data.messages.warning) {
           this.addError(
             w.code,
@@ -576,7 +576,7 @@ export class Instance implements TexylaEditor {
       });
   }
 
-  /** Odpovídá požadavek stále aktuální instanci a stavu? */
+  /** Does the request still match the current instance and state? */
   private isCurrentRequest(requestId: number): boolean {
     return (
       requestId === this.requestCounter &&
@@ -590,9 +590,9 @@ export class Instance implements TexylaEditor {
   }
 
   /**
-   * Přepočítá počítadlo bajtů podle skutečné UTF-8 délky textu
-   * (české písmeno 2 B, CJK 3 B, emoji 4 B) a ukáže zbývající místo.
-   * Jen zobrazuje a varuje – psaní ani náhled neblokuje.
+   * Recalculates the byte counter from the text's actual UTF-8 length
+   * (a Czech letter 2 B, CJK 3 B, emoji 4 B) and shows the remaining space.
+   * It only displays and warns – it blocks neither typing nor the preview.
    */
   private updateByteCounter(): void {
     const counter = this.byteCounter;
@@ -638,7 +638,7 @@ export class Instance implements TexylaEditor {
     };
   }
 
-  // ── Stavové prvky toolbaru ────────────────────────────────────
+  // ── Toolbar status elements ───────────────────────────────────
 
   private buildSystemButtons(
     system: HTMLElement,
@@ -841,7 +841,7 @@ export class Instance implements TexylaEditor {
     });
   }
 
-  // ── Chyby a varování ──────────────────────────────────────────
+  // ── Errors and warnings ───────────────────────────────────────
 
   addError(
     code: string,
@@ -865,8 +865,8 @@ export class Instance implements TexylaEditor {
       error.params = params;
     }
 
-    // Stejná zpráva se neopakuje: opakovaný náhled se stejným výsledkem
-    // nesmí seznam chyb nafukovat duplicitami.
+    // The same message is not repeated: a repeated preview with the same result
+    // must not inflate the error list with duplicates.
     const duplicate = this.errors.some(
       (existing) =>
         existing.code === error.code &&
@@ -886,7 +886,7 @@ export class Instance implements TexylaEditor {
     this.refreshErrorsButton();
   }
 
-  /** Chyby s textem přeloženým do jazyka editoru (jen pro zobrazení). */
+  /** Errors with text translated into the editor language (for display only). */
   private localizedErrors(): TexylaError[] {
     return this.errors.map((error) => ({
       ...error,
@@ -910,8 +910,8 @@ export class Instance implements TexylaEditor {
 }
 
 /**
- * Načte limit počítadla z atributu data-texyla-max-bytes.
- * Neplatná hodnota počítadlo prostě nezapne.
+ * Loads the counter limit from the data-texyla-max-bytes attribute.
+ * An invalid value simply does not enable the counter.
  */
 function parseMaxBytes(raw: string | null): number | null {
   if (raw === null || !/^[0-9]+$/.test(raw.trim())) {

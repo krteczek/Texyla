@@ -1,10 +1,10 @@
 import type { DialogFieldDefinition } from './button-registry.js';
 
 /**
- * Společný mechanismus dialogů.
+ * The shared dialog mechanism.
  *
- * Dialog sám o sobě nic neví o Texy – dostane popis polí a vrátí vyplněné
- * hodnoty. Skládání syntaxe je věc volajícího (viz dialog-forms.ts).
+ * A dialog itself knows nothing about Texy – it receives a field description and returns the
+ * filled-in values. Building the syntax is the caller's job (see dialog-forms.ts).
  */
 
 export interface DialogLabels {
@@ -17,14 +17,14 @@ export interface DialogRequest {
   title: string;
   fields: DialogFieldDefinition[];
   labels: DialogLabels;
-  /** Překlad podle klíče; null = klíč neexistuje. */
+  /** Translation by key; null = the key does not exist. */
   translate: (key: string) => string | null;
   initial?: Record<string, string>;
 }
 
 export type DialogResult = Record<string, string> | null;
 
-/** Dialog, který jen zobrazí připravený obsah (o aplikaci, seznam chyb). */
+/** A dialog that only shows prepared content (about the app, a list of errors). */
 export interface ContentDialogRequest {
   title: string;
   content: HTMLElement;
@@ -48,8 +48,8 @@ export class DialogManager {
   }
 
   /**
-   * Otevře dialog a vrátí vyplněné hodnoty, nebo null při zrušení.
-   * Otevřený dialog se vždy nejdřív zavře.
+   * Opens a dialog and returns the filled-in values, or null on cancellation.
+   * An already open dialog is always closed first.
    */
   open(request: DialogRequest): Promise<DialogResult> {
     this.close();
@@ -62,13 +62,13 @@ export class DialogManager {
     });
   }
 
-  /** Zavře otevřený dialog bez výsledku. */
+  /** Closes the open dialog without a result. */
   close(): void {
     this.current?.finish(null);
   }
 
   /**
-   * Otevře dialog s připraveným obsahem a jediným tlačítkem pro zavření.
+   * Opens a dialog with prepared content and a single close button.
    */
   openContent(request: ContentDialogRequest): Promise<void> {
     this.close();
@@ -116,11 +116,11 @@ export class DialogManager {
       let finished = false;
 
       const finish = (): void => {
-        // Úklid musí proběhnout vždy, i když hostitel mezitím odpojil
-        // wrapper s dialogem z dokumentu (destroy po odpojení) – jinak
-        // by posluchač kláves na dokumentu navždy pohlcoval Tab a Escape
-        // a promise by se nikdy nevyřešila. Idempotenci proto hlídá
-        // příznak, ne isConnected.
+        // Cleanup must always run, even if the host has meanwhile detached
+        // the wrapper with the dialog from the document (destroy after detaching) –
+        // otherwise the key listener on the document would swallow Tab and Escape
+        // forever and the promise would never resolve. Idempotence is therefore
+        // guarded by a flag, not by isConnected.
         if (finished) {
           return;
         }
@@ -224,8 +224,8 @@ export class DialogManager {
     let finished = false;
 
     const finish = (result: DialogResult): void => {
-      // Viz openContent: úklid vždy, i po odpojení wrapperu hostitelem;
-      // idempotenci hlídá příznak, ne isConnected.
+      // See openContent: cleanup always, even after the host detaches the wrapper;
+      // idempotence is guarded by a flag, not by isConnected.
       if (finished) {
         return;
       }
@@ -283,10 +283,10 @@ export class DialogManager {
   }
 
   /**
-   * Klávesy modálního dialogu: Escape zavírá a Tab cyklí jen uvnitř
-   * dialogu (focus trap), jak slibuje aria-modal. Posluchač je na
-   * dokumentu, aby fungoval i když fokus mezitím uteče ven.
-   * Vrací funkci pro odpojení posluchače při zavření.
+   * Modal dialog keys: Escape closes and Tab cycles only inside the
+   * dialog (focus trap), as aria-modal promises. The listener is on the
+   * document so that it works even if focus escapes outside meanwhile.
+   * Returns a function to detach the listener on close.
    */
   private attachDialogKeys(dialog: HTMLElement, escape: () => void): () => void {
     const onKeydown = (event: KeyboardEvent): void => {
@@ -468,7 +468,7 @@ export class DialogManager {
     return values;
   }
 
-  /** Vrátí první neplatný ovládací prvek, nebo null. */
+  /** Returns the first invalid control, or null. */
   private validate(
     fields: DialogFieldDefinition[],
     controls: Map<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,

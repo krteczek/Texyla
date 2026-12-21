@@ -10,7 +10,7 @@ const VALID_CONFIG = {
   allowedSyntax: ['phrase/strong', 'phrase/em'],
   warnings: [],
   config: {
-    // Typografické locale Texy. S jazykem editoru nesouvisí.
+    // Texy's typographic locale. Unrelated to the editor language.
     locale: 'cs',
     typography: true,
     hyphenation: false,
@@ -159,17 +159,17 @@ describe('překlad zpráv s parametry', () => {
       '../../Texyla/Js/button-registry.js'
     );
 
-    // chybí {syntax}
+    // {syntax} is missing
     expect(localizeMessage('en', 'UNKNOWN_SYNTAX', 'server text', {})).toBe(
       'server text',
     );
-    // neznámá varianta a žádný obecný překlad
+    // unknown variant and no generic translation
     expect(
       localizeMessage('en', 'INVALID_TEXY_CONFIG_VALUE', 'server text', {
         reason: 'neexistuje',
       }),
     ).toBe('server text');
-    // neznámý kód
+    // unknown code
     expect(localizeMessage('en', 'NEEXISTUJE', 'server text', {})).toBe(
       'server text',
     );
@@ -334,7 +334,7 @@ describe('jazyk editoru', () => {
     const text = document.body.textContent ?? '';
     expect(text).toContain(en['message.REQUEST_TOO_LARGE']);
 
-    // Uložená chyba zůstává beze změny.
+    // The stored error remains unchanged.
     expect(editor.getErrors()[0]?.message).toBe('Vstup je příliš dlouhý.');
 
     editor.destroy();

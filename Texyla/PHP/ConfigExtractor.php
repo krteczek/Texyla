@@ -7,21 +7,22 @@ namespace Texyla;
 use Texy\Texy;
 
 /**
- * Extrakce serializovatelné konfigurace z Texy instance (pro atributy textarey).
-
- * Nepřenáší se `htmlOutput.imageBasePath` (cesta na serverovém disku),
- * `config.emoticons` (mapa žije v serverovém souboru
- * texyla-emoticons.json, viz Config::loadEmoticons()), closure
- * (`config.linkResolver` a spol., renderery) ani vlastní syntaxe.
+ * Extraction of the serializable configuration from a Texy instance (for
+ * the textarea attributes).
  *
- * Interní třída. Veřejné rozhraní je fasáda {@see Config}.
+ * Not transferred: `htmlOutput.imageBasePath` (a path on the server disk),
+ * `config.emoticons` (the map lives in the server file
+ * texyla-emoticons.json, see Config::loadEmoticons()), closures
+ * (`config.linkResolver` and the like, renderers) and custom syntaxes.
+ *
+ * Internal class. The public interface is the {@see Config} facade.
  *
  * @internal
  */
 final class ConfigExtractor
 {
     /**
-     * Extrahuje serializovatelnou konfiguraci z Texy instance.
+     * Extracts the serializable configuration from a Texy instance.
      *
      * @return array{
      *     allowedSyntax: list<string>,
@@ -104,32 +105,33 @@ final class ConfigExtractor
     }
 
     /**
-     * Převede `htmlPolicy.allowedTags` z nativního tvaru Texy na tvar
-     * přenosového kontraktu (mapa značka => bool|string|seznam atributů),
-     * aby extract() nikdy nevyrobil konfiguraci, kterou vlastní validace
-     * (JS i apply()) odmítá.
+     * Converts `htmlPolicy.allowedTags` from Texy's native shape to the
+     * transfer contract shape (a map of tag => bool|string|list of
+     * attributes), so that extract() never produces a configuration that
+     * its own validation (both JS and apply()) rejects.
      *
-     * Nativní tvary Texy 4 (`HtmlPolicy::getAllowedAttrs()`):
-     *  - `true` = libovolné značky, `false` = žádné,
-     *  - seznamový prvek `'strong'` = značka bez atributů,
-     *  - `'strong' => true` = značka s libovolnými atributy,
-     *  - `'strong' => ['class']` = jen vyjmenované atributy,
-     *  - cokoli jiného (`false`, řetězec) = značka bez atributů,
-     *  - klíč `'*'` značky nepovoluje; jeho atributy platí navíc na
-     *    každém prvku (i generovaném Texy, pro modifikátory).
+     * Native Texy 4 shapes (`HtmlPolicy::getAllowedAttrs()`):
+     *  - `true` = any tags, `false` = none,
+     *  - list item `'strong'` = a tag without attributes,
+     *  - `'strong' => true` = a tag with any attributes,
+     *  - `'strong' => ['class']` = only the listed attributes,
+     *  - anything else (`false`, a string) = a tag without attributes,
+     *  - the `'*'` key does not allow tags; its attributes additionally
+     *    apply to every element (including Texy-generated ones, for
+     *    modifiers).
      *
-     * Kontrakt `'*'` ani seznamový tvar nezná, takže se `'*'` rozpustí
-     * do jednotlivých značek: `'*' => true` udělá z každé značky `true`,
-     * seznam se přimíchá do atributů každé značky. Věrné to není jen
-     * pro modifikátory na prvcích, které v mapě nejsou (generovaný
-     * prvek mimo mapu o globální atributy přijde) – opačná volba,
-     * doplnit do mapy všechny známé prvky, by povolila raw HTML
-     * značky, které hostitel nepovolil.
+     * The contract knows neither `'*'` nor the list shape, so `'*'` is
+     * dissolved into the individual tags: `'*' => true` makes every tag
+     * `true`, and a list is mixed into every tag's attributes. This is
+     * unfaithful only for modifiers on elements that are not in the map
+     * (a generated element outside the map loses the global attributes) —
+     * the opposite choice, adding all known elements to the map, would
+     * allow raw HTML tags that the host did not allow.
      *
-     * Duplicitní názvy v jiném zápisu se slévají podle pravidla Texy:
-     * klíč zapsaný přesně malými písmeny má přednost, jinak vyhrává
-     * první výskyt. Neplatné názvy značek a neřetězcové atributy se
-     * zahodí (Texy je nikdy nepoužije, kontrakt je odmítá).
+     * Duplicate names in a different spelling are merged by Texy's rule:
+     * a key written exactly in lowercase takes precedence, otherwise the
+     * first occurrence wins. Invalid tag names and non-string attributes
+     * are dropped (Texy never uses them, and the contract rejects them).
      *
      * @param bool|array<array-key, mixed> $allowedTags
      *
@@ -141,7 +143,7 @@ final class ConfigExtractor
             return $allowedTags;
         }
 
-        // Název malými písmeny => [zápis klíče, hodnota, přesný klíč?]
+        // Lowercase name => [key spelling, value, exact key?]
         $entries = [];
 
         foreach ($allowedTags as $key => $value) {
@@ -191,7 +193,7 @@ final class ConfigExtractor
     }
 
     /**
-     * Atributy jedné značky po rozpuštění globálního `'*'`.
+     * Attributes of a single tag after dissolving the global `'*'`.
      *
      * @param list<string> $globalAttributes
      *
@@ -219,12 +221,13 @@ final class ConfigExtractor
         }
 
         if ($globalAttributes !== []) {
-            // Značka sama atributy nemá (false/řetězec), platí jen globální.
+            // The tag itself has no attributes (false/string); only the global
+            // ones apply.
             return $globalAttributes;
         }
 
-        // Bez globálních atributů se hodnota přenáší beze změny,
-        // neplatný typ Texy čte jako značku bez atributů.
+        // Without global attributes the value is transferred unchanged;
+        // Texy reads an invalid type as a tag without attributes.
         return is_bool($value) || is_string($value) ? $value : [];
     }
 
@@ -245,9 +248,9 @@ final class ConfigExtractor
     }
 
     /**
-     * `allowedClasses`/`allowedStyles`: kontrakt čeká boolean nebo
-     * seznam řetězců; asociativní pole hostitele by se serializovalo
-     * jako JSON objekt a JS validace by ho odmítla.
+     * `allowedClasses`/`allowedStyles`: the contract expects a boolean or
+     * a list of strings; the host's associative array would serialize as
+     * a JSON object and JS validation would reject it.
      *
      * @param bool|array<array-key, mixed> $value
      *
@@ -277,9 +280,9 @@ final class ConfigExtractor
     }
 
     /**
-     * Převede asociativní pole syntaxí na seznam pouze povolených (true).
-     * Uživatelské syntaxe (mimo valid-syntax-keys.json) vyfiltruje
-     * a zaznamená do warnings.
+     * Converts the associative array of syntaxes to a list of only the
+     * allowed ones (true). Custom syntaxes (outside valid-syntax-keys.json)
+     * are filtered out and recorded in warnings.
      *
      * @param array<string, bool> $allowedSyntax
      * @param list<array{code: string, message: string, syntax: string}> $warnings

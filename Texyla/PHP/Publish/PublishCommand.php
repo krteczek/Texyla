@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Texyla\Publish;
 
 /**
- * Příkazová řádka `vendor/bin/texyla`. Podporuje příkaz `publish`.
+ * The `vendor/bin/texyla` command line. Supports the `publish` command.
  */
 final class PublishCommand
 {
@@ -31,16 +31,16 @@ final class PublishCommand
         next to it as FILE.new.
         TXT;
 
-    /** Nejvíc souborů vypsaných v jedné skupině (zbytek se jen spočítá). */
+    /** Most files listed in one group (the rest are only counted). */
     private const LIST_LIMIT = 8;
 
     /** @var callable(string): void */
     private $write;
 
     /**
-     * @param string $libraryRoot adresář `Texyla/` uvnitř balíčku
-     * @param string $vendorDir adresář `vendor/` aplikace
-     * @param (callable(string): void)|null $write výstup (výchozí STDOUT)
+     * @param string $libraryRoot the `Texyla/` directory inside the package
+     * @param string $vendorDir the application's `vendor/` directory
+     * @param (callable(string): void)|null $write output (default STDOUT)
      */
     public function __construct(
         private readonly string $libraryRoot,
@@ -54,9 +54,10 @@ final class PublishCommand
     }
 
     /**
-     * @param list<string> $argv argumenty včetně názvu skriptu
+     * @param list<string> $argv arguments including the script name
      *
-     * @return int 0 = v pořádku, 1 = `--check` našel rozdíly, 2 = chybné použití nebo chyba
+     * @return int 0 = OK, 1 = `--check` found differences, 2 = incorrect
+     *     usage or an error
      */
     public function run(array $argv): int
     {
@@ -122,7 +123,7 @@ final class PublishCommand
     /**
      * @param list<string> $args
      *
-     * @return array{target: ?string, themes: list<string>, icons: list<string>, force: bool, check: bool, allIcons: bool}|string text chyby
+     * @return array{target: ?string, themes: list<string>, icons: list<string>, force: bool, check: bool, allIcons: bool}|string error text
      */
     private function parseOptions(array $args): array|string
     {
@@ -235,7 +236,8 @@ final class PublishCommand
     }
 
     /**
-     * Vypíše soubory; při větším počtu jen první a počet zbylých.
+     * Lists files; with a larger count, only the first ones and the number
+     * of the rest.
      *
      * @param list<string> $files
      */

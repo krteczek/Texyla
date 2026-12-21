@@ -11,10 +11,10 @@ import type {
 import { getValidSyntaxKeys } from './syntax-registry.js';
 
 /**
- * Načte a zvaliduje konfiguraci z atributu data-texyla-config.
+ * Loads and validates the configuration from the data-texyla-config attribute.
  *
- * Chybějící atribut, neplatný JSON nebo neplatná struktura → throw.
- * Neplatná data se nikdy tiše nenahrazují výchozí konfigurací.
+ * Missing attribute, invalid JSON or invalid structure → throw.
+ * Invalid data is never silently replaced with a default configuration.
  */
 export function readConfigFromTextarea(
   textarea: HTMLTextAreaElement,
@@ -73,10 +73,10 @@ export function readConfigFromTextarea(
 }
 
 /**
- * Načte volitelnou mapu toolbaru z atributu data-texyla-toolbar.
+ * Loads the optional toolbar map from the data-texyla-toolbar attribute.
  *
- * Obsah se podrobně validuje až v button-registry, aby případná chyba
- * byla hlášena jednotně. Tady se kontroluje jen to, že jde o platný JSON.
+ * The content is validated in detail only in button-registry, so that any error
+ * is reported uniformly. Here we only check that it is valid JSON.
  */
 function parseToolbar(textarea: HTMLTextAreaElement): unknown {
   const raw = textarea.getAttribute('data-texyla-toolbar');
@@ -96,10 +96,10 @@ function parseToolbar(textarea: HTMLTextAreaElement): unknown {
 }
 
 /**
- * Ověří seznam povolených syntaxí proti společnému registru.
+ * Checks the list of allowed syntaxes against the shared registry.
  *
- * Registr valid-syntax-keys.json je jediným zdrojem známých
- * identifikátorů syntaxí pro PHP i TypeScript.
+ * The valid-syntax-keys.json registry is the single source of known
+ * syntax identifiers for both PHP and TypeScript.
  */
 function parseAllowedSyntax(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -139,9 +139,9 @@ function parseAllowedSyntax(value: unknown): string[] {
 }
 
 /**
- * Zpracuje varování předaná z PHP.
+ * Processes the warnings passed from PHP.
  *
- * PHP vždy vrací pole warnings, i když je prázdné.
+ * PHP always returns a warnings array, even when it is empty.
  */
 function parseWarnings(value: unknown): TexylaWarning[] {
   if (!Array.isArray(value)) {
@@ -192,7 +192,7 @@ function parseWarnings(value: unknown): TexylaWarning[] {
 }
 
 /**
- * Zvaliduje nastavení Texy předaná v bloku config.
+ * Validates the Texy settings passed in the config block.
  */
 function parseConfig(value: unknown): TexylaTexyConfig {
   if (!isObject(value)) {
@@ -221,8 +221,8 @@ function parseConfig(value: unknown): TexylaTexyConfig {
   const locale = parseString(value.locale, 'config.locale');
   const locales = parseLocales(value.locales);
   const hyphenation = parseBoolean(value.hyphenation, 'config.hyphenation');
-  // Horní mez je limit PCRE2 kvantifikátoru, ze kterého Texy skládá
-  // vzor pro dělení slov; větší hodnota by při renderu selhala.
+  // The upper bound is the PCRE2 quantifier limit from which Texy builds
+  // the word-splitting pattern; a larger value would fail when rendering.
   const hyphenationWordLimit = parseIntegerInRange(
     value.hyphenationWordLimit,
     'config.hyphenationWordLimit',
@@ -231,7 +231,7 @@ function parseConfig(value: unknown): TexylaTexyConfig {
   );
   const headingTop = parseInteger(value.headingTop, 'config.headingTop');
 
-  // Stejná strukturální pravidla jako PHP (Texy Config::validate()).
+  // The same structural rules as PHP (Texy Config::validate()).
   if (headingTop < 1 || headingTop > 6) {
     throw new Error(
       'Texyla: config.headingTop musí být celé číslo od 1 do 6.',
@@ -280,8 +280,8 @@ function parseConfig(value: unknown): TexylaTexyConfig {
 }
 
 /**
- * Zvaliduje mapu locales: locale → {quotes: 4 řetězce, oneLetterWords?}.
- * Prázdné pole představuje prázdnou mapu (PHP serializace).
+ * Validates the locales map: locale → {quotes: 4 strings, oneLetterWords?}.
+ * An empty array represents an empty map (PHP serialization).
  */
 function parseLocales(
   value: unknown,
@@ -328,8 +328,8 @@ function parseLocales(
 }
 
 /**
- * Zvaliduje blok urlPolicy. Vzory se tu nekompilují – to je práce
- * serveru, který je spouští.
+ * Validates the urlPolicy block. Patterns are not compiled here – that is the job of
+ * the server, which runs them.
  */
 function parseUrlPolicy(value: unknown): TexylaUrlPolicy {
   if (!isObject(value)) {
@@ -353,7 +353,7 @@ function parseUrlPolicy(value: unknown): TexylaUrlPolicy {
 const TAG_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9-]*$/;
 
 /**
- * Zvaliduje blok htmlOutput včetně tvaru názvů značek.
+ * Validates the htmlOutput block, including the shape of tag names.
  */
 function parseHtmlOutput(value: unknown): TexylaHtmlOutput {
   if (!isObject(value)) {
@@ -392,9 +392,9 @@ function parseHtmlOutput(value: unknown): TexylaHtmlOutput {
       value.preserveSpaces,
       'htmlOutput.preserveSpaces',
     ),
-    // Horní mez je vlastní ochrana Texyly inspirovaná MaxIndent
-    // Texy (není to horní mez Texy): ochrana endpointu před alokací
-    // obřího řetězce tabulátorů z klientské hodnoty.
+    // The upper bound is Texyla's own safeguard inspired by Texy's MaxIndent
+    // (it is not Texy's upper bound): it protects the endpoint from allocating
+    // a huge string of tabs from a client-supplied value.
     baseIndent: parseIntegerInRange(value.baseIndent, 'htmlOutput.baseIndent', 0, 100),
     lineWrap: parseInteger(value.lineWrap, 'htmlOutput.lineWrap'),
     textAlignClasses: parseStringMap(
@@ -480,8 +480,8 @@ function parseTagName(value: unknown, path: string): string {
 }
 
 /**
- * Zvaliduje mapu řetězec → řetězec (případně null).
- * Prázdné pole představuje prázdnou mapu (PHP serializace).
+ * Validates a string → string map (possibly null).
+ * An empty array represents an empty map (PHP serialization).
  */
 function parseStringMap(
   value: unknown,
@@ -514,7 +514,7 @@ function parseStringMap(
   return result;
 }
 
-/** Objekt mapy; prázdné pole z PHP serializace znamená prázdnou mapu. */
+/** A map object; an empty array from PHP serialization means an empty map. */
 function parseMapObject(
   value: unknown,
   path: string,
@@ -580,7 +580,7 @@ function parseInteger(value: unknown, path: string): number {
 }
 
 /**
- * Zvaliduje HTML policy včetně všech vnořených hodnot.
+ * Validates the HTML policy, including all nested values.
  */
 function parseHtmlPolicy(value: unknown): TexylaHtmlPolicy {
   if (!isObject(value)) {
@@ -613,11 +613,11 @@ function parseHtmlPolicy(value: unknown): TexylaHtmlPolicy {
 /**
  * allowedTags:
  * - boolean
- * - objekt, jehož hodnoty jsou boolean, string nebo pole stringů
+ * - an object whose values are boolean, string or an array of strings
  *
- * PHP může prázdné pole allowedTags serializovat jako JSON [].
- * V tomto konkrétním poli představuje prázdné pole prázdnou mapu značek.
- * Neprázdná pole jsou nadále odmítnuta.
+ * PHP may serialize an empty allowedTags array as JSON [].
+ * In this particular field, an empty array represents an empty tag map.
+ * Non-empty arrays are still rejected.
  */
 function parseAllowedTags(
   value: unknown,
@@ -670,7 +670,7 @@ function parseAllowedTags(
 }
 
 /**
- * Zvaliduje pole řetězců nebo boolean.
+ * Validates an array of strings or a boolean.
  */
 function parseStringList(
   value: unknown,
@@ -698,11 +698,11 @@ function parseStringList(
 }
 
 /**
- * Ověří, že objekt obsahuje všechny povinné vlastnosti.
+ * Checks that the object contains all required properties.
  *
- * Vlastnosti navíc se ignorují: PHP část může konfiguraci v budoucnu
- * rozšířit a starší JavaScript kvůli tomu nesmí přestat fungovat.
- * Chybějící povinná vlastnost naopak znamená rozbitý kontrakt.
+ * Extra properties are ignored: the PHP side may extend the configuration in the future
+ * and older JavaScript must not stop working because of that.
+ * A missing required property, on the other hand, means a broken contract.
  */
 function assertRequiredKeys(
   value: Record<string, unknown>,

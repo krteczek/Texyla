@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-// Demo Texyly. Žije ve veřejném adresáři `public/texyla/`, kam příkaz
-// `php bin/texyla publish` zapisuje i JavaScript, motivy a endpoint.
-// Dokud nejsou publikované, není co zobrazit.
+// The Texyla demo. It lives in the public `public/texyla/` directory,
+// where the `php bin/texyla publish` command also writes the JavaScript,
+// themes and endpoint. Until they are published, there is nothing to show.
 
 if (!is_file(__DIR__ . '/texyla.js')) {
     http_response_code(503);
@@ -19,9 +19,9 @@ require __DIR__ . '/../../vendor/autoload.php';
 use Texy\Texy;
 use Texyla\Config;
 
-// Jeden text, tři různá nastavení Texy. Každá textarea má vlastní
-// instanci Texy, takže i vlastní konfiguraci – přesně to, co umí
-// Texyla přenést do JavaScriptu a poslat zpět endpointu.
+// One text, three different Texy settings. Each textarea has its own
+// Texy instance and thus its own configuration – exactly what Texyla
+// can transfer to JavaScript and send back to the endpoint.
 
 $cleaner = require __DIR__ . '/../../demo/demoTexyCleaner.php';
 $profiles = require __DIR__ . '/../../demo/demoTexyProfiles.php';
@@ -38,12 +38,12 @@ if ($text === false) {
     $text = '';
 }
 
-// Demo může běžet z docrootu `/` i z `/public/texyla/`. Cesty k assetům
-// a endpointu proto odvodíme z adresáře, ve kterém leží tento skript.
+// The demo can run from the docroot `/` as well as from `/public/texyla/`. The
+// asset and endpoint paths are therefore derived from this script's directory.
 $scriptName = $_SERVER['SCRIPT_NAME'] ?? '/texyla/index.php';
 $scriptName = str_replace('\\', '/', $scriptName);
 
-// Když server vrátí adresář místo index.php, chovej se, jako by šlo o index.php.
+// If the server returns a directory instead of index.php, treat it as index.php.
 if (str_ends_with($scriptName, '/')) {
     $scriptName .= 'index.php';
 }
@@ -57,8 +57,8 @@ if ($basePath === '.' || $basePath === '/') {
 $endpoint = $basePath . '/texyla-endpoint.php';
 $assetsBase = $basePath;
 
-// Lidsky editovatelná mapa toolbaru. Když chybí, použije se mapa
-// zabudovaná v texyla.js.
+// Human-editable toolbar map. If it is missing, the map built into
+// texyla.js is used.
 $toolbar = null;
 $toolbarFile = __DIR__ . '/toolbar.json';
 
@@ -77,7 +77,7 @@ if (is_file($toolbarFile)) {
     $toolbar = $decoded;
 }
 
-// Téma se vybírá pro celou stránku, aby šla porovnat i vizuální stránka.
+// The theme is chosen for the whole page so the visuals can be compared too.
 $themes = ['classic', 'light', 'modern'];
 $theme = 'modern';
 
@@ -85,14 +85,14 @@ if (isset($_GET['theme']) && is_string($_GET['theme']) && in_array($_GET['theme'
     $theme = $_GET['theme'];
 }
 
-// Verze assetů = čas změny CSS tématu, aby prohlížeč nesáhl po staré kopii.
+// Asset version = theme CSS modification time, so no stale copy is served.
 $themeFile = __DIR__ . '/themes/' . $theme . '/theme.css';
 $themeMtime = is_file($themeFile) ? filemtime($themeFile) : false;
 $themeVersion = $themeMtime === false ? '' : (string) $themeMtime;
 
 /**
- * Sestaví Texy pro jeden profil. Cleaner nejdřív všechno zakáže,
- * profil pak povolí, co potřebuje.
+ * Builds Texy for one profile. The cleaner first disables everything,
+ * then the profile enables what it needs.
  *
  * @param array<string, mixed> $settings
  */
@@ -134,12 +134,12 @@ foreach ($profileNames as $name) {
             $themeVersion,
             languageSwitch: true,
             toolbar: $toolbar,
-            // Počítadlo bajtů: limit je velikost databázového pole
-            // aplikace, aby se text při zápisu vešel bez uříznutí
-            // nebo chyby. Demo žádné pole nemá, 1500 B je cvičná
-            // hodnota těsně nad délkou demo textu (1351 B), aby šlo
-            // překročení snadno vyzkoušet. Editor jen varuje, nic
-            // nevynucuje a limit se neposílá do endpointu.
+            // Byte counter: the limit is the size of the application's
+            // database field, so the text fits when stored without
+            // truncation or an error. The demo has no field; 1500 B is
+            // a practice value just above the demo text length (1351 B)
+            // so exceeding it is easy to try. The editor only warns,
+            // enforces nothing, and the limit is not sent to the endpoint.
             maxBytes: 1500,
         ),
         'syntaxes' => $enabled,

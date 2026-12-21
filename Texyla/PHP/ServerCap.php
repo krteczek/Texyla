@@ -7,24 +7,25 @@ namespace Texyla;
 use Texy\Texy;
 
 /**
- * Serverový strop: omezení konfigurace od klienta (průnik klient × server).
+ * Server cap: limiting the client configuration (client × server
+ * intersection).
  *
- * Interní třída. Veřejné rozhraní je fasáda {@see Config}.
+ * Internal class. The public interface is the {@see Config} facade.
  *
  * @internal
  */
 final class ServerCap
 {
     /**
-     * Protne klientskou konfiguraci se serverovým stropem.
+     * Intersects the client configuration with the server cap.
      *
-     * Serverový strop má stejný tvar jako konfigurace instance. Texyla ho
-     * nikdy nepoužije k rozšíření toho, co poslal klient – jen k zúžení.
-     * Co server nezmíní, zůstává na klientovi. Klíč allowedSyntax nebo
-     * htmlPolicy, který klient vůbec neposlal, se stropem nedoplňuje
-     * (platí bezpečný výchozí stav z apply()). Výjimkou je config:
-     * serverové hodnoty se vynucují vždy, i když klient blok config
-     * vynechal nebo poslal neplatně.
+     * The server cap has the same shape as the instance configuration.
+     * Texyla never uses it to broaden what the client sent — only to narrow
+     * it. Whatever the server does not mention is left to the client. An
+     * allowedSyntax or htmlPolicy key that the client did not send at all
+     * is not filled in from the cap (the safe default state from apply()
+     * applies). The exception is config: server values are always enforced,
+     * even if the client omitted the config block or sent it invalid.
      *
      * @param array<string, mixed> $requested
      * @param array<string, mixed> $server
@@ -37,7 +38,7 @@ final class ServerCap
      *     }
      * }
      *
-     * @throws \InvalidArgumentException při neplatném serverovém stropu
+     * @throws \InvalidArgumentException on an invalid server cap
      */
     public static function constrain(array $requested, array $server): array
     {
@@ -128,7 +129,7 @@ final class ServerCap
         $client = $requested['allowedSyntax'];
 
         if (!is_array($client) || !array_is_list($client)) {
-            // Neplatný tvar ohlásí až apply() – tady ho neměníme.
+            // apply() reports the invalid shape — we do not change it here.
             return $requested;
         }
 
@@ -201,10 +202,11 @@ final class ServerCap
             return $requested;
         }
 
-        // Serverové hodnoty config se vynucují vždy, i když klient blok
-        // config vůbec neposlal nebo ho poslal neplatně. Jinak by vynechání
-        // bloku obešlo vynucení, které při "config": {} platí. Neplatný
-        // tvar se ohlásí stejnou chybou, jakou by dal apply().
+        // Server config values are always enforced, even if the client did
+        // not send the config block at all or sent it invalid. Otherwise,
+        // omitting the block would bypass the enforcement that applies with
+        // "config": {}. An invalid shape is reported with the same error
+        // that apply() would give.
         $current = self::mapToArray($requested['config'] ?? null);
 
         if (!array_key_exists('config', $requested)) {
@@ -266,9 +268,10 @@ final class ServerCap
 
         $knownOptions = ['allowedTags', 'allowedClasses', 'allowedStyles'];
 
-        // Serverové hodnoty se validují vždy, i když klient htmlPolicy
-        // neposlal nebo poslal neplatně. Neplatný strop je chyba nasazení
-        // a nesmí tiše projít jen proto, že se zrovna neuplatnil.
+        // Server values are always validated, even if the client did not
+        // send htmlPolicy or sent it invalid. An invalid cap is a deployment
+        // error and must not silently pass just because it did not happen
+        // to apply.
         $validated = [];
 
         foreach ($server as $key => $value) {
@@ -326,9 +329,9 @@ final class ServerCap
             $current[$key] = $effective;
         }
 
-        // Zpět se zapisuje jen při skutečném omezení. Jinak by se
-        // prázdný JSON objekt {} převedl na prázdné pole [] a apply()
-        // by platné htmlPolicy:{} odmítl jako neplatný tvar.
+        // Written back only on an actual restriction. Otherwise an empty
+        // JSON object {} would turn into an empty array [] and apply()
+        // would reject a valid htmlPolicy:{} as an invalid shape.
         if ($restricted) {
             $requested['htmlPolicy'] = $current;
         }
@@ -337,13 +340,13 @@ final class ServerCap
     }
 
     /**
-     * Stropní allowedTags se validuje striktně (neplatný strop je chyba
-     * nasazení), ale přijímá i nativní tvary Texy – seznamový prvek
-     * `'strong'` a globální klíč `'*'` – protože strop má stejný tvar
-     * jako konfigurace instance a hostitel ho z ní může opsat. Tvary
-     * se pak normalizují stejně jako v extract() (seznam na mapu,
-     * `'*'` rozpuštěné do značek), aby průnik s klientskou mapou
-     * porovnával srovnatelné.
+     * The cap's allowedTags is validated strictly (an invalid cap is a
+     * deployment error), but it also accepts Texy's native shapes — the
+     * list item `'strong'` and the global key `'*'` — because the cap has
+     * the same shape as the instance configuration and the host may copy
+     * it from there. The shapes are then normalized as in extract() (list
+     * to map, `'*'` dissolved into the tags) so that the intersection with
+     * the client map compares like with like.
      *
      * @return array<string, bool|string|list<string>>|bool
      */
@@ -365,7 +368,7 @@ final class ServerCap
 
         foreach ($value as $tag => $attributes) {
             if (is_int($tag)) {
-                // Seznamový tvar: hodnota je název značky bez atributů.
+                // List shape: the value is a tag name without attributes.
                 if (
                     !is_string($attributes)
                     || ($attributes !== '*'
@@ -468,8 +471,8 @@ final class ServerCap
             return $server;
         }
 
-        // Názvy tagů se porovnávají bez ohledu na velikost písmen (jako v Texy
-        // i v HTML). Ve výsledku zůstává zápis, který poslal klient.
+        // Tag names are compared case-insensitively (as in Texy and in
+        // HTML). The spelling the client sent remains in the result.
         $requestedTags = self::tagsByLowercaseName($requested);
         $result = [];
 
@@ -490,13 +493,13 @@ final class ServerCap
     }
 
     /**
-     * Seskupí tagy podle názvu malými písmeny. Postupuje jako Texy:
-     * klíč zapsaný přesně malými písmeny má přednost, jinak vyhrává první.
-     * Neřetězcové klíče se přeskočí (později je odmítne `ConfigApplier`).
+     * Groups tags by lowercase name. Proceeds as Texy does: a key written
+     * exactly in lowercase takes precedence, otherwise the first one wins.
+     * Non-string keys are skipped (`ConfigApplier` rejects them later).
      *
      * @param array<mixed, mixed> $tags
      *
-     * @return array<string, array{string, mixed}> název malými písmeny => [původní klíč, hodnota]
+     * @return array<string, array{string, mixed}> lowercase name => [original key, value]
      */
     private static function tagsByLowercaseName(array $tags): array
     {
@@ -548,16 +551,16 @@ final class ServerCap
     }
 
     /**
-     * Průnik atributů jednoho tagu (klient × server).
+     * Intersection of one tag's attributes (client × server).
      *
-     * Hodnotu u tagu čte Texy 4 takto (`HtmlPolicy::getAllowedAttrs()`):
-     *  - `true` = libovolné atributy,
-     *  - seznam = jen vyjmenované atributy,
-     *  - cokoli jiného (`false`, `''`, jiný řetězec) = tag je povolený,
-     *    ale bez atributů.
+     * Texy 4 reads a tag's value as follows (`HtmlPolicy::getAllowedAttrs()`):
+     *  - `true` = any attributes,
+     *  - a list = only the listed attributes,
+     *  - anything else (`false`, `''`, another string) = the tag is allowed,
+     *    but without attributes.
      *
-     * Výsledek nikdy nepovolí víc, než chtěl klient, ani víc, než dovolí
-     * server.
+     * The result never allows more than the client wanted, nor more than
+     * the server permits.
      *
      * @param mixed $requested
      * @param mixed $server
@@ -577,17 +580,17 @@ final class ServerCap
         }
 
         if (!is_array($requested)) {
-            // Klient sám nechce žádné atributy; nic se nerozšiřuje.
+            // The client itself wants no attributes; nothing is broadened.
             return self::attributeValue($requested);
         }
 
         if (!is_array($server)) {
-            // Server atributy nedovoluje.
+            // The server does not allow attributes.
             return self::attributeValue($server);
         }
 
-        // Názvy atributů se porovnávají bez ohledu na velikost písmen (jako
-        // v Texy); u zachovaných položek zůstává zápis od klienta.
+        // Attribute names are compared case-insensitively (as in Texy);
+        // kept items retain the client's spelling.
         $serverNames = array_map('strtolower', self::stringItems($server));
 
         return array_values(
@@ -695,10 +698,10 @@ final class ServerCap
             return;
         }
 
-        // Zbývající klíče (typography, hyphenation, headingIds, mergeLines)
-        // jsou booleovské – stejně striktně jako u klienta v apply().
-        // Číslo 0/1 by jinak tiše prošlo a apply() by vynucenou hodnotu
-        // odmítl jako chybu klienta.
+        // The remaining keys (typography, hyphenation, headingIds,
+        // mergeLines) are boolean — just as strictly as for the client in
+        // apply(). A number 0/1 would otherwise silently pass and apply()
+        // would reject the enforced value as a client error.
         if (!is_bool($value)) {
             throw new \InvalidArgumentException(
                 sprintf(
@@ -710,11 +713,11 @@ final class ServerCap
     }
 
     /**
-     * Hodnota na místě, kde se čeká objekt/mapa. JSON objekt si
-     * z dekódování zachovává identitu (stdClass), aby se nezaměnil
-     * se seznamem ani při číselných klíčích; tady se převede na pole.
-     * Prázdné pole `[]` je prázdná mapa, neprázdný seznam ani jiný
-     * typ mapou není (null).
+     * A value in a place where an object/map is expected. A JSON object
+     * keeps its identity from decoding (stdClass) so that it is not
+     * confused with a list even with numeric keys; here it is converted to
+     * an array. An empty array `[]` is an empty map; a non-empty list or
+     * any other type is not a map (null).
      *
      * @return array<mixed, mixed>|null
      */

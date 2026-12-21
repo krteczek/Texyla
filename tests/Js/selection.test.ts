@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 /**
- * Testy práce s výběrem textu.
+ * Tests for working with the text selection.
  */
 
 let dom: JSDOM;
@@ -140,7 +140,7 @@ describe('selection', () => {
       let count = 0;
       ta.addEventListener('input', () => count++);
 
-      // Simulace prohlížeče: insertText nahradí výběr a vyšle input.
+      // Browser simulation: insertText replaces the selection and fires input.
       (document as any).execCommand = vi.fn(
         (command: string, _ui: boolean, text: string) => {
           expect(command).toBe('insertText');
@@ -237,7 +237,7 @@ describe('selection', () => {
       replaceSelection(inFieldset, 'ahoj');
       expect(inFieldset.value).toBe('hello');
 
-      // Potomek prvního legendu zůstává podle HTML editovatelný.
+      // A descendant of the first legend remains editable according to HTML.
       expect(isTextareaEditable(inLegend)).toBe(true);
       replaceSelection(inLegend, 'ahoj');
       expect(inLegend.value).toBe('ahoj');

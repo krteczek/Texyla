@@ -8,18 +8,19 @@ use Texy\HeadingBalancing;
 use Texy\Texy;
 
 /**
- * Aplikace konfigurace od klienta na Texy instanci s validací a hlášením chyb.
+ * Applying client configuration to a Texy instance, with validation and
+ * error reporting.
  *
- * Interní třída. Veřejné rozhraní je fasáda {@see Config}.
+ * Internal class. The public interface is the {@see Config} facade.
  *
  * @internal
  */
 final class ConfigApplier
 {
     /**
-     * Aplikuje konfiguraci na Texy instanci.
+     * Applies configuration to a Texy instance.
      *
-     * Neplatné položky se ignorují, ostatní platné položky se aplikují.
+     * Invalid items are ignored; the remaining valid items are applied.
      *
      * @param array<string, mixed> $config
      *
@@ -35,10 +36,10 @@ final class ConfigApplier
             'warning' => [],
         ];
 
-        // Bezpečné výchozí nastavení. Všechny dosavadní klíče instance
-        // se zachovají na false: vlastní syntaxe hostitele, která
-        // v konfiguraci není, musí zůstat zakázaná – chybějící klíč
-        // Texy bere jako povolenou syntaxi.
+        // Safe default settings. All existing keys of the instance are
+        // kept at false: a custom syntax of the host that is not in the
+        // configuration must remain disabled — Texy treats a missing key
+        // as an allowed syntax.
         $disabledSyntaxes = self::createDefaultDisabledSyntaxes();
 
         foreach ($texy->allowedSyntax as $name => $_enabled) {
@@ -114,17 +115,17 @@ final class ConfigApplier
 
 
     /**
-     * Hodnota na místě, kde kontrakt čeká objekt/mapu.
+     * A value in a place where the contract expects an object/map.
      *
-     * JSON objekt si z dekódování zachovává identitu (stdClass),
-     * aby se nezaměnil se seznamem – i když má číselné klíče
-     * (`{"0": …}`), které by v PHP poli vytvořily seznam. Tady se
-     * převede na pole (číselné klíče se stanou int, volající je
-     * čtou jako řetězce). Prázdné pole `[]` se bere jako prázdná
-     * mapa (explicitní výjimka, viz JS) – kromě hlavních bloků
-     * kontraktu (`$allowEmptyList = false`), kde JS vyžaduje objekt
-     * a prázdné pole odmítá. Neprázdný seznam ani jiný typ mapou
-     * není a vrací se null.
+     * A JSON object keeps its identity from decoding (stdClass) so that it
+     * is not confused with a list — even when it has numeric keys
+     * (`{"0": …}`) that would form a list in a PHP array. Here it is
+     * converted to an array (numeric keys become int; callers read them as
+     * strings). An empty array `[]` is taken as an empty map (an explicit
+     * exception, see the JS) — except for the contract's main blocks
+     * (`$allowEmptyList = false`), where the JS requires an object and
+     * rejects an empty array. A non-empty list or any other type is not a
+     * map, and null is returned.
      *
      * @return array<mixed, mixed>|null
      */
@@ -230,8 +231,8 @@ final class ConfigApplier
 
         $knownOptions = TexyConfigRules::TEXY_CONFIG_KEYS;
 
-        // locales musí platit dřív, než se validuje locale, bez ohledu
-        // na pořadí klíčů v JSON.
+        // locales must take effect before locale is validated,
+        // regardless of the key order in the JSON.
         if (array_key_exists('locales', $value)) {
             $locales = $value['locales'];
             unset($value['locales']);
@@ -309,10 +310,10 @@ final class ConfigApplier
                 $locales = self::validateLocales($optionValue, $messages);
 
                 if ($locales !== null) {
-                    // Efektivní locale po aplikaci celého bloku: hodnota
-                    // z bloku, jinak současná. Mapa bez ní by shodila
-                    // Texy validaci při renderu (500 místo chyby klienta),
-                    // proto se taková mapa neaplikuje.
+                    // The effective locale after applying the whole block: the value
+                    // from the block, otherwise the current one. A map without it
+                    // would crash Texy's validation when rendering (a 500 instead of a
+                    // client error), so such a map is not applied.
                     $effectiveLocale = $value['locale'] ?? $texy->config->locale;
 
                     if (!is_string($effectiveLocale) || !array_key_exists($effectiveLocale, $locales)) {
@@ -441,9 +442,9 @@ final class ConfigApplier
                 if (is_bool($optionValue)) {
                     $texy->htmlPolicy->allowedTags = $optionValue;
                 } elseif (($tags = self::mapToArray($optionValue)) !== null) {
-                    // Objekt je mapa značek (i s číselnými klíči, které
-                    // pak neprojdou jako názvy značek); prázdné pole []
-                    // se bere jako prázdná mapa (explicitní výjimka).
+                    // An object is a map of tags (even with numeric keys, which then
+                    // fail as tag names); an empty array [] is taken as an empty map
+                    // (an explicit exception).
                     $texy->htmlPolicy->allowedTags = self::validateAllowedTags(
                         $tags,
                         $messages,
@@ -499,8 +500,8 @@ final class ConfigApplier
     }
 
     /**
-     * Aplikuje URL politiku na sdílenou instanci `$texy->urlPolicy`
-     * (tatáž instance, kterou drží i `htmlPolicy` a renderer).
+     * Applies the URL policy to the shared `$texy->urlPolicy` instance
+     * (the same instance that `htmlPolicy` and the renderer also hold).
      *
      * @param mixed $value
      * @param array{
@@ -578,8 +579,8 @@ final class ConfigApplier
     }
 
     /**
-     * Ověří, že vzor jde zkompilovat stejně, jak ho spouští Texy
-     * (Regexp přidává modifikátor `u`).
+     * Verifies that the pattern compiles the same way Texy runs it
+     * (Regexp adds the `u` modifier).
      */
     private static function isCompilablePattern(string $pattern): bool
     {
@@ -595,8 +596,9 @@ final class ConfigApplier
     }
 
     /**
-     * Aplikuje blok htmlOutput. `imageBasePath` se nepřenáší – když ho
-     * klient pošle, je to neznámá volba a ignoruje se s varováním.
+     * Applies the htmlOutput block. `imageBasePath` is not transferred —
+     * if the client sends it, it is an unknown option and is ignored with
+     * a warning.
      *
      * @param mixed $value
      * @param array{
@@ -654,13 +656,13 @@ final class ConfigApplier
                     continue;
                 }
 
-                // baseIndent: vlastní mez Texyly inspirovaná MaxIndent
-                // Texy, ochrana endpointu před alokací obřího řetězce
-                // tabulátorů (není to horní mez Texy).
-                // lineWrap: jen rozsah bezpečných celých čísel, aby
-                // PHP a JS přijímaly stejnou množinu čísel; samotná
-                // hodnota alokační riziko nemá (velká šířka jen
-                // znamená „nezalamovat“, záporná zalamování vypíná).
+                // baseIndent: Texyla's own limit, inspired by Texy's MaxIndent;
+                // protection of the endpoint against allocating a huge string
+                // of tabs (it is not Texy's upper limit).
+                // lineWrap: only the safe integer range, so that PHP and JS
+                // accept the same set of numbers; the value itself carries no
+                // allocation risk (a large width just means "do not wrap", and
+                // a negative one disables wrapping).
                 [$min, $max] = $key === 'baseIndent'
                     ? [TexyConfigRules::MIN_BASE_INDENT, TexyConfigRules::MAX_BASE_INDENT]
                     : [-TexyConfigRules::MAX_SAFE_INTEGER, TexyConfigRules::MAX_SAFE_INTEGER];
@@ -729,7 +731,7 @@ final class ConfigApplier
                 continue;
             }
 
-            // Třídové mapy: textAlignClasses, verticalAlignClasses,
+            // Class maps: textAlignClasses, verticalAlignClasses,
             // floatClasses, horizontalRuleClasses.
             $knownKeys = match ($key) {
                 'textAlignClasses' => ['left', 'right', 'center', 'justify'],
@@ -749,8 +751,8 @@ final class ConfigApplier
             );
 
             if ($map !== null) {
-                // Třídové mapy mají v Texy pevný tvar; chybějící klíč
-                // znamená totéž co null (renderer čte přes ?? null).
+                // Class maps have a fixed shape in Texy; a missing key means the
+                // same as null (the renderer reads via ?? null).
                 match ($key) {
                     'textAlignClasses' => $texy->htmlOutput->textAlignClasses = [
                         'left' => $map['left'] ?? null,
@@ -794,7 +796,7 @@ final class ConfigApplier
     }
 
     /**
-     * Zvaliduje seznam názvů značek.
+     * Validates a list of tag names.
      *
      * @param mixed $value
      * @param array{
@@ -831,7 +833,7 @@ final class ConfigApplier
     }
 
     /**
-     * Zvaliduje mapu phraseTags: známý klíč fráze → název značky.
+     * Validates the phraseTags map: known phrase key → tag name.
      *
      * @param mixed $value
      * @param array{
@@ -900,11 +902,11 @@ final class ConfigApplier
     }
 
     /**
-     * Zvaliduje mapu řetězec → řetězec (případně null).
+     * Validates a string → string map (possibly null).
      *
-     * Neplatná položka znamená chybu a celá mapa se neaplikuje, aby
-     * nevznikl napůl převzatý stav. Neznámý klíč z $knownKeys se jen
-     * varovně ignoruje.
+     * An invalid item means an error and the whole map is not applied, so
+     * that no half-adopted state arises. An unknown key from $knownKeys is
+     * only ignored with a warning.
      *
      * @param mixed $value
      * @param array{
@@ -939,8 +941,8 @@ final class ConfigApplier
         $result = [];
 
         foreach ($value as $mapKey => $mapValue) {
-            // Číselný klíč z JSON objektu se v PHP poli změní na int;
-            // pro mapy je to pořád tentýž klíč.
+            // A numeric key from a JSON object becomes an int in a PHP
+            // array; for maps it is still the same key.
             $mapKey = (string) $mapKey;
 
             if ($knownKeys !== null && !in_array($mapKey, $knownKeys, true)) {
@@ -979,7 +981,7 @@ final class ConfigApplier
     }
 
     /**
-     * Zvaliduje mapu locales: locale → {quotes: 4 řetězce, oneLetterWords?}.
+     * Validates the locales map: locale → {quotes: 4 strings, oneLetterWords?}.
      *
      * @param mixed $value
      * @param array{
@@ -1008,8 +1010,8 @@ final class ConfigApplier
         $result = [];
 
         foreach ($value as $locale => $definition) {
-            // Číselný klíč z JSON objektu se v PHP poli změní na int;
-            // pro mapu je to pořád tentýž název locale.
+            // A numeric key from a JSON object becomes an int in a PHP
+            // array; for the map it is still the same locale name.
             $locale = (string) $locale;
             $definition = self::mapToArray($definition);
 

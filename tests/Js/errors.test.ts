@@ -144,12 +144,12 @@ describe('chyby a varování', () => {
     it('initAll uloží chybu do globálního seznamu', async () => {
         const Texyla = await loadLibrary();
 
-        // Neplatná textarea — má data-texyla-config, ale neplatný JSON.
+        // Invalid textarea — it has data-texyla-config but invalid JSON.
         const bad = document.createElement('textarea');
         bad.setAttribute('data-texyla-config', '{not json');
         document.body.appendChild(bad);
 
-        // Platná textarea.
+        // Valid textarea.
         const good = makeTextarea();
 
         Texyla.initAll(document);
