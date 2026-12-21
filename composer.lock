@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ac0d47b0c33a3a0e68b33dd0ab1d8a5f",
+    "content-hash": "5fc4c2211b08020922223a98c5abca0d",
     "packages": [
         {
             "name": "texy/texy",

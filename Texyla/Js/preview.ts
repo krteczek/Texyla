@@ -72,9 +72,11 @@ export class PreviewView {
   /**
    * Vykreslí HTML náhledu.
    *
-   * HTML pochází z PHP endpointu, který ho vygeneroval přes Texy
-   * s HTML politikou předanou hostitelskou aplikací. Vkládá se proto
-   * jako důvěryhodný obsah – nikdy ne surový vstup od uživatele.
+   * HTML vrátil PHP endpoint podle konfigurace, kterou klient poslal;
+   * klient ji může pozměnit, takže endpoint není bezpečnostní filtr
+   * a vykreslení přes innerHTML není bezpečnostní hranice. Jde o náhled
+   * vlastního textu (self-XSS); za bezpečné zobrazení jiným uživatelům
+   * odpovídá hostitelská aplikace.
    */
   render(html: string): void {
     this.clear();

@@ -53,7 +53,7 @@ require __DIR__ . '/../../vendor/autoload.php';
 (new Texyla\Endpoint())->handle();
 ```
 
-**Both** constants are required:
+**Both** constants are required. The generated endpoint defines them only when they are not defined yet, so they can be defined beforehand in the application's entry script and the predefined values are kept:
 
 - `TEXYLA_MAX_REQUEST_SIZE` — a positive integer smaller than `PHP_INT_MAX`, the maximum request body size in bytes. The generated endpoint defines it as 160 KiB = 163840 B; the text and the configuration must both fit in the limit. It is the only size limit – there is no separate text-length limit.
 - `TEXYLA_LOG_ERRORS` — a `bool`, whether internal errors are logged.

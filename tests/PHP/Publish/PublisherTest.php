@@ -131,6 +131,10 @@ final class PublisherTest extends PublishTestCase
         self::assertStringContainsString("require __DIR__ . '/../../vendor/autoload.php';", $endpoint);
         self::assertStringNotContainsString('{{AUTOLOAD}}', $endpoint);
 
+        // Předdefinované konstanty z aplikace se nesmí přepsat ani vyvolat warning.
+        self::assertStringContainsString("if (!defined('TEXYLA_MAX_REQUEST_SIZE'))", $endpoint);
+        self::assertStringContainsString("if (!defined('TEXYLA_LOG_ERRORS'))", $endpoint);
+
         // Nesmí vyhodit ParseError.
         self::assertNotEmpty(token_get_all($endpoint, TOKEN_PARSE));
     }

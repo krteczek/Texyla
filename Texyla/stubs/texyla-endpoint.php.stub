@@ -8,9 +8,15 @@ declare(strict_types=1);
 // změnili; novou verzi uloží vedle jako texyla-endpoint.php.new.
 
 // Limit velikosti těla požadavku v bajtech (160 KiB). Text i konfigurace
-// se do něj musí vejít; upravte podle potřeb instalace.
-define('TEXYLA_MAX_REQUEST_SIZE', 163840);
-define('TEXYLA_LOG_ERRORS', false);
+// se do něj musí vejít; upravte podle potřeb instalace. Konstanty lze
+// definovat i předem ve vstupním skriptu aplikace; předdefinované hodnoty
+// se nepřepíší.
+if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
+    define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+}
+if (!defined('TEXYLA_LOG_ERRORS')) {
+    define('TEXYLA_LOG_ERRORS', false);
+}
 
 require {{AUTOLOAD}};
 

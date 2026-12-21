@@ -28,6 +28,7 @@ since the 1.0.1 release.
 - [x] Updated the API, configuration, security, and JSON contract documentation, including the JavaScript API and `destroy()` in `api.md`; the README states that the package is on Packagist.
 
 ### Fixed
+- [x] The generated endpoint defines the `TEXYLA_MAX_REQUEST_SIZE` and `TEXYLA_LOG_ERRORS` constants only when they are not defined yet; predefining them in the application's entry script no longer triggers a warning and the values are kept.
 - [x] A preview timeout while slowly reading the response body reports `ENDPOINT_TIMEOUT`, not invalid JSON; the docroot check rejects symbolic links; dialog validation also checks the maximum value of numeric fields.
 - [x] Publish runs under an exclusive lock outside the target directory (a deterministic name in the system temporary directory): a concurrent publish to the same target fails immediately, and `publish --check` takes the same lock shared, so it waits for a running publish while creating and changing nothing in the target, including for the first publish.
 - [x] Publish never writes or deletes through symlinks, never overwrites or deletes foreign `*.new` files, and writes atomically (temporary file + rename, manifest last), so an interruption never leaves a broken file and the next publish reconciles the manifest. When renaming over an existing file fails on Windows, the original is moved to a backup and restored, so it cannot be lost; temporary files left by an interrupted publish are cleaned up after an hour and backups are reported as a warning.

@@ -27,6 +27,7 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 - [x] Dokumentace API, konfigurace, bezpečnostního modelu a JSON kontraktu aktualizována, včetně JavaScriptového API a `destroy()` v `api.md`; README uvádí, že balíček je na Packagistu.
 
 ### Opraveno
+- [x] Vygenerovaný endpoint definuje konstanty `TEXYLA_MAX_REQUEST_SIZE` a `TEXYLA_LOG_ERRORS` jen tehdy, když ještě nejsou definované; předdefinování ve vstupním skriptu aplikace už nevyvolá warning a hodnoty zůstanou zachovány.
 - [x] Timeout náhledu i při pomalém čtení těla odpovědi hlásí `ENDPOINT_TIMEOUT`, ne neplatný JSON; kontrola docrootu odmítá symbolické odkazy; validace dialogů kontroluje i maximální hodnotu číselných polí.
 - [x] Publish běží pod výhradním zámkem mimo cílový adresář (deterministický název v systémovém dočasném adresáři): souběžná publikace do téhož cíle selže hned a `publish --check` bere tentýž zámek sdíleně, takže počká na běžící publikaci a v cíli přitom nic nevytváří ani nemění, a to i při první publikaci.
 - [x] Publish nezapisuje ani nemaže přes symlinky, nepřepisuje ani nemaže cizí `*.new` soubory a zapisuje atomicky (dočasný soubor + přejmenování, manifest poslední), takže přerušení nenechá rozbitý soubor a další publikace si manifest sama srovná. Při selhání přejmenování na Windows se původní soubor přesouvá do zálohy a vrací zpět, takže nemůže zmizet; dočasné soubory po přerušené publikaci se po hodině uklízejí a zálohy se hlásí varováním.

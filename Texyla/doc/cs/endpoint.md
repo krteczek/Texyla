@@ -51,7 +51,7 @@ require __DIR__ . '/../../vendor/autoload.php';
 (new Texyla\Endpoint())->handle();
 ```
 
-Povinné jsou **obě** konstanty:
+Povinné jsou **obě** konstanty. Vygenerovaný endpoint je definuje jen tehdy, když ještě nejsou definované, takže je lze definovat předem ve vstupním skriptu aplikace a předdefinované hodnoty zůstanou zachovány:
 
 - `TEXYLA_MAX_REQUEST_SIZE` — kladné celé číslo menší než `PHP_INT_MAX`, maximální velikost těla požadavku v bajtech. Vygenerovaný endpoint ji definuje jako 160 KiB = 163840 B; text i konfigurace se do limitu musí vejít. Je to jediný limit velikosti – samostatný limit délky textu neexistuje.
 - `TEXYLA_LOG_ERRORS` — `bool`, zda se interní chyby logují.
