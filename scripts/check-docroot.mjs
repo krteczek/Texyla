@@ -7,10 +7,16 @@ import { join, relative } from 'node:path';
  * Texyla's public files are created by the `php bin/texyla publish` command only
  * in the `public/texyla/` directory. This check makes sure nothing from the old
  * layout (`public/index.php`, `public/endpoint.php`, `public/assets/`) remains
- * in the docroot and that there is no PHP there other than the demo and endpoint.
+ * in the docroot and that there is no PHP there other than the demo, its
+ * admin-profile demo endpoint and the published endpoint. The demo files
+ * are excluded from the Composer package via export-ignore.
  */
 
-const ALLOWED_PHP = new Set(['texyla/index.php', 'texyla/texyla-endpoint.php']);
+const ALLOWED_PHP = new Set([
+  'texyla/index.php',
+  'texyla/demo-admin-endpoint.php',
+  'texyla/texyla-endpoint.php',
+]);
 const LEGACY = ['index.php', 'endpoint.php', 'assets'];
 
 const failures = [];
