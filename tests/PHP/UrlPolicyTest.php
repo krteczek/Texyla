@@ -114,6 +114,18 @@ final class UrlPolicyTest extends TestCase
         self::assertStringContainsString('href="mailto:a', $html);
     }
 
+    public function testExplicitNullCapSectionIsHardError(): void
+    {
+        // A missing section means shipped defaults (above), but an
+        // explicit null is a structurally invalid cap, like a null in
+        // any other cap section — not a missing section.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Server config "urlPolicy" must be an object.',
+        );
+        Config::constrain([], ['urlPolicy' => null]);
+    }
+
     public function testEmptySchemeListForbidsEveryScheme(): void
     {
         $html = $this->render(

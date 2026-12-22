@@ -90,6 +90,7 @@ final class ServerCap
         $result = self::constrainUrlPolicy(
             $result,
             $server['urlPolicy'] ?? null,
+            array_key_exists('urlPolicy', $server),
             $messages,
         );
 
@@ -105,9 +106,10 @@ final class ServerCap
      * The client may narrow freely and broaden only up to the server cap;
      * broadening past it requires editing texyla-security.json on the
      * server. A missing section (or a missing list within it) means the
-     * shipped default schemes. The registry is the absolute ceiling: a
-     * server list naming a scheme outside it is an invalid cap, a hard
-     * error like any other invalid cap value.
+     * shipped default schemes; an explicit null section is an invalid
+     * cap, like a null in any other cap section. The registry is the
+     * absolute ceiling: a server list naming a scheme outside it is an
+     * invalid cap, a hard error like any other invalid cap value.
      *
      * @param array<string, mixed> $requested
      * @param array{
@@ -120,6 +122,7 @@ final class ServerCap
     private static function constrainUrlPolicy(
         array $requested,
         mixed $server,
+        bool $serverPresent,
         array &$messages,
     ): array {
         $defaults = [
@@ -131,7 +134,7 @@ final class ServerCap
         // send urlPolicy: an invalid cap is a deployment error.
         $allowed = $defaults;
 
-        if ($server !== null) {
+        if ($serverPresent) {
             $server = self::mapToArray($server);
 
             if ($server === null) {
