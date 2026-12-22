@@ -279,7 +279,79 @@ final class DemoProfilesTest extends TestCase
         $text = file_get_contents(__DIR__ . '/../../demo/demo.txt');
 
         self::assertIsString($text);
-        self::assertLessThan(1500, strlen($text));
+        // Reasonable headroom under the 1500 B counter limit so
+        // trying things out does not trip it immediately.
+        self::assertLessThan(1400, strlen($text));
         self::assertStringContainsString(':-)', $text);
+    }
+
+    /**
+     * The shared demo text must render as promised in every
+     * profile: no ceiling warnings, Czech typography actually
+     * applied, the multi-word link label linked in forum and
+     * admin (Markdown syntax, no phrase/span needed), and the
+     * text block rendered in admin. Syntax a profile does not
+     * enable stays literal there, which is the limitation the
+     * demo shows; broken syntax that renders wrong everywhere,
+     * like the quoted quicklink the text used to carry, must
+     * not come back.
+     */
+    public function testDemoTextRendersInEveryProfileWithoutWarnings(): void
+    {
+        $text = file_get_contents(__DIR__ . '/../../demo/demo.txt');
+        self::assertIsString($text);
+        self::assertStringNotContainsString('"Texy oficiálně":[', $text);
+
+        $cap = Config::loadServerConfig();
+        $endpoint = new Endpoint();
+
+        foreach (array_keys($this->profiles()) as $name) {
+            $config = $this->demoConfig($name);
+            $constrained = Config::constrain($config, $cap);
+
+            self::assertSame(
+                [],
+                $constrained['messages']['error'],
+                "Profile {$name} must raise no error for the demo text.",
+            );
+            self::assertSame(
+                [],
+                $constrained['messages']['warning'],
+                "Profile {$name} must raise no warning for the demo text.",
+            );
+
+            $html = $endpoint->render($text, $config);
+
+            self::assertStringContainsString(
+                '„české uvozovky“',
+                $html,
+                "Profile {$name} must apply Czech typography.",
+            );
+            self::assertStringContainsString('🙂', $html);
+            self::assertStringNotContainsString('<dt>Tabulka</dt>', $html);
+
+            if ($name === 'lite') {
+                // No link button syntax in lite: the label stays
+                // literal and only the bare URL links.
+                self::assertStringNotContainsString('>Texy oficiálně</a>', $html);
+            } else {
+                self::assertStringContainsString(
+                    '<a href="https://texy.info">Texy oficiálně</a>',
+                    $html,
+                    "Profile {$name} must link the multi-word label.",
+                );
+                self::assertStringContainsString('<table>', $html);
+                self::assertStringContainsString('<pre', $html);
+            }
+
+            if ($name === 'admin') {
+                self::assertStringContainsString(
+                    "První řádek bloku textu.<br>\nDruhý řádek",
+                    $html,
+                    'Admin must render the text block.',
+                );
+                self::assertStringNotContainsString('/--text', $html);
+            }
+        }
     }
 }

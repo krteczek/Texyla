@@ -18,7 +18,9 @@ declare(strict_types=1);
  * No profile enables phrase/span (styled text): the shipped ceiling forbids
  * inline styles, so the button would promise a style the preview silently
  * drops. Emoticons are enabled everywhere; the map comes from the server
- * file texyla-emoticons.json.
+ * file texyla-emoticons.json. Czech typography is on in every profile
+ * so the demo paragraph shows quotes, dashes and non-breaking spaces
+ * as Texy actually renders them.
  */
 return [
     'admin' => [
@@ -62,6 +64,8 @@ return [
         'config' => [
             // Example: admin starts at H1, the buttons offer H1–H4.
             'headingTop' => 1,
+            'typography' => true,
+            'locale' => 'cs',
             'mergeLines' => true,
         ],
         'urlPolicy' => [
@@ -103,6 +107,8 @@ return [
             // thread title, so the same text yields lower headings
             // than in the admin profile.
             'headingTop' => 2,
+            'typography' => true,
+            'locale' => 'cs',
             'mergeLines' => true,
         ],
         'urlPolicy' => [
@@ -129,6 +135,8 @@ return [
             'emoticon',
         ],
         'config' => [
+            'typography' => true,
+            'locale' => 'cs',
             'mergeLines' => true,
         ],
         'urlPolicy' => [
