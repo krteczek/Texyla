@@ -22,3 +22,4 @@ Viz [Demo](../../../public/texyla/index.php) – document root je `public/`, dem
 - [Životní cyklus](lifecycle.md) – inicializace, používání, ukončení a izolace instancí
 - [Bezpečnost](security.md) – serverový strop, limity vstupu a doporučení pro nasazení
 - [Migrace z 1.x na 2.0](migration-2.0.md) – co se rozbije, jak upgradovat a co je nového
+- [Kompatibilita PHP](php-compatibility.md) – podporované a ověřené verze PHP

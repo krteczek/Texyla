@@ -22,3 +22,4 @@ See the [Demo](../../../public/texyla/index.php) – the document root is `publi
 - [Lifecycle](lifecycle.md) – initialization, use, termination, and isolation of instances
 - [Security](security.md) – the server-side configuration ceiling, input limits, and deployment recommendations
 - [Migrating from 1.x to 2.0](migration-2.0.md) – what breaks, how to upgrade, and what's new
+- [PHP compatibility](php-compatibility.md) – supported and verified PHP versions
