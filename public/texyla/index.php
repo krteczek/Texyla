@@ -55,6 +55,11 @@ if ($basePath === '.' || $basePath === '/') {
 }
 
 $endpoint = $basePath . '/texyla-endpoint.php';
+// The admin profile is broader than the shipped server ceiling
+// (CSS classes and inline styles), so its preview goes to the demo
+// admin endpoint with the demo ceiling in demo/config/. Forum and
+// lite stay on the published endpoint with the shipped ceiling.
+$adminEndpoint = $basePath . '/demo-admin-endpoint.php';
 $assetsBase = $basePath;
 
 // Human-editable toolbar map. If it is missing, the map built into
@@ -128,7 +133,7 @@ foreach ($profileNames as $name) {
     $editors[$name] = [
         'attributes' => Texyla\editor()->getAttributes(
             $texy,
-            $endpoint,
+            $name === 'admin' ? $adminEndpoint : $endpoint,
             $theme,
             $assetsBase,
             $themeVersion,
@@ -186,7 +191,15 @@ foreach ($profileNames as $name) {
        admin nabízí H1–H4 a forum H2–H5, lite nadpisy nemá. Posun úrovní
        je záměr: stejný text dá v různých profilech různé úrovně nadpisů,
        jako příspěvek pod titulkem vlákna. Lite je komentářový profil:
-       tučné, kurzíva, seznamy, citace, holé URL a smajlíky.</p>
+       tučné, kurzíva, seznamy, citace, holé URL a smajlíky. Admin je
+       plný profil včetně CSS tříd a inline stylů; jeho náhled proto běží
+       přes vlastní demo endpoint s vlastním stropem
+       (<code>demo/config/texyla-security.json</code>), zatímco forum a lite
+       drží dodávaný strop. <span lang="en">Admin is the full profile,
+       including CSS classes and inline styles; its preview therefore runs
+       through a dedicated demo endpoint with its own ceiling
+       (<code>demo/config/texyla-security.json</code>), while forum and lite
+       keep the shipped ceiling.</span></p>
 
     <p class="hint">Vzhled náhledu dává CSS této demo stránky (hranice tabulek,
        citace, kód). Náhled dědí CSS stránky, ve které editor běží; na cílovém

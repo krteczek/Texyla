@@ -28,6 +28,7 @@ Thumbs.db
 # Build (generuje se příkazem npm run build)
 /public/texyla/*
 !/public/texyla/index.php
+!/public/texyla/demo-admin-endpoint.php
 
 # Local
 .env

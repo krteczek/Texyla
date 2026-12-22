@@ -10,13 +10,18 @@ use Texyla\Config;
 use Texyla\Endpoint;
 
 /**
- * The demo profiles promise only what the preview can deliver:
- * no styled text anywhere (the shipped ceiling forbids inline
- * styles, so the button would be dead), emoticons everywhere,
- * and a comment-style lite profile without code, headings or a
- * link button. The profiles carry no htmlPolicy broader than the
- * shipped ceiling, so a plain preview raises no ceiling warning,
- * and every button a profile shows renders its syntax.
+ * The demo profiles promise only what their preview can deliver:
+ * styled text only in admin (the shipped ceiling forbids inline
+ * styles, so in forum and lite the button would be dead),
+ * emoticons everywhere, and a comment-style lite profile without
+ * code, headings or a link button. Admin is the full profile –
+ * every syntax the shipped ceiling allows, plus CSS classes and
+ * inline styles – and its preview runs through the demo admin
+ * endpoint with the demo ceiling in demo/config/, which differs
+ * from the shipped ceiling only in allowedClasses/allowedStyles.
+ * Forum and lite stay within the shipped ceiling, so a plain
+ * preview of any profile raises no ceiling warning, and every
+ * button a profile shows renders its syntax.
  */
 final class DemoProfilesTest extends TestCase
 {
@@ -71,13 +76,165 @@ final class DemoProfilesTest extends TestCase
         return $config;
     }
 
-    public function testNoProfileEnablesStyledText(): void
+    /**
+     * The server ceiling the demo page actually previews a profile
+     * under: the demo ceiling for admin, the shipped one otherwise.
+     *
+     * @return array<string, mixed>
+     */
+    private function demoCap(string $name): array
+    {
+        return $name === 'admin'
+            ? Config::loadServerConfig(__DIR__ . '/../../demo/config')
+            : Config::loadServerConfig();
+    }
+
+    private function demoEndpoint(string $name): Endpoint
+    {
+        return new Endpoint(serverConfig: $this->demoCap($name));
+    }
+
+    public function testOnlyAdminEnablesStyledText(): void
     {
         foreach ($this->profiles() as $name => $profile) {
-            self::assertNotContains(
-                'phrase/span',
-                $this->syntaxes($profile),
-                "Profile {$name} must not enable phrase/span.",
+            if ($name === 'admin') {
+                self::assertContains('phrase/span', $this->syntaxes($profile));
+            } else {
+                self::assertNotContains(
+                    'phrase/span',
+                    $this->syntaxes($profile),
+                    "Profile {$name} must not enable phrase/span.",
+                );
+            }
+        }
+    }
+
+    public function testAdminIsTheFullProfile(): void
+    {
+        $admin = $this->profiles()['admin'];
+        $shipped = Config::loadServerConfig();
+
+        // Every syntax the shipped ceiling allows, nothing beyond it
+        // (raw HTML and script stay out even for admin).
+        $capSyntax = $shipped['allowedSyntax'] ?? [];
+        self::assertIsArray($capSyntax);
+        $adminSyntax = $this->syntaxes($admin);
+        sort($capSyntax);
+        sort($adminSyntax);
+        self::assertSame($capSyntax, $adminSyntax);
+
+        self::assertSame(
+            [
+                'allowedTags' => false,
+                'allowedClasses' => true,
+                'allowedStyles' => true,
+            ],
+            $admin['htmlPolicy'] ?? null,
+        );
+    }
+
+    public function testDemoCeilingDiffersFromShippedOnlyInClassesAndStyles(): void
+    {
+        $demo = Config::loadServerConfig(__DIR__ . '/../../demo/config');
+        $shipped = Config::loadServerConfig();
+
+        self::assertSame($shipped['allowedSyntax'], $demo['allowedSyntax']);
+        self::assertSame($shipped['urlPolicy'], $demo['urlPolicy']);
+        self::assertSame(
+            [
+                'allowedTags' => false,
+                'allowedClasses' => true,
+                'allowedStyles' => true,
+            ],
+            $demo['htmlPolicy'],
+        );
+        // The shipped ceiling itself is not weakened.
+        self::assertSame(
+            [
+                'allowedTags' => false,
+                'allowedClasses' => false,
+                'allowedStyles' => false,
+            ],
+            $shipped['htmlPolicy'],
+        );
+    }
+
+    public function testAdminClassAndStyleRenderThroughDemoCeiling(): void
+    {
+        $endpoint = $this->demoEndpoint('admin');
+        $config = $this->demoConfig('admin');
+
+        self::assertStringContainsString(
+            '<div class="mine">',
+            $endpoint->render("/--div .[mine]\nText\n\\--", $config),
+        );
+        self::assertStringContainsString(
+            '<span style="color:red">styled</span>',
+            $endpoint->render('"styled .{color:red}"', $config),
+        );
+
+        // Under the shipped ceiling the same profile is narrowed and
+        // the narrowing is reported, not silent – that is why the
+        // demo admin preview has its own endpoint.
+        $constrained = Config::constrain($config, Config::loadServerConfig());
+        $codes = array_column($constrained['messages']['warning'], 'code');
+        self::assertContains('SERVER_RESTRICTED_HTML_POLICY', $codes);
+        self::assertStringNotContainsString(
+            'class="mine"',
+            (new Endpoint())->render("/--div .[mine]\nText\n\\--", $config),
+        );
+    }
+
+    public function testDemoPageWiresAdminToItsOwnEndpoint(): void
+    {
+        $page = file_get_contents(__DIR__ . '/../../public/texyla/index.php');
+        self::assertIsString($page);
+        self::assertStringContainsString('demo-admin-endpoint.php', $page);
+        self::assertStringContainsString(
+            "\$name === 'admin' ? \$adminEndpoint : \$endpoint",
+            $page,
+        );
+
+        $endpoint = file_get_contents(
+            __DIR__ . '/../../public/texyla/demo-admin-endpoint.php',
+        );
+        self::assertIsString($endpoint);
+        self::assertStringContainsString(
+            "define('TEXYLA_CONFIG_DIR', __DIR__ . '/../../demo/config')",
+            $endpoint,
+        );
+        // Endpoint::handle() refuses to run without the body limit.
+        self::assertStringContainsString('TEXYLA_MAX_REQUEST_SIZE', $endpoint);
+    }
+
+    public function testForumAndLiteClassesStayRestrictedWithWarning(): void
+    {
+        foreach (['forum', 'lite'] as $name) {
+            $config = $this->demoConfig($name);
+            // A tampered client promising classes the profile does
+            // not: the shipped ceiling strips them and warns.
+            $htmlPolicy = $config['htmlPolicy'] ?? [];
+            self::assertIsArray($htmlPolicy);
+            $htmlPolicy['allowedClasses'] = true;
+            $config['htmlPolicy'] = $htmlPolicy;
+            $syntax = $config['allowedSyntax'] ?? [];
+            self::assertIsArray($syntax);
+            $syntax[] = 'block/div';
+            $config['allowedSyntax'] = $syntax;
+
+            $constrained = Config::constrain($config, Config::loadServerConfig());
+            $codes = array_column($constrained['messages']['warning'], 'code');
+            self::assertContains(
+                'SERVER_RESTRICTED_HTML_POLICY',
+                $codes,
+                "Profile {$name} must warn when the ceiling strips classes.",
+            );
+            self::assertStringNotContainsString(
+                'class="mine"',
+                $this->demoEndpoint($name)->render(
+                    "/--div .[mine]\nText\n\\--",
+                    $config,
+                ),
             );
         }
     }
@@ -120,14 +277,13 @@ final class DemoProfilesTest extends TestCase
         self::assertSame(2, $config['headingTop'] ?? null);
     }
 
-    public function testEmoticonRendersThroughEndpointWithShippedCap(): void
+    public function testEmoticonRendersThroughDemoEndpoint(): void
     {
-        $endpoint = new Endpoint();
-
         foreach ($this->profiles() as $name => $profile) {
-            // null server cap = the shipped texyla-security.json,
-            // null emoticons = the shipped texyla-emoticons.json.
-            $html = $endpoint->render('Ahoj :-)', $profile);
+            // The profile's own demo ceiling; null emoticons = the
+            // shipped texyla-emoticons.json (the demo config dir has
+            // no emoticon file, so the shipped map applies there too).
+            $html = $this->demoEndpoint($name)->render('Ahoj :-)', $profile);
 
             self::assertStringContainsString(
                 '🙂',
@@ -138,18 +294,19 @@ final class DemoProfilesTest extends TestCase
         }
     }
 
-    public function testProfilesRaiseNoHtmlPolicyWarningUnderShippedCap(): void
+    public function testProfilesRaiseNoHtmlPolicyWarningUnderTheirCeiling(): void
     {
-        $cap = Config::loadServerConfig();
-
         foreach (array_keys($this->profiles()) as $name) {
-            $constrained = Config::constrain($this->demoConfig($name), $cap);
+            $constrained = Config::constrain(
+                $this->demoConfig($name),
+                $this->demoCap($name),
+            );
             $codes = array_column($constrained['messages']['warning'], 'code');
 
             self::assertNotContains(
                 'SERVER_RESTRICTED_HTML_POLICY',
                 $codes,
-                "Profile {$name} must not promise a broader htmlPolicy than the shipped ceiling.",
+                "Profile {$name} must not promise a broader htmlPolicy than its ceiling.",
             );
             self::assertSame([], $constrained['messages']['error']);
         }
@@ -157,7 +314,7 @@ final class DemoProfilesTest extends TestCase
 
     public function testForumCodeBlockRenders(): void
     {
-        $html = (new Endpoint())->render(
+        $html = $this->demoEndpoint('forum')->render(
             "/--code php\necho 1;\n\\--",
             $this->demoConfig('forum'),
         );
@@ -205,7 +362,15 @@ final class DemoProfilesTest extends TestCase
             'image' => ['[* https://example.com/x.png *]', '<img'],
             'image-reference' => ["[* ref *]\n\n[* ref *]: https://example.com/x.png", '<img'],
             'table' => ["| A | B |\n| 1 | 2 |", '<table>'],
-            'block-div' => ["/--div .[box]\ncontent\n\\--", '<div>'],
+            'block-div' => ["/--div .[box]\ncontent\n\\--", '<div'],
+            'bold-italic' => ['***text***', '<strong><em>text</em></strong>'],
+            'inserted' => ['++text++', '<ins>text</ins>'],
+            'deleted' => ['--text--', '<del>text</del>'],
+            'span' => ['"text .{color:red}"', '<span style="color:red">text</span>'],
+            'inline-quote' => ['>>text<<', '<q>text</q>'],
+            'notexy' => ["''**text**''", '**text**'],
+            'link' => ['"text":https://example.com', '<a href="https://example.com">text</a>'],
+            'reference-link' => ["\"text\":[ref]\n\n[ref]: https://example.com", '<a href="https://example.com">text</a>'],
             'blockquote' => ['> text', '<blockquote>'],
             'block-text' => ["/--text\ncontent\n\\--", 'content'],
             'block-comment' => ["/--comment\ncontent\n\\--", ''],
@@ -219,9 +384,8 @@ final class DemoProfilesTest extends TestCase
             'heading-surrounded' => ['####### Nadpis', '<h'],
         ];
 
-        $endpoint = new Endpoint();
-
         foreach (array_keys($this->profiles()) as $name) {
+            $endpoint = $this->demoEndpoint($name);
             $config = $this->demoConfig($name);
             $allowed = $config['allowedSyntax'] ?? [];
             self::assertIsArray($allowed);
@@ -302,12 +466,10 @@ final class DemoProfilesTest extends TestCase
         self::assertIsString($text);
         self::assertStringNotContainsString('"Texy oficiálně":[', $text);
 
-        $cap = Config::loadServerConfig();
-        $endpoint = new Endpoint();
-
         foreach (array_keys($this->profiles()) as $name) {
+            $endpoint = $this->demoEndpoint($name);
             $config = $this->demoConfig($name);
-            $constrained = Config::constrain($config, $cap);
+            $constrained = Config::constrain($config, $this->demoCap($name));
 
             self::assertSame(
                 [],
