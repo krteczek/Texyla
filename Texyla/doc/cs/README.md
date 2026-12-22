@@ -21,3 +21,4 @@ Viz [Demo](../../../public/texyla/index.php) – document root je `public/`, dem
 - [Publikace](publish.md) – `vendor/bin/texyla publish`: JS, CSS, ikony a endpoint do `public/texyla/` (jinam přes `--target`), manifest `.texyla-manifest.json` pro bezpečné aktualizace
 - [Životní cyklus](lifecycle.md) – inicializace, používání, ukončení a izolace instancí
 - [Bezpečnost](security.md) – serverový strop, limity vstupu a doporučení pro nasazení
+- [Migrace z 1.x na 2.0](migration-2.0.md) – co se rozbije, jak upgradovat a co je nového

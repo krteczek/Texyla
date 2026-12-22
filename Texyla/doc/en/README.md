@@ -21,3 +21,4 @@ See the [Demo](../../../public/texyla/index.php) – the document root is `publi
 - [Publishing](publish.md) – `vendor/bin/texyla publish`: JS, CSS, icons, and the endpoint into `public/texyla/` (elsewhere via `--target`), the `.texyla-manifest.json` manifest for safe updates
 - [Lifecycle](lifecycle.md) – initialization, use, termination, and isolation of instances
 - [Security](security.md) – the server-side configuration ceiling, input limits, and deployment recommendations
+- [Migrating from 1.x to 2.0](migration-2.0.md) – what breaks, how to upgrade, and what's new
