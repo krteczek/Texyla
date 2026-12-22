@@ -487,7 +487,18 @@
     border-color: #c00;
 }
 
+.texyla-theme-classic .texyla-dialog__field--checkbox {
+    display: flex;
+    align-items: center;
+}
+
+.texyla-theme-classic .texyla-dialog__field--checkbox .texyla-dialog__label {
+    margin-bottom: 0;
+}
+
 .texyla-theme-classic .texyla-dialog__field input[type="checkbox"] {
+    width: auto;
+    flex: none;
     margin: 0 6px 0 0;
 }
 

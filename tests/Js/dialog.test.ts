@@ -317,14 +317,75 @@ describe('dialogy', () => {
     const [rows, cols] = inputs();
     rows!.value = '2';
     cols!.value = '2';
+
+    // The header checkbox sits next to its label, not above it.
+    const checkboxField = document.querySelector(
+      '.texyla-dialog__field--checkbox',
+    );
+    expect(checkboxField).not.toBeNull();
+    expect(checkboxField!.firstElementChild?.getAttribute('type')).toBe(
+      'checkbox',
+    );
+
     submit();
     await flush();
 
     const lines = ta.value.split('\n');
 
-    expect(lines.length).toBe(3);
     expect(lines[1]).toBe('|----|----|');
     expect(lines[0]).toMatch(/^\|.*\|$/);
+
+    // The caret lands on a blank line below the table, not behind the
+    // last "|" of the last cell.
+    expect(ta.value.endsWith('|\n\n')).toBe(true);
+    expect(ta.selectionStart).toBe(ta.value.length);
+    expect(ta.selectionEnd).toBe(ta.value.length);
+
+    editor.destroy();
+  });
+
+  it('obrázek vložený po tabulce jde pod ni, ne do poslední buňky', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('table');
+    const [rows, cols] = inputs();
+    rows!.value = '2';
+    cols!.value = '2';
+    submit();
+    await flush();
+
+    click('image');
+    inputs()[0]!.value = 'https://texy.info/a.png';
+    submit();
+    await flush();
+
+    expect(ta.value).toMatch(/\|\n\n\[\* https:\/\/texy\.info\/a\.png \*\]$/);
+
+    editor.destroy();
+  });
+
+  it('blokový dialog nechá kurzor na prázdném řádku za blokem', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    ta.value = 'před\n\npo';
+    const editor = Texyla.init(ta);
+
+    const start = ta.value.indexOf('\n\npo');
+    ta.selectionStart = start;
+    ta.selectionEnd = start;
+
+    click('block-code');
+    const [, content] = inputs();
+    content!.value = 'kód';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('před\n\n/--code\nkód\n\\--\n\npo');
+    // Caret on the blank line between the block and "po".
+    expect(ta.selectionStart).toBe(ta.value.indexOf('\n\npo') + 2);
+    expect(ta.selectionEnd).toBe(ta.selectionStart);
 
     editor.destroy();
   });
@@ -339,7 +400,8 @@ describe('dialogy', () => {
     submit();
     await flush();
 
-    expect(ta.value).toBe('Titulek\n###');
+    expect(ta.value).toBe('Titulek\n###\n\n');
+    expect(ta.selectionStart).toBe(ta.value.length);
 
     editor.destroy();
   });

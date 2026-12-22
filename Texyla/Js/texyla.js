@@ -2704,10 +2704,10 @@ ${assetsVersion ?? ""}`;
     const value = textarea.value;
     const before = value.slice(0, start);
     const after = value.slice(end);
-    const prefix = before === "" || before.endsWith("\n") ? "" : "\n\n";
-    const suffix = after === "" || after.startsWith("\n") ? "" : "\n";
-    const inserted = prefix + text + suffix;
-    const insertedLength = replaceRange(textarea, start, end, inserted);
+    const prefix = before === "" || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+    const consumed = after.startsWith("\n\n") ? 2 : after.startsWith("\n") ? 1 : 0;
+    const inserted = prefix + text + "\n\n";
+    const insertedLength = replaceRange(textarea, start, end + consumed, inserted);
     const caret = start + insertedLength;
     textarea.selectionStart = caret;
     textarea.selectionEnd = caret;
@@ -3371,7 +3371,7 @@ ${assetsVersion ?? ""}`;
     }
     buildField(field, request, controls) {
       const wrapper = document.createElement("div");
-      wrapper.className = "texyla-dialog__field";
+      wrapper.className = field.type === "checkbox" ? "texyla-dialog__field texyla-dialog__field--checkbox" : "texyla-dialog__field";
       const controlId = `texyla-dialog-field-${dialogCounter}-${field.name}`;
       const labelText = request.translate(`dialog.${field.name}`) ?? request.translate(`dialog.field.${field.name}`) ?? field.name;
       const label = document.createElement("label");

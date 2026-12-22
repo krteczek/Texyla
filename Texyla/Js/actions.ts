@@ -169,7 +169,11 @@ async function openDialog(context: ActionContext): Promise<void> {
 
 /**
  * Inserts text as a standalone block. When the dialog wraps existing text,
- * it replaces the selection; otherwise inserts at the cursor, leaving it be.
+ * it replaces the selection; otherwise inserts at the cursor. The block is
+ * always followed by a blank line and the caret lands on it, so the next
+ * insertion (e.g. an image after a table) goes below the block instead of
+ * into its last line. Up to two newlines already following the block are
+ * consumed and re-added as that blank line, so no extra empty lines pile up.
  */
 function insertBlock(
   textarea: HTMLTextAreaElement,
@@ -183,12 +187,17 @@ function insertBlock(
   const before = value.slice(0, start);
   const after = value.slice(end);
 
-  const prefix = before === '' || before.endsWith('\n') ? '' : '\n\n';
-  const suffix = after === '' || after.startsWith('\n') ? '' : '\n';
+  const prefix =
+    before === '' || before.endsWith('\n\n')
+      ? ''
+      : before.endsWith('\n')
+        ? '\n'
+        : '\n\n';
+  const consumed = after.startsWith('\n\n') ? 2 : after.startsWith('\n') ? 1 : 0;
 
-  const inserted = prefix + text + suffix;
+  const inserted = prefix + text + '\n\n';
 
-  const insertedLength = replaceRange(textarea, start, end, inserted);
+  const insertedLength = replaceRange(textarea, start, end + consumed, inserted);
 
   const caret = start + insertedLength;
   textarea.selectionStart = caret;

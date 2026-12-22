@@ -338,7 +338,10 @@ export class DialogManager {
     controls: Map<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ): HTMLElement {
     const wrapper = document.createElement('div');
-    wrapper.className = 'texyla-dialog__field';
+    wrapper.className =
+      field.type === 'checkbox'
+        ? 'texyla-dialog__field texyla-dialog__field--checkbox'
+        : 'texyla-dialog__field';
 
     const controlId = `texyla-dialog-field-${dialogCounter}-${field.name}`;
     const labelText =
