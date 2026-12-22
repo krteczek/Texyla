@@ -9,7 +9,7 @@ import type {
   TexylaWarning,
 } from './types.js';
 import { getValidSyntaxKeys } from './syntax-registry.js';
-import { parseUrlPatternSchemes } from './url-schemes.js';
+import { validateUrlSchemeList } from './url-schemes.js';
 
 /**
  * Loads and validates the configuration from the data-texyla-config attribute.
@@ -158,13 +158,10 @@ function parseWarnings(value: unknown): TexylaWarning[] {
       throw new Error(`Texyla: warnings[${i}] musí být objekt.`);
     }
 
-    assertRequiredKeys(
-      item,
-      ['code', 'message', 'syntax'],
-      `warnings[${i}]`,
-    );
-
-    if (item.code !== 'unknown-syntax') {
+    if (
+      item.code !== 'unknown-syntax' &&
+      item.code !== 'unsupported-url-policy'
+    ) {
       throw new Error(
         `Texyla: warnings[${i}].code má neplatnou hodnotu.`,
       );
@@ -176,17 +173,47 @@ function parseWarnings(value: unknown): TexylaWarning[] {
       );
     }
 
-    if (typeof item.syntax !== 'string' || item.syntax.length === 0) {
-      throw new Error(
-        `Texyla: warnings[${i}].syntax musí být neprázdný řetězec.`,
+    if (item.code === 'unknown-syntax') {
+      assertRequiredKeys(
+        item,
+        ['code', 'message', 'syntax'],
+        `warnings[${i}]`,
       );
-    }
 
-    result.push({
-      code: item.code,
-      message: item.message,
-      syntax: item.syntax,
-    });
+      if (typeof item.syntax !== 'string' || item.syntax.length === 0) {
+        throw new Error(
+          `Texyla: warnings[${i}].syntax musí být neprázdný řetězec.`,
+        );
+      }
+
+      result.push({
+        code: item.code,
+        message: item.message,
+        syntax: item.syntax,
+      });
+    } else {
+      assertRequiredKeys(
+        item,
+        ['code', 'message', 'option', 'params'],
+        `warnings[${i}]`,
+      );
+
+      if (
+        item.option !== 'linkSchemes' &&
+        item.option !== 'imageSchemes'
+      ) {
+        throw new Error(
+          `Texyla: warnings[${i}].option má neplatnou hodnotu.`,
+        );
+      }
+
+      result.push({
+        code: item.code,
+        message: item.message,
+        option: item.option,
+        params: { option: item.option },
+      });
+    }
   }
 
   return result;
@@ -329,43 +356,46 @@ function parseLocales(
 }
 
 /**
- * Validates the urlPolicy block. A pattern is never executed, here or on
- * the server: it must be a scheme list (`~scheme:|scheme:~A`) naming
- * only schemes from the shared url-schemes registry, mirroring the PHP
- * validation. The server cap is enforced by PHP only; JS does not know it.
- * `null` and the empty pattern mean "no scheme allowed".
+ * Validates the urlPolicy block: scheme lists naming only schemes from
+ * the shared url-schemes registry, mirroring the PHP validation. The
+ * server cap is enforced by PHP only; JS does not know it. An empty
+ * list means "no scheme allowed".
  */
 function parseUrlPolicy(value: unknown): TexylaUrlPolicy {
   if (!isObject(value)) {
     throw new Error('Texyla: urlPolicy musí být objekt.');
   }
 
-  assertRequiredKeys(value, ['linkPattern', 'imagePattern'], 'urlPolicy');
+  assertRequiredKeys(value, ['linkSchemes', 'imageSchemes'], 'urlPolicy');
 
   return {
-    linkPattern: parseUrlPattern(value.linkPattern, 'urlPolicy.linkPattern', 'link'),
-    imagePattern: parseUrlPattern(
-      value.imagePattern,
-      'urlPolicy.imagePattern',
+    linkSchemes: parseUrlSchemeList(
+      value.linkSchemes,
+      'urlPolicy.linkSchemes',
+      'link',
+    ),
+    imageSchemes: parseUrlSchemeList(
+      value.imageSchemes,
+      'urlPolicy.imageSchemes',
       'image',
     ),
   };
 }
 
-function parseUrlPattern(
+function parseUrlSchemeList(
   value: unknown,
   path: string,
   kind: 'link' | 'image',
-): string | null {
-  const pattern = parseNullableString(value, path);
+): string[] {
+  const schemes = validateUrlSchemeList(value, kind);
 
-  if (parseUrlPatternSchemes(pattern, kind) === null) {
+  if (schemes === null) {
     throw new Error(
-      `Texyla: ${path} musí být vzor seznamu schémat (~schéma:|schéma:~A) jen se schématy z registru url-schemes.`,
+      `Texyla: ${path} musí být seznam schémat z registru url-schemes.`,
     );
   }
 
-  return pattern;
+  return schemes;
 }
 
 const TAG_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9-]*$/;

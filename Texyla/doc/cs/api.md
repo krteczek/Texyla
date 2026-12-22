@@ -84,7 +84,7 @@ Vrací:
     ],
     'config' => ['typography' => true, 'locale' => 'cs', 'locales' => [...], 'headingBalancing' => 'dynamic', ...],
     'htmlPolicy' => ['allowedTags' => [...], 'allowedClasses' => false, ...],
-    'urlPolicy' => ['linkPattern' => null, 'imagePattern' => null],
+    'urlPolicy' => ['linkSchemes' => [], 'imageSchemes' => []],
     'htmlOutput' => ['indent' => true, 'lineWrap' => 80, ...],
 ]
 ```
@@ -93,7 +93,7 @@ Vrací:
 
 ### `apply(Texy $texy, array $config): array`
 
-Aplikuje konfiguraci na Texy instanci. **Výchozí stav: syntaxe i HTML politika jsou zakázané** (`allowedSyntax` vše `false`, `htmlPolicy` vše `false`) a povolí se jen to, co je v `$config`. Bloky `config` a `htmlOutput` se takto neresetují: klíče, které v nich chybí, si ponechají hodnoty z předané Texy instance (při opakovaném použití téže instance tedy hodnoty z předchozího volání). `urlPolicy` se resetuje na „žádné schéma povoleno“ a povolí se jen schémata z platného vzoru seznamu schémat. Mapa `emoticons` se z konfigurace neaplikuje vůbec – není přenášeným klíčem a klientem poslaná se ignoruje s varováním jako neznámý klíč; endpoint ji nastavuje ze serverového souboru (viz `loadEmoticons()` níže). Validace je jen strukturální; neplatný vzor `urlPolicy` (delší než 1024 bajtů, jiný tvar než `~schéma:|schéma:~A`, nebo schéma mimo registr `url-schemes.json`) se neaplikuje, zůstane „žádné schéma“ a ohlásí se jako chyba. Klientský vzor se nikdy nespouští.
+Aplikuje konfiguraci na Texy instanci. **Výchozí stav: syntaxe i HTML politika jsou zakázané** (`allowedSyntax` vše `false`, `htmlPolicy` vše `false`) a povolí se jen to, co je v `$config`. Bloky `config` a `htmlOutput` se takto neresetují: klíče, které v nich chybí, si ponechají hodnoty z předané Texy instance (při opakovaném použití téže instance tedy hodnoty z předchozího volání). `urlPolicy` se resetuje na „žádné schéma povoleno“ a povolí se jen schémata z platných seznamů schémat. Mapa `emoticons` se z konfigurace neaplikuje vůbec – není přenášeným klíčem a klientem poslaná se ignoruje s varováním jako neznámý klíč; endpoint ji nastavuje ze serverového souboru (viz `loadEmoticons()` níže). Validace je jen strukturální; neplatný seznam `urlPolicy` (není seznam řetězců, nebo schéma mimo registr `url-schemes.json`) se neaplikuje, zůstane „žádné schéma“ a ohlásí se jako chyba. Kontrakt nese seznamy schémat, nikdy vzor.
 
 ```php
 $messages = Texyla\Config::apply($texy, $config);
@@ -127,11 +127,11 @@ $result = Texyla\Config::constrain($clientConfig, $serverConfig);
 **Pravidla:**
 - `allowedSyntax` — průnik (klient může mít jen to, co server povoluje). Klíč, který klient vůbec neposlal, se stropem nedoplňuje.
 - `config` — server přebije klienta, i když klient blok `config` vynechal nebo poslal neplatně. Neplatný tvar klientského bloku `config` se ohlásí chybou `INVALID_TEXY_CONFIG` v `messages.error`. Platí jen pro osm klíčů stropu; ostatní klíče `config` zůstávají na klientovi.
-- `urlPolicy` — průnik schémat klientského vzoru se seznamy stropu (chybějící sekce = dodávaná výchozí schémata); vzor se přepíše na deterministický tvar z průniku. Klientský blok, který chybí nebo je neplatný, se nedoplňuje – `apply()` použije „žádné schéma“, případně ohlásí chybu.
+- `urlPolicy` — průnik klientských seznamů schémat se seznamy stropu (chybějící sekce = dodávaná výchozí schémata). Klientský blok, který chybí nebo je neplatný, se nedoplňuje – `apply()` použije „žádné schéma“, případně ohlásí chybu.
 - `htmlOutput` — strop se ho nedotýká; projde tak, jak ho poslal klient, a validuje ho až `apply()`.
 - `htmlPolicy` — průnik po jednotlivých klíčích. Podklíč, který klient neposlal, se nedoplňuje ani nevaruje.
 
-**Varování:** Ne každé omezení se ohlásí. Odebraná syntaxe dá varování `SERVER_RESTRICTED_SYNTAX`, změněná hodnota `htmlPolicy` varování `SERVER_RESTRICTED_HTML_POLICY` a vzor `urlPolicy`, ze kterého strop odebral schéma, varování `SERVER_RESTRICTED_URL_POLICY`. `SERVER_FORCED_CONFIG` ale vznikne jen tehdy, když klient daný klíč `config` poslal a jeho hodnota se od serverové lišila; vynechaný klíč nebo blok se vynutí tiše.
+**Varování:** Ne každé omezení se ohlásí. Odebraná syntaxe dá varování `SERVER_RESTRICTED_SYNTAX`, změněná hodnota `htmlPolicy` varování `SERVER_RESTRICTED_HTML_POLICY` a seznam `urlPolicy`, ze kterého strop odebral schéma, varování `SERVER_RESTRICTED_URL_POLICY`. `SERVER_FORCED_CONFIG` ale vznikne jen tehdy, když klient daný klíč `config` poslal a jeho hodnota se od serverové lišila; vynechaný klíč nebo blok se vynutí tiše.
 
 Neplatný strop vyhodí `\InvalidArgumentException`.
 

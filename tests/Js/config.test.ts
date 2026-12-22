@@ -30,7 +30,7 @@ const VALID_CONFIG = {
     allowedClasses: false,
     allowedStyles: false,
   },
-  urlPolicy: { linkPattern: null, imagePattern: null },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
   htmlOutput: {
     indent: true,
     preserveSpaces: ['pre', 'code'],
@@ -229,43 +229,43 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
   it('urlPolicy a htmlOutput se načtou', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,
-      urlPolicy: { linkPattern: '~https?:~A', imagePattern: null },
+      urlPolicy: { linkSchemes: ['http', 'https'], imageSchemes: [] },
     });
     const cfg = readConfigFromTextarea(makeTextarea(raw));
-    expect(cfg.urlPolicy.linkPattern).toBe('~https?:~A');
-    expect(cfg.urlPolicy.imagePattern).toBeNull();
+    expect(cfg.urlPolicy.linkSchemes).toEqual(['http', 'https']);
+    expect(cfg.urlPolicy.imageSchemes).toEqual([]);
     expect(cfg.htmlOutput.figureTag).toBe('figure');
     expect(cfg.config.headingBalancing).toBe('dynamic');
   });
 
-  it('urlPolicy: null a prázdný vzor znamenají žádné schéma', () => {
+  it('urlPolicy: prázdný seznam znamená žádné schéma, duplicity se deduplikují', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,
-      urlPolicy: { linkPattern: null, imagePattern: '' },
+      urlPolicy: { linkSchemes: [], imageSchemes: ['https', 'http', 'https'] },
     });
     const cfg = readConfigFromTextarea(makeTextarea(raw));
-    expect(cfg.urlPolicy.linkPattern).toBeNull();
-    expect(cfg.urlPolicy.imagePattern).toBe('');
+    expect(cfg.urlPolicy.linkSchemes).toEqual([]);
+    expect(cfg.urlPolicy.imageSchemes).toEqual(['http', 'https']);
   });
 
   it('urlPolicy: schéma mimo registr → throw', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,
-      urlPolicy: { linkPattern: '~javascript:|https:~A', imagePattern: null },
+      urlPolicy: { linkSchemes: ['javascript', 'https'], imageSchemes: [] },
     });
     expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
-      /urlPolicy\.linkPattern/,
+      /urlPolicy\.linkSchemes/,
     );
   });
 
-  it('urlPolicy: ReDoS tvar vzoru → throw', () => {
-    for (const linkPattern of ['~(https?:)+$~A', '~https?:.*~A', 'https?:']) {
+  it('urlPolicy: vzor místo seznamu → throw', () => {
+    for (const linkSchemes of ['~(https?:)+$~A', '~https?:~A', null, 42]) {
       const raw = JSON.stringify({
         ...VALID_CONFIG,
-        urlPolicy: { linkPattern, imagePattern: null },
+        urlPolicy: { linkSchemes, imageSchemes: [] },
       });
       expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
-        /urlPolicy\.linkPattern/,
+        /urlPolicy\.linkSchemes/,
       );
     }
   });
@@ -273,11 +273,34 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
   it('urlPolicy: tel pro obrázky není v registru → throw', () => {
     const raw = JSON.stringify({
       ...VALID_CONFIG,
-      urlPolicy: { linkPattern: '~tel:~A', imagePattern: '~tel:~A' },
+      urlPolicy: { linkSchemes: ['tel'], imageSchemes: ['tel'] },
     });
     expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
-      /urlPolicy\.imagePattern/,
+      /urlPolicy\.imageSchemes/,
     );
+  });
+
+  it('warnings: unsupported-url-policy se načte', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      warnings: [
+        {
+          code: 'unsupported-url-policy',
+          message: 'server text',
+          option: 'linkSchemes',
+          params: { option: 'linkSchemes' },
+        },
+      ],
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.warnings).toEqual([
+      {
+        code: 'unsupported-url-policy',
+        message: 'server text',
+        option: 'linkSchemes',
+        params: { option: 'linkSchemes' },
+      },
+    ]);
   });
 
   it('urlPolicy chybí → throw', () => {

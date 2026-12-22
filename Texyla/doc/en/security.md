@@ -173,7 +173,7 @@ HTML output safety is provided by **Texy** through `htmlPolicy`. Texyla only pas
 
 **Note:** If the host allows `allowedTags: true`, it allows **all** HTML tags (including `<script>`). That is **dangerous** — the host should list the allowed tags explicitly.
 
-For `urlPolicy` the same holds in a stricter form, because Texyla may run in public places too: the client pattern is never executed. The endpoint parses it into a set of schemes (accepting only the shape `~scheme:|scheme:~A` and schemes from the shared `url-schemes.json` registry), intersects it with the server ceiling's scheme lists, and builds the pattern for Texy itself. A client can therefore neither bypass the scheme restriction (`linkPattern: null` in the contract means no scheme, not no restriction) nor burden the endpoint with a catastrophic regex (ReDoS). Broadening the allowed schemes past the ceiling requires editing `texyla-security.json` on the server.
+For `urlPolicy` the same holds in a stricter form, because Texyla may run in public places too: the contract carries scheme lists, never a pattern, so no client regex runs on the endpoint. The endpoint validates the list against the shared `url-schemes.json` registry, intersects it with the server ceiling's scheme lists, and builds the pattern for Texy itself. A client can therefore neither bypass the scheme restriction (an empty list means no scheme, not no restriction) nor burden the endpoint with a catastrophic regex (ReDoS). Broadening the allowed schemes past the ceiling requires editing `texyla-security.json` on the server.
 
 ## XSS protection
 

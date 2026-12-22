@@ -176,6 +176,7 @@ export class Instance implements TexylaEditor {
           'warning',
           'config',
           warning.syntax,
+          warning.params,
         );
       }
 

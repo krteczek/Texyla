@@ -5,7 +5,7 @@ export type UrlSchemeKind = 'link' | 'image';
 let cached: Record<UrlSchemeKind, string[]> | null = null;
 
 /**
- * Loads the registry of URL schemes a client pattern may name.
+ * Loads the registry of URL schemes a client scheme list may name.
  *
  * Source: Texyla/config/url-schemes.json — the single source of truth
  * for both PHP and TS, and the absolute ceiling: a scheme outside the
@@ -59,73 +59,34 @@ export function getUrlSchemes(): Record<UrlSchemeKind, string[]> {
 }
 
 /**
- * Parses a client pattern into the set of schemes it names, mirroring
- * PHP UrlPolicyRules::parsePattern(). Only the shape
- * `~scheme:|scheme:~A` is accepted (including the shorthand `https?:`,
- * which expands to http + https); the pattern is never executed, on
- * either side. `null` and the empty pattern mean "no scheme allowed"
- * in the contract — the opposite of Texy, where null means no
- * restriction.
+ * Validates a client scheme list against the registry, mirroring PHP
+ * UrlPolicyRules::validateSchemeList(). The contract carries scheme
+ * lists, never a pattern; an empty list means "no scheme allowed"
+ * (relative URLs still pass).
  *
- * @returns schemes in registry order, or null for an invalid shape or
- *          a scheme outside the registry
+ * @returns schemes deduplicated in registry order, or null when the
+ *          value is not a list of strings naming only registry schemes
  */
-export function parseUrlPatternSchemes(
-  pattern: string | null,
+export function validateUrlSchemeList(
+  value: unknown,
   kind: UrlSchemeKind,
 ): string[] | null {
-  if (pattern === null || pattern === '' || pattern === '~(?!)~A') {
-    return [];
-  }
-
-  if (
-    !pattern.startsWith('~') ||
-    !pattern.endsWith('~A') ||
-    pattern.length < 5
-  ) {
+  if (!Array.isArray(value)) {
     return null;
   }
 
-  const body = pattern.slice(1, -2);
   const registry = getUrlSchemes()[kind];
   const schemes = new Set<string>();
 
-  for (const alternative of body.split('|')) {
-    const parsed = parseAlternative(alternative);
-
-    if (parsed === null) {
+  for (const scheme of value) {
+    if (typeof scheme !== 'string' || !registry.includes(scheme)) {
       return null;
     }
 
-    for (const scheme of parsed) {
-      if (!registry.includes(scheme)) {
-        return null;
-      }
-
-      schemes.add(scheme);
-    }
+    schemes.add(scheme);
   }
 
   return registry.filter((scheme) => schemes.has(scheme));
-}
-
-/**
- * One alternative: `scheme:` or the shorthand `scheme?:`, where the `?`
- * makes the last letter optional (`https?:` = http + https).
- */
-function parseAlternative(alternative: string): string[] | null {
-  const shorthand = /^([a-z][a-z0-9+.-]*)([a-z])\?:$/.exec(alternative);
-
-  if (shorthand !== null) {
-    const base = shorthand[1] as string;
-    return [base, base + (shorthand[2] as string)];
-  }
-
-  if (/^[a-z][a-z0-9+.-]*:$/.test(alternative)) {
-    return [alternative.slice(0, -1)];
-  }
-
-  return null;
 }
 
 /** For tests — cache reset. */

@@ -323,7 +323,7 @@ final class ConfigTest extends TestCase
         self::assertSame(['phrase/strong'], $config['allowedSyntax']);
         self::assertCount(1, $config['warnings']);
         self::assertSame('unknown-syntax', $config['warnings'][0]['code']);
-        self::assertSame('blog/mention', $config['warnings'][0]['syntax']);
+        self::assertSame('blog/mention', $config['warnings'][0]['syntax'] ?? null);
 
         self::assertStringContainsString(
             'ignored for security reasons',

@@ -165,28 +165,25 @@ final class ServerCap
 
         $restricted = false;
 
-        foreach (['linkPattern' => 'linkSchemes', 'imagePattern' => 'imageSchemes'] as $option => $listKey) {
+        foreach (['linkSchemes', 'imageSchemes'] as $option) {
             if (!array_key_exists($option, $current)) {
                 continue;
             }
 
-            $clientValue = $current[$option];
-
-            if ($clientValue !== null && !is_string($clientValue)) {
-                continue;
-            }
-
-            $kind = $option === 'linkPattern' ? 'link' : 'image';
-            $schemes = UrlPolicyRules::parsePattern($clientValue, $kind);
+            $kind = $option === 'linkSchemes' ? 'link' : 'image';
+            $schemes = UrlPolicyRules::validateSchemeList(
+                $current[$option],
+                $kind,
+            );
 
             if ($schemes === null) {
-                // Invalid shape or scheme outside the registry: apply()
-                // reports it and keeps the safe default.
+                // Not a list of registry schemes: apply() reports it and
+                // keeps the safe default.
                 continue;
             }
 
             $effective = array_values(
-                array_intersect($schemes, $allowed[$listKey]),
+                array_intersect($schemes, $allowed[$option]),
             );
 
             if ($effective !== $schemes) {
@@ -203,12 +200,11 @@ final class ServerCap
                 );
             }
 
-            $current[$option] = UrlPolicyRules::buildPattern($effective, $kind);
+            $current[$option] = $effective;
         }
 
         // Written back only on an actual restriction, like htmlPolicy:
-        // an untouched client block keeps its exact shape (null stays
-        // null, meaning no scheme allowed).
+        // an untouched client block keeps its exact shape.
         if ($restricted) {
             $requested['urlPolicy'] = $current;
         }

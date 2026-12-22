@@ -5,22 +5,23 @@ declare(strict_types=1);
 namespace Texyla;
 
 /**
- * URL scheme policy rules: parsing a client pattern into a set of schemes
- * and building the pattern the endpoint actually runs.
+ * URL scheme policy rules.
  *
- * The client pattern is never executed. It is only parsed, and only in
- * the shape `~scheme:|scheme:~A` (including the shorthand `https?:`,
- * which expands to http + https). Anything else — groups, quantifiers,
- * backreferences, a missing anchor — is invalid, so a client-supplied
- * pattern cannot cause catastrophic backtracking (ReDoS) on a public
- * endpoint. The schemes must come from the shared registry
+ * The transfer contract carries scheme lists (`linkSchemes` /
+ * `imageSchemes`), never a pattern: no client-supplied regex reaches
+ * the endpoint, so it cannot cause catastrophic backtracking (ReDoS)
+ * on a public endpoint. The schemes must come from the shared registry
  * `Texyla/config/url-schemes.json`, the single source of truth for PHP
  * and JS; a scheme outside the registry (e.g. `javascript:`) never
- * passes, whatever the server cap says.
+ * passes, whatever the server cap says. An empty list means "no scheme
+ * allowed"; scheme-less (relative) URLs always pass, as in Texy.
  *
- * `null` and the empty pattern mean "no scheme allowed" in the
- * transfer contract — the opposite of Texy, where a null pattern means
- * "no restriction". Scheme-less (relative) URLs always pass, as in Texy.
+ * A pattern is parsed only on the trusted side, in
+ * {@see ConfigExtractor}: the host application's Texy instance holds
+ * patterns, and only the shape `~scheme:|scheme:~A` (including the
+ * shorthand `https?:`, which expands to http + https) converts to a
+ * scheme list. Anything else — groups, quantifiers, backreferences, a
+ * missing anchor, a scheme outside the registry — does not convert.
  *
  * Internal class.
  *
@@ -47,12 +48,47 @@ final class UrlPolicyRules
     public const DEFAULT_IMAGE_SCHEMES = ['http', 'https'];
 
     /**
-     * Parses a client pattern into the set of schemes it names.
+     * Validates a client scheme list against the registry.
      *
      * @param 'link'|'image' $kind
      *
-     * @return list<string>|null schemes in registry order, or null when
-     *         the pattern has an invalid shape or names a scheme outside
+     * @return list<string>|null schemes deduplicated in registry order,
+     *         or null when the value is not a list of strings naming
+     *         only schemes from the registry
+     */
+    public static function validateSchemeList(mixed $value, string $kind): ?array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            return null;
+        }
+
+        $registry = ConfigLoader::loadUrlSchemes()[$kind];
+        $schemes = [];
+
+        foreach ($value as $scheme) {
+            if (!is_string($scheme) || !in_array($scheme, $registry, true)) {
+                return null;
+            }
+
+            $schemes[$scheme] = true;
+        }
+
+        return array_values(
+            array_filter(
+                $registry,
+                static fn (string $scheme): bool => isset($schemes[$scheme]),
+            ),
+        );
+    }
+
+    /**
+     * Parses a host pattern into the set of schemes it names.
+     *
+     * @param 'link'|'image' $kind
+     *
+     * @return list<string>|null schemes in registry order (null and the
+     *         empty pattern give the empty list), or null when the
+     *         pattern has an invalid shape or names a scheme outside
      *         the registry
      */
     public static function parsePattern(?string $pattern, string $kind): ?array

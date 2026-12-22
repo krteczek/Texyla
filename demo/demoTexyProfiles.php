@@ -59,8 +59,8 @@ return [
             'mergeLines' => true,
         ],
         'urlPolicy' => [
-            'linkPattern' => '~https?:|ftp:|mailto:~A',
-            'imagePattern' => '~https?:~A',
+            'linkSchemes' => ['http', 'https', 'ftp', 'mailto'],
+            'imageSchemes' => ['http', 'https'],
         ],
         'htmlPolicy' => [
             'allowedTags' => [
@@ -102,8 +102,8 @@ return [
             'mergeLines' => true,
         ],
         'urlPolicy' => [
-            'linkPattern' => '~https?:|ftp:|mailto:~A',
-            'imagePattern' => '~https?:~A',
+            'linkSchemes' => ['http', 'https', 'ftp', 'mailto'],
+            'imageSchemes' => ['http', 'https'],
         ],
         'htmlPolicy' => [
             'allowedTags' => [
@@ -130,8 +130,8 @@ return [
             'mergeLines' => true,
         ],
         'urlPolicy' => [
-            'linkPattern' => '~https?:|ftp:|mailto:~A',
-            'imagePattern' => '~https?:~A',
+            'linkSchemes' => ['http', 'https', 'ftp', 'mailto'],
+            'imageSchemes' => ['http', 'https'],
         ],
         'htmlPolicy' => [
             'allowedTags' => [

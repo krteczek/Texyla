@@ -10,9 +10,11 @@ use Texyla\Config;
 use Texyla\Endpoint;
 
 /**
- * URL scheme policy: the client pattern is parsed into schemes, never
- * executed, intersected with the server cap, and bounded by the shared
- * url-schemes registry. Null/empty means no scheme allowed.
+ * URL scheme policy: the contract carries scheme lists, never a
+ * pattern. The lists are validated against the shared url-schemes
+ * registry and intersected with the server cap. An empty list means
+ * no scheme allowed. A pattern is parsed only in extract(), on the
+ * trusted side of the host application.
  */
 final class UrlPolicyTest extends TestCase
 {
@@ -31,15 +33,17 @@ final class UrlPolicyTest extends TestCase
     }
 
     /**
+     * @param list<string> $schemes
+     *
      * @return array<string, mixed>
      */
-    private function configWithLinkPattern(?string $pattern): array
+    private function configWithLinkSchemes(array $schemes): array
     {
         return [
             'allowedSyntax' => ['phrase/link', 'link/url', 'link/reference'],
             'urlPolicy' => [
-                'linkPattern' => $pattern,
-                'imagePattern' => null,
+                'linkSchemes' => $schemes,
+                'imageSchemes' => [],
             ],
         ];
     }
@@ -48,7 +52,7 @@ final class UrlPolicyTest extends TestCase
     {
         $html = $this->render(
             '"web":[https://example.com] a "mail":[mailto:a@example.com]',
-            $this->configWithLinkPattern('~https:~A'),
+            $this->configWithLinkSchemes(['https']),
             ['urlPolicy' => ['linkSchemes' => ['http', 'https', 'mailto']]],
         );
 
@@ -60,7 +64,7 @@ final class UrlPolicyTest extends TestCase
     {
         $html = $this->render(
             '"telefon":[tel:123] a "web":[https://example.com]',
-            $this->configWithLinkPattern('~https:|tel:~A'),
+            $this->configWithLinkSchemes(['https', 'tel']),
             ['urlPolicy' => ['linkSchemes' => ['http', 'https', 'tel']]],
         );
 
@@ -71,21 +75,25 @@ final class UrlPolicyTest extends TestCase
     public function testSchemeAboveServerCapFallsOutWithWarning(): void
     {
         $constrained = Config::constrain(
-            $this->configWithLinkPattern('~https:|tel:~A'),
+            $this->configWithLinkSchemes(['https', 'tel']),
             ['urlPolicy' => ['linkSchemes' => ['http', 'https']]],
         );
 
         $urlPolicy = $constrained['config']['urlPolicy'] ?? null;
         self::assertIsArray($urlPolicy);
-        self::assertSame('~https:~A', $urlPolicy['linkPattern'] ?? null);
+        self::assertSame(['https'], $urlPolicy['linkSchemes'] ?? null);
         self::assertSame(
             ['SERVER_RESTRICTED_URL_POLICY'],
             array_column($constrained['messages']['warning'], 'code'),
         );
+        self::assertSame(
+            'linkSchemes',
+            $constrained['messages']['warning'][0]['params']['option'] ?? null,
+        );
 
         $html = $this->render(
             '"telefon":[tel:123]',
-            $this->configWithLinkPattern('~https:|tel:~A'),
+            $this->configWithLinkSchemes(['https', 'tel']),
             ['urlPolicy' => ['linkSchemes' => ['http', 'https']]],
         );
         self::assertStringNotContainsString('href="tel:123"', $html);
@@ -97,7 +105,7 @@ final class UrlPolicyTest extends TestCase
         // (http/https/ftp/mailto) apply, tel falls out.
         $html = $this->render(
             '"telefon":[tel:123] a "web":[https://example.com] a "mail":[mailto:a@example.com]',
-            $this->configWithLinkPattern('~https:|mailto:|tel:~A'),
+            $this->configWithLinkSchemes(['https', 'mailto', 'tel']),
             [],
         );
 
@@ -106,19 +114,17 @@ final class UrlPolicyTest extends TestCase
         self::assertStringContainsString('href="mailto:a', $html);
     }
 
-    public function testNullAndEmptyPatternForbidEveryScheme(): void
+    public function testEmptySchemeListForbidsEveryScheme(): void
     {
-        foreach ([null, ''] as $pattern) {
-            $html = $this->render(
-                '"web":[https://example.com] a "relativní":[/cesta]',
-                $this->configWithLinkPattern($pattern),
-                ['urlPolicy' => ['linkSchemes' => ['http', 'https']]],
-            );
+        $html = $this->render(
+            '"web":[https://example.com] a "relativní":[/cesta]',
+            $this->configWithLinkSchemes([]),
+            ['urlPolicy' => ['linkSchemes' => ['http', 'https']]],
+        );
 
-            self::assertStringNotContainsString('href="https://example.com"', $html);
-            // Relative URLs have no scheme and still pass.
-            self::assertStringContainsString('href="/cesta"', $html);
-        }
+        self::assertStringNotContainsString('href="https://example.com"', $html);
+        // Relative URLs have no scheme and still pass.
+        self::assertStringContainsString('href="/cesta"', $html);
     }
 
     public function testSchemeOutsideRegistryIsRejected(): void
@@ -126,14 +132,14 @@ final class UrlPolicyTest extends TestCase
         $texy = new Texy();
         $messages = Config::apply(
             $texy,
-            $this->configWithLinkPattern('~javascript:|https:~A'),
+            $this->configWithLinkSchemes(['javascript', 'https']),
         );
 
         self::assertSame(
             ['INVALID_URL_POLICY_VALUE'],
             array_column($messages['error'], 'code'),
         );
-        self::assertSame('pattern', $messages['error'][0]['params']['reason'] ?? null);
+        self::assertSame('scheme_list', $messages['error'][0]['params']['reason'] ?? null);
         // Safe default stays: nothing passes, not even https.
         self::assertSame('~(?!)~A', $texy->urlPolicy->linkPattern);
         self::assertFalse($texy->urlPolicy->isLinkAllowed('javascript:alert(1)'));
@@ -141,30 +147,34 @@ final class UrlPolicyTest extends TestCase
         self::assertTrue($texy->urlPolicy->isLinkAllowed('/cesta'));
     }
 
-    public function testRedosPatternShapeIsRejected(): void
+    public function testPatternFromClientIsRejected(): void
     {
-        foreach ([
-            '~(https?:)+$~A',
-            '~https?:.*~A',
-            '~(a|aa)+:~A',
-            'https?:',
-            '~https?:~',
-            '~https?:~Ai',
-            '~HTTPS:~A',
-        ] as $pattern) {
+        // The contract carries lists; a pattern string (including a
+        // ReDoS shape) is not a list and is rejected as a whole.
+        foreach (['~(https?:)+$~A', '~https?:~A', null, 42] as $value) {
             $texy = new Texy();
-            $messages = Config::apply(
-                $texy,
-                $this->configWithLinkPattern($pattern),
-            );
+            $messages = Config::apply($texy, [
+                'urlPolicy' => ['linkSchemes' => $value, 'imageSchemes' => []],
+            ]);
 
             self::assertSame(
                 ['INVALID_URL_POLICY_VALUE'],
                 array_column($messages['error'], 'code'),
-                'Pattern: ' . $pattern,
             );
             self::assertSame('~(?!)~A', $texy->urlPolicy->linkPattern);
         }
+    }
+
+    public function testDuplicatesAreDeduplicatedInRegistryOrder(): void
+    {
+        $texy = new Texy();
+        $messages = Config::apply(
+            $texy,
+            $this->configWithLinkSchemes(['tel', 'https', 'tel', 'http']),
+        );
+
+        self::assertSame([], $messages['error']);
+        self::assertSame('~http:|https:|tel:~A', $texy->urlPolicy->linkPattern);
     }
 
     public function testServerCapSchemeOutsideRegistryIsHardError(): void
@@ -182,8 +192,8 @@ final class UrlPolicyTest extends TestCase
             [
                 'allowedSyntax' => ['image'],
                 'urlPolicy' => [
-                    'linkPattern' => '~https:~A',
-                    'imagePattern' => '~https:~A',
+                    'linkSchemes' => ['https'],
+                    'imageSchemes' => ['https'],
                 ],
             ],
             ['urlPolicy' => ['imageSchemes' => []]],
@@ -192,14 +202,54 @@ final class UrlPolicyTest extends TestCase
         self::assertStringNotContainsString('<img', $html);
     }
 
+    public function testExtractConvertsHostPatternIncludingShorthand(): void
+    {
+        $texy = new Texy();
+        $texy->urlPolicy->linkPattern = '~https?:|ftp:|mailto:~A';
+        $texy->urlPolicy->imagePattern = '~https:~A';
+
+        $config = Config::extract($texy);
+
+        self::assertSame(
+            ['http', 'https', 'ftp', 'mailto'],
+            $config['urlPolicy']['linkSchemes'],
+        );
+        self::assertSame(['https'], $config['urlPolicy']['imageSchemes']);
+        self::assertSame([], $config['warnings']);
+    }
+
+    public function testExtractExoticPatternBecomesEmptyListWithWarning(): void
+    {
+        foreach (['~(https?:)+$~A', '~javascript:|https:~A', '~https?:.*~A'] as $pattern) {
+            $texy = new Texy();
+            $texy->urlPolicy->linkPattern = $pattern;
+            $texy->urlPolicy->imagePattern = '~https?:~A';
+
+            // The host page must not crash over its own configuration.
+            $config = Config::extract($texy);
+
+            self::assertSame([], $config['urlPolicy']['linkSchemes'], $pattern);
+            self::assertSame(['http', 'https'], $config['urlPolicy']['imageSchemes']);
+            self::assertCount(1, $config['warnings'], $pattern);
+            self::assertSame('unsupported-url-policy', $config['warnings'][0]['code']);
+            self::assertSame('linkSchemes', $config['warnings'][0]['option'] ?? null);
+            self::assertSame(
+                'linkSchemes',
+                $config['warnings'][0]['params']['option'] ?? null,
+            );
+        }
+    }
+
     public function testDefaultTexyExtractRoundTripForbidsSchemes(): void
     {
         // A default new Texy() has null patterns ("no restriction" in
-        // Texy); in the contract that reads as "no scheme allowed", and
-        // the extracted configuration must be accepted by apply().
+        // Texy); they extract as empty scheme lists, and the extracted
+        // configuration must be accepted by apply().
         $config = Config::extract(new Texy());
+        self::assertSame([], $config['urlPolicy']['linkSchemes']);
+        self::assertSame([], $config['urlPolicy']['imageSchemes']);
+        self::assertSame([], $config['warnings']);
         unset($config['warnings']);
-        self::assertNull($config['urlPolicy']['linkPattern']);
 
         $restored = new Texy();
         $messages = Config::apply($restored, $config);

@@ -33,15 +33,6 @@ final class TexyConfigRules
     public const MAX_SAFE_INTEGER = 9007199254740991;
 
     /**
-     * The longest allowed URL policy pattern (in bytes). The pattern is
-     * never executed — it is parsed into a set of schemes
-     * ({@see UrlPolicyRules}) — but it keeps a length limit as structural
-     * protection of the endpoint; the size of other items is limited only
-     * by the request body ceiling.
-     */
-    public const MAX_URL_PATTERN_LENGTH = 1024;
-
-    /**
      * Limits of `htmlOutput.baseIndent`: Texy indents via
      * `str_repeat("\t", baseIndent)`, so a negative value would crash and
      * an unbounded positive value from the client would mean an attempt to
@@ -50,8 +41,7 @@ final class TexyConfigRules
      * Texy's internal MaxIndent — it is not Texy's upper limit: MaxIndent
      * only limits further nesting, not the initial value, and for empty
      * blocks str_repeat is called without a check. It is a structural
-     * protection in the same category as the URL policy pattern length,
-     * not a policy limit.
+     * protection, not a policy limit.
      */
     public const MIN_BASE_INDENT = 0;
     public const MAX_BASE_INDENT = 100;

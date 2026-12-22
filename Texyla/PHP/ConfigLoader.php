@@ -116,7 +116,7 @@ final class ConfigLoader
     }
 
     /**
-     * Loads the registry of URL schemes a client pattern may name.
+     * Loads the registry of URL schemes a client scheme list may name.
      *
      * Source: Texyla/config/url-schemes.json — the single source of truth
      * for PHP and JS/TS, and the absolute ceiling: a scheme outside the

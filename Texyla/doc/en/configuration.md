@@ -45,8 +45,8 @@ Preview/render agreement holds **within the scope of the transferable configurat
         "allowedStyles": false
     },
     "urlPolicy": {
-        "linkPattern": "~https?:|ftp:|mailto:~A",
-        "imagePattern": "~https?:~A"
+        "linkSchemes": ["http", "https", "ftp", "mailto"],
+        "imageSchemes": ["http", "https"]
     },
     "htmlOutput": {
         "indent": true,
@@ -59,7 +59,7 @@ Preview/render agreement holds **within the scope of the transferable configurat
 
 The `htmlOutput` example is abbreviated; `Config::extract()` always writes every transferred key of every block. Blocks and keys missing from a configuration passed to `Config::apply()` are not filled in from any Texyla default configuration: `allowedSyntax` and `htmlPolicy` are reset to disabled (see below), and missing `config` and `htmlOutput` keys keep the values of the Texy instance passed in (at the endpoint, the default values of a fresh Texy instance), and `urlPolicy` is reset to “no scheme allowed” (see below).
 
-Validation is **structural only**: value types and shapes are checked, plus the bounds without which Texy would fail while rendering (for example `headingTop` 1–6). Texyla imposes no policy limits of its own on the transferred configuration – the size of maps and strings is bounded only by the endpoint's request-body limit (see [JSON contract](json-contract.md)). The only exceptions are bounds protecting the server from a client value that would fail while rendering or allocate huge memory: the shape and length of a `urlPolicy` pattern (the client pattern is never executed, see below), `hyphenationWordLimit` at most 65535 (the PCRE2 quantifier limit), and `baseIndent` at most 100 (Texyla's own endpoint protection inspired by Texy's internal MaxIndent – not an upper bound of Texy, whose MaxIndent limits only further nesting, not the initial value). An invalid item is dropped, reported as a configuration error (`messages.error`, HTTP 422 at the endpoint), and the valid items are still applied; an unknown key is ignored with a warning.
+Validation is **structural only**: value types and shapes are checked, plus the bounds without which Texy would fail while rendering (for example `headingTop` 1–6). Texyla imposes no policy limits of its own on the transferred configuration – the size of maps and strings is bounded only by the endpoint's request-body limit (see [JSON contract](json-contract.md)). The only exceptions are bounds protecting the server from a client value that would fail while rendering or allocate huge memory: `hyphenationWordLimit` at most 65535 (the PCRE2 quantifier limit), and `baseIndent` at most 100 (Texyla's own endpoint protection inspired by Texy's internal MaxIndent – not an upper bound of Texy, whose MaxIndent limits only further nesting, not the initial value). An invalid item is dropped, reported as a configuration error (`messages.error`, HTTP 422 at the endpoint), and the valid items are still applied; an unknown key is ignored with a warning.
 
 ## `allowedSyntax`
 
@@ -79,7 +79,7 @@ Validation is **structural only**: value types and shapes are checked, plus the 
 
 ## `warnings`
 
-**An array of objects** – warnings from `Config::extract()`. It contains unknown syntaxes (enabled in Texy but not present in `valid-syntax-keys.json`).
+**An array of objects** – warnings from `Config::extract()`. It contains unknown syntaxes (enabled in Texy but not present in `valid-syntax-keys.json`, code `unknown-syntax` with a `syntax` field) and `urlPolicy` patterns that cannot be converted to a scheme list (code `unsupported-url-policy` with `option` and `params.option` fields, see [`urlPolicy`](#urlpolicy)).
 
 ```json
 "warnings": [
@@ -195,14 +195,14 @@ The URL scheme policy (`$texy->urlPolicy`) as a separate top-level block:
 
 | Property | Type | Meaning |
 |---|---|---|
-| `linkPattern` | `?string` | List of allowed link schemes in pattern shape, for example `"~https?:\|ftp:\|mailto:~A"`. `null` and the empty pattern = no scheme allowed. |
-| `imagePattern` | `?string` | List of allowed image schemes in pattern shape, for example `"~https?:~A"`. `null` and the empty pattern = no scheme allowed. |
+| `linkSchemes` | `list<string>` | Allowed link schemes, for example `["http", "https", "ftp", "mailto"]`. An empty list = no scheme allowed. |
+| `imageSchemes` | `list<string>` | Allowed image schemes, for example `["http", "https"]`. An empty list = no scheme allowed. |
 
-Relative URLs (without a scheme) always pass, regardless of the pattern – that is how Texy itself behaves.
+Relative URLs (without a scheme) always pass, regardless of the list – that is how Texy itself behaves.
 
-The client pattern is **never executed**: the endpoint only parses it into a set of schemes and builds the pattern Texy actually runs itself. Only the shape `~scheme:|scheme:~A` is accepted (including the shorthand `https?:`, meaning http and https) and only schemes from the shared registry `Texyla/config/url-schemes.json` (links: `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`, `sms`, `geo`; images: `http`, `https`). A scheme outside the registry (for example `javascript:`) never passes, and a pattern of any other shape – groups, quantifiers, a missing anchor – is invalid, so a client cannot burden the endpoint with catastrophic regex backtracking (ReDoS). This is a structural bound in the same category as `baseIndent` at most 100: a host instance with its own more complex regex or an exotic scheme does not transfer through the contract (its own rendering is unaffected, only the preview). The pattern also has a length limit of 1024 bytes. An invalid pattern (wrong type, too long, another shape, a scheme outside the registry) is not applied, the safe default “no scheme” stays, and it is reported as a configuration error in `messages.error`; at the endpoint that means HTTP 422, and HTML may still be available (the same model as other configuration errors, see [JSON contract](json-contract.md)).
+The contract carries **scheme lists, never a pattern** – no client regex runs on the endpoint, so a client cannot burden it with catastrophic backtracking (ReDoS). A list may contain only schemes from the shared registry `Texyla/config/url-schemes.json` (links: `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`, `sms`, `geo`; images: `http`, `https`); a scheme outside the registry (for example `javascript:`) never passes. Duplicates are deduplicated. An invalid value (not a list of strings, a scheme outside the registry) is not applied, the safe default "no scheme" stays in place, and it is reported as a configuration error in `messages.error`; on the endpoint that means HTTP 422 and HTML may still be available (the same model as other configuration errors, see the [JSON contract](json-contract.md)).
 
-`null` in the contract means **everything forbidden**, the opposite of Texy, where `null` means no restriction. `Config::extract()` from an instance with `null` patterns (including a default `new Texy()`) therefore produces a configuration whose preview lets no schemes through; to allow schemes, set a scheme-list pattern on the instance. A missing `urlPolicy` block in `Config::apply()` is reset to “no scheme”, like missing `allowedSyntax` and `htmlPolicy`.
+An empty list means **everything forbidden**. A pattern is parsed only in `Config::extract()`, on the trusted side of the application: a host instance pattern in the shape `~scheme:|scheme:~A` (including the `https?:` shorthand, meaning http and https) converts to a scheme list. A pattern of any other shape, or naming a scheme outside the registry, does not convert – `extract()` returns an empty list and adds an `unsupported-url-policy` warning to `warnings`, so the host page does not crash and the developer finds out; the application's own rendering is unaffected, only the preview. This is a structural bound in the same category as `baseIndent` at most 100. A `null` pattern ("no restriction" in Texy, including a default `new Texy()`) naturally converts to an empty list, so the preview allows no schemes; to allow schemes, set a scheme list pattern on the instance. A missing `urlPolicy` block in `Config::apply()` resets to "no scheme", just like a missing `allowedSyntax` and `htmlPolicy`.
 
 `urlPolicy` **is part of the server ceiling**: the `"urlPolicy": {"linkSchemes": [...], "imageSchemes": [...]}` section in `texyla-security.json` determines which schemes a given server allows, and the client's list is intersected with it. The client may narrow freely and broaden only up to the server ceiling; broadening past it requires editing the file on the server. When the section (or a list within it) is missing, the shipped default schemes of Texy apply (links `http`, `https`, `ftp`, `mailto`; images `http`, `https`), which the shipped ceiling file also carries. A scheme outside the registry in the ceiling file is an invalid ceiling (a hard error, HTTP 500 at the endpoint). Narrowing by the ceiling is reported with the `SERVER_RESTRICTED_URL_POLICY` warning.
 

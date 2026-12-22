@@ -26,22 +26,24 @@ final class ConfigExtractor
      *
      * @return array{
      *     allowedSyntax: list<string>,
-     *     warnings: list<array{code: string, message: string, syntax: string}>,
+     *     warnings: list<array{code: string, message: string, syntax?: string, option?: string, params?: array<string, string>}>,
      *     config: array<string, mixed>,
      *     htmlPolicy: array<string, mixed>,
-     *     urlPolicy: array{linkPattern: ?string, imagePattern: ?string},
+     *     urlPolicy: array{linkSchemes: list<string>, imageSchemes: list<string>},
      *     htmlOutput: array<string, mixed>,
      * }
      */
     public static function extract(Texy $texy): array
     {
         $warnings = [];
+        $allowedSyntax = self::extractAllowedSyntax(
+            $texy->allowedSyntax,
+            $warnings,
+        );
+        $urlPolicy = self::extractUrlPolicy($texy, $warnings);
 
         return [
-            'allowedSyntax' => self::extractAllowedSyntax(
-                $texy->allowedSyntax,
-                $warnings,
-            ),
+            'allowedSyntax' => $allowedSyntax,
             'warnings' => $warnings,
             'config' => [
                 'typography' => $texy->config->typography,
@@ -67,10 +69,7 @@ final class ConfigExtractor
                     $texy->htmlPolicy->allowedStyles,
                 ),
             ],
-            'urlPolicy' => [
-                'linkPattern' => $texy->urlPolicy->linkPattern,
-                'imagePattern' => $texy->urlPolicy->imagePattern,
-            ],
+            'urlPolicy' => $urlPolicy,
             'htmlOutput' => [
                 'indent' => $texy->htmlOutput->indent,
                 'preserveSpaces' => $texy->htmlOutput->preserveSpaces,
@@ -285,7 +284,7 @@ final class ConfigExtractor
      * are filtered out and recorded in warnings.
      *
      * @param array<string, bool> $allowedSyntax
-     * @param list<array{code: string, message: string, syntax: string}> $warnings
+     * @param list<array{code: string, message: string, syntax?: string, option?: string, params?: array<string, string>}> $warnings
      * @return list<string>
      */
     private static function extractAllowedSyntax(
@@ -315,6 +314,69 @@ final class ConfigExtractor
         }
 
         return $result;
+    }
+
+    /**
+     * Converts the host's URL patterns to scheme lists for the contract.
+     *
+     * This is the one place a pattern is parsed, on the trusted side of
+     * the application. A pattern that does not convert (an exotic shape
+     * or a scheme outside the registry) becomes an empty list — no
+     * scheme allowed in the preview — and a warning, so the host page
+     * never crashes over its own Texy configuration. A null pattern
+     * (Texy's "no restriction") likewise becomes the empty list.
+     *
+     * @param list<array{code: string, message: string, syntax?: string, option?: string, params?: array<string, string>}> $warnings
+     *
+     * @return array{linkSchemes: list<string>, imageSchemes: list<string>}
+     */
+    private static function extractUrlPolicy(Texy $texy, array &$warnings): array
+    {
+        return [
+            'linkSchemes' => self::extractSchemes(
+                $texy->urlPolicy->linkPattern,
+                'link',
+                'linkSchemes',
+                $warnings,
+            ),
+            'imageSchemes' => self::extractSchemes(
+                $texy->urlPolicy->imagePattern,
+                'image',
+                'imageSchemes',
+                $warnings,
+            ),
+        ];
+    }
+
+    /**
+     * @param 'link'|'image' $kind
+     * @param list<array{code: string, message: string, syntax?: string, option?: string, params?: array<string, string>}> $warnings
+     *
+     * @return list<string>
+     */
+    private static function extractSchemes(
+        ?string $pattern,
+        string $kind,
+        string $option,
+        array &$warnings,
+    ): array {
+        $schemes = UrlPolicyRules::parsePattern($pattern, $kind);
+
+        if ($schemes !== null) {
+            return $schemes;
+        }
+
+        $warnings[] = [
+            'code' => 'unsupported-url-policy',
+            'message' => sprintf(
+                'The urlPolicy.%s pattern in your Texy configuration cannot be transferred as a scheme list. No scheme is allowed in the preview.',
+                $option,
+            ),
+            'option' => $option,
+            'params' => ['option' => $option],
+        ];
+
+        return [];
     }
 
     /**

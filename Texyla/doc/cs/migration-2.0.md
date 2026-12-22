@@ -43,15 +43,19 @@ zůstane na 1.0.1; na 2.0 přejde jen ten, kdo si omezení vědomě přepíše.
   mimo registr `url-schemes.json` v sekci `urlPolicy` stropu.
 - **Strukturální meze přenášené konfigurace.** Hodnoty, které by při renderu
   selhaly nebo alokovaly obří paměť, náhled odmítne: `baseIndent` nejvýše
-  100, `hyphenationWordLimit` nejvýše 65535 a vzor v `urlPolicy` nejvýše
-  1024 bajtů. Hostitelská instance s vyšší hodnotou se přes kontrakt
-  nepřenese, i když ji vlastní render aplikace zvládne.
-- **`urlPolicy` je seznam schémat, ne volný regex.** Klientský vzor se nikdy
-  nespouští; přijímá se jen tvar `~schéma:|schéma:~A` a schémata z registru
-  `url-schemes.json` (odkazy `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`,
-  `sms`, `geo`; obrázky `http`, `https`). `null` i prázdný vzor znamenají
-  žádné schéma (obráceně než v Texy), takže instance bez nastaveného vzoru
-  v náhledu schémata nepustí — nastavte si na instanci vzor seznamu schémat.
+  100 a `hyphenationWordLimit` nejvýše 65535. Hostitelská instance s vyšší
+  hodnotou se přes kontrakt nepřenese, i když ji vlastní render aplikace
+  zvládne.
+- **`urlPolicy` nese seznamy schémat, ne vzory.** Kontrakt má tvar
+  `"urlPolicy": {"linkSchemes": [...], "imageSchemes": [...]}` a žádný
+  klientský regex se na endpointu nespouští. Seznam smí obsahovat jen
+  schémata z registru `url-schemes.json` (odkazy `http`, `https`, `ftp`,
+  `ftps`, `mailto`, `tel`, `sms`, `geo`; obrázky `http`, `https`). Prázdný
+  seznam znamená žádné schéma, takže instance bez nastaveného vzoru
+  v náhledu schémata nepustí — nastavte si na instanci vzor seznamu schémat
+  (`~https?:|mailto:~A`); `Config::extract()` ho převede na seznam.
+  Nepřevoditelný vzor (jiný tvar, schéma mimo registr) dá prázdný seznam
+  a varování `unsupported-url-policy`, stránka aplikace nespadne.
   Serverový strop nově nese sekci `"urlPolicy": {"linkSchemes": [...],
   "imageSchemes": [...]}` a klientský seznam se s ní protíná; chybí-li
   sekce, platí dodávaná výchozí schémata (odkazy `http`, `https`, `ftp`,

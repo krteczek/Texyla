@@ -84,7 +84,7 @@ Returns:
     ],
     'config' => ['typography' => true, 'locale' => 'cs', 'locales' => [...], 'headingBalancing' => 'dynamic', ...],
     'htmlPolicy' => ['allowedTags' => [...], 'allowedClasses' => false, ...],
-    'urlPolicy' => ['linkPattern' => null, 'imagePattern' => null],
+    'urlPolicy' => ['linkSchemes' => [], 'imageSchemes' => []],
     'htmlOutput' => ['indent' => true, 'lineWrap' => 80, ...],
 ]
 ```
@@ -93,7 +93,7 @@ Returns:
 
 ### `apply(Texy $texy, array $config): array`
 
-Applies the configuration to a Texy instance. **Default state: syntaxes and the HTML policy are disabled** (all of `allowedSyntax` is `false`, all of `htmlPolicy` is `false`) and only what is in `$config` is enabled. The `config` and `htmlOutput` blocks are not reset this way: keys missing from them keep the values from the passed Texy instance (with a reused instance, the values from the previous call). `urlPolicy` is reset to “no scheme allowed”, and only schemes from a valid scheme-list pattern are enabled. The `emoticons` map is not applied from the configuration at all – it is not a transferred key, and one sent by the client is ignored with a warning as an unknown key; the endpoint sets it from the server file (see `loadEmoticons()` below). Validation is structural only; an invalid `urlPolicy` pattern (longer than 1024 bytes, a shape other than `~scheme:|scheme:~A`, or a scheme outside the `url-schemes.json` registry) is not applied, “no scheme” stays, and it is reported as an error. The client pattern is never executed.
+Applies the configuration to a Texy instance. **Default state: syntaxes and the HTML policy are disabled** (all of `allowedSyntax` is `false`, all of `htmlPolicy` is `false`) and only what is in `$config` is enabled. The `config` and `htmlOutput` blocks are not reset this way: keys missing from them keep the values from the passed Texy instance (with a reused instance, the values from the previous call). `urlPolicy` is reset to “no scheme allowed”, and only schemes from valid scheme lists are enabled. The `emoticons` map is not applied from the configuration at all – it is not a transferred key, and one sent by the client is ignored with a warning as an unknown key; the endpoint sets it from the server file (see `loadEmoticons()` below). Validation is structural only; an invalid `urlPolicy` list (not a list of strings, or a scheme outside the `url-schemes.json` registry) is not applied, “no scheme” stays, and it is reported as an error. The contract carries scheme lists, never a pattern.
 
 ```php
 $messages = Texyla\Config::apply($texy, $config);
@@ -127,11 +127,11 @@ $result = Texyla\Config::constrain($clientConfig, $serverConfig);
 **Rules:**
 - `allowedSyntax` — intersection (the client may only have what the server allows). A key the client did not send at all is not added from the ceiling.
 - `config` — the server overrides the client, even if the client omitted the `config` block or sent it invalidly. An invalid shape of the client's `config` block is reported as an `INVALID_TEXY_CONFIG` error in `messages.error`. This applies only to the eight ceiling keys; the other `config` keys stay up to the client.
-- `urlPolicy` — intersection of the client pattern's schemes with the ceiling's lists (a missing section = the shipped default schemes); the pattern is rewritten to the deterministic shape built from the intersection. A client block that is missing or invalid is not filled in – `apply()` uses “no scheme”, or reports an error.
+- `urlPolicy` — intersection of the client's scheme lists with the ceiling's lists (a missing section = the shipped default schemes). A client block that is missing or invalid is not filled in – `apply()` uses "no scheme" and reports an error where applicable.
 - `htmlOutput` — the ceiling does not touch it; it passes as the client sent it and is validated by `apply()`.
 - `htmlPolicy` — intersection per key. A subkey the client did not send is neither added nor warned about.
 
-**Warnings:** Not every restriction is reported. A removed syntax produces a `SERVER_RESTRICTED_SYNTAX` warning, a changed `htmlPolicy` value a `SERVER_RESTRICTED_HTML_POLICY` warning, and a `urlPolicy` pattern the ceiling removed a scheme from a `SERVER_RESTRICTED_URL_POLICY` warning. `SERVER_FORCED_CONFIG`, however, is only produced when the client sent that `config` key and its value differed from the server's; an omitted key or block is enforced silently.
+**Warnings:** Not every restriction is reported. A removed syntax produces a `SERVER_RESTRICTED_SYNTAX` warning, a changed `htmlPolicy` value a `SERVER_RESTRICTED_HTML_POLICY` warning, and a `urlPolicy` list from which the ceiling removed a scheme a `SERVER_RESTRICTED_URL_POLICY` warning. `SERVER_FORCED_CONFIG`, however, is produced only when the client sent the given `config` key and its value differed from the server's; an omitted key or block is enforced silently.
 
 An invalid ceiling throws `\InvalidArgumentException`.
 

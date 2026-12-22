@@ -30,7 +30,7 @@ const VALID_CONFIG = {
     allowedClasses: false,
     allowedStyles: false,
   },
-  urlPolicy: { linkPattern: null, imagePattern: null },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
   htmlOutput: {
     indent: true,
     preserveSpaces: ['pre', 'code'],
@@ -168,8 +168,8 @@ describe('počítadlo bajtů', () => {
     const body = JSON.parse(fetchMock.mock.calls[0]?.[1].body);
     expect(body.version).toBe(2);
     expect(body.texyConfig.urlPolicy).toEqual({
-      linkPattern: null,
-      imagePattern: null,
+      linkSchemes: [],
+      imageSchemes: [],
     });
     expect(body.texyConfig.htmlOutput).toBeDefined();
     expect(JSON.stringify(body)).not.toContain('maxBytes');

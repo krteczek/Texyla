@@ -36,7 +36,7 @@ const VALID_TEXY_CONFIG = {
     allowedClasses: false,
     allowedStyles: false,
   },
-  urlPolicy: { linkPattern: null, imagePattern: null },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
   htmlOutput: {
     indent: true,
     preserveSpaces: ['pre', 'code'],

@@ -51,8 +51,9 @@ final class ConfigApplier
         $texy->htmlPolicy->allowedClasses = false;
         $texy->htmlPolicy->allowedStyles = false;
         // No scheme allowed until the client names some: in the contract
-        // a missing, null or empty pattern means "all schemes forbidden"
-        // (the opposite of Texy, where null means no restriction).
+        // a missing block or an empty scheme list means "all schemes
+        // forbidden" (the opposite of Texy, where a null pattern means
+        // no restriction).
         $texy->urlPolicy->linkPattern = UrlPolicyRules::NO_SCHEME_PATTERN;
         $texy->urlPolicy->imagePattern = UrlPolicyRules::NO_SCHEME_PATTERN;
 
@@ -508,11 +509,11 @@ final class ConfigApplier
      * Applies the URL policy to the shared `$texy->urlPolicy` instance
      * (the same instance that `htmlPolicy` and the renderer also hold).
      *
-     * The client pattern is never executed: it is parsed into a set of
-     * schemes ({@see UrlPolicyRules}) and the pattern Texy runs is built
-     * here from that set. A pattern of any other shape, or naming a
-     * scheme outside the registry, is a structural error and leaves the
-     * safe default (no scheme allowed) in place.
+     * The contract carries scheme lists, never a pattern
+     * ({@see UrlPolicyRules}): the list is validated against the shared
+     * registry and the pattern Texy runs is built here from it. A value
+     * that is not a list of registry schemes is a structural error and
+     * leaves the safe default (no scheme allowed) in place.
      *
      * @param mixed $value
      * @param array{
@@ -537,7 +538,7 @@ final class ConfigApplier
         }
 
         foreach ($value as $key => $optionValue) {
-            if (!in_array($key, ['linkPattern', 'imagePattern'], true)) {
+            if (!in_array($key, ['linkSchemes', 'imageSchemes'], true)) {
                 ConfigMessages::addWarning(
                     $messages,
                     'UNKNOWN_URL_POLICY_OPTION',
@@ -548,50 +549,25 @@ final class ConfigApplier
                 continue;
             }
 
-            if ($optionValue !== null && !is_string($optionValue)) {
-                ConfigMessages::addError(
-                    $messages,
-                    'INVALID_URL_POLICY_VALUE',
-                    sprintf('urlPolicy.%s must be a string or null.', $key),
-                    ['reason' => 'nullable_string', 'option' => $key],
-                );
-
-                continue;
-            }
-
-            if (is_string($optionValue) && strlen($optionValue) > TexyConfigRules::MAX_URL_PATTERN_LENGTH) {
-                ConfigMessages::addError(
-                    $messages,
-                    'INVALID_URL_POLICY_VALUE',
-                    sprintf(
-                        'urlPolicy.%s must be at most %d bytes.',
-                        $key,
-                        TexyConfigRules::MAX_URL_PATTERN_LENGTH,
-                    ),
-                    ['reason' => 'pattern_length', 'option' => $key, 'max' => TexyConfigRules::MAX_URL_PATTERN_LENGTH],
-                );
-
-                continue;
-            }
-
-            $kind = $key === 'linkPattern' ? 'link' : 'image';
-            $schemes = UrlPolicyRules::parsePattern($optionValue, $kind);
+            $kind = $key === 'linkSchemes' ? 'link' : 'image';
+            $schemes = UrlPolicyRules::validateSchemeList($optionValue, $kind);
 
             if ($schemes === null) {
                 ConfigMessages::addError(
                     $messages,
                     'INVALID_URL_POLICY_VALUE',
                     sprintf(
-                        'urlPolicy.%s must be a scheme list pattern (~scheme:|scheme:~A) naming only schemes from the url-schemes registry.',
+                        'urlPolicy.%s must be a list of schemes from the url-schemes registry.',
                         $key,
                     ),
-                    ['reason' => 'pattern', 'option' => $key],
+                    ['reason' => 'scheme_list', 'option' => $key],
                 );
 
                 continue;
             }
 
-            $texy->urlPolicy->$key = UrlPolicyRules::buildPattern($schemes, $kind);
+            $property = $key === 'linkSchemes' ? 'linkPattern' : 'imagePattern';
+            $texy->urlPolicy->$property = UrlPolicyRules::buildPattern($schemes, $kind);
         }
     }
 

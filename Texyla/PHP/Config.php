@@ -101,10 +101,10 @@ final class Config
      *
      * @return array{
      *     allowedSyntax: list<string>,
-     *     warnings: list<array{code: string, message: string, syntax: string}>,
+     *     warnings: list<array{code: string, message: string, syntax?: string, option?: string, params?: array<string, string>}>,
      *     config: array<string, mixed>,
      *     htmlPolicy: array<string, mixed>,
-     *     urlPolicy: array{linkPattern: ?string, imagePattern: ?string},
+     *     urlPolicy: array{linkSchemes: list<string>, imageSchemes: list<string>},
      *     htmlOutput: array<string, mixed>,
      * }
      */

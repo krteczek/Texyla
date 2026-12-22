@@ -134,8 +134,13 @@ final class ConfigTransferTest extends TestCase
             array_keys($config['config']),
         );
         self::assertSame('fixed', $config['config']['headingBalancing']);
+        // The host patterns are converted to scheme lists on extract,
+        // the shorthand https?: expanding to http + https.
         self::assertSame(
-            ['linkPattern' => '~https?:|mailto:|tel:~A', 'imagePattern' => '~https?:~A'],
+            [
+                'linkSchemes' => ['http', 'https', 'mailto', 'tel'],
+                'imageSchemes' => ['http', 'https'],
+            ],
             $config['urlPolicy'],
         );
         self::assertArrayNotHasKey('imageBasePath', $config['htmlOutput']);
@@ -180,8 +185,7 @@ final class ConfigTransferTest extends TestCase
         self::assertSame($original->htmlPolicy->allowedClasses, $restored->htmlPolicy->allowedClasses);
         self::assertSame($original->htmlPolicy->allowedStyles, $restored->htmlPolicy->allowedStyles);
 
-        // The client pattern is parsed into schemes and rebuilt
-        // deterministically; the shorthand https?: expands.
+        // The scheme lists are rebuilt into patterns deterministically.
         self::assertSame('~http:|https:|mailto:|tel:~A', $restored->urlPolicy->linkPattern);
         self::assertSame('~http:|https:~A', $restored->urlPolicy->imagePattern);
         // Shared instance: htmlPolicy must see the same policy.
@@ -230,8 +234,8 @@ final class ConfigTransferTest extends TestCase
         self::assertSame([], $messages['error']);
         self::assertFalse($restored->config->typography);
         self::assertSame('', $restored->config->headingIdPrefix);
-        // Null in the contract means "no scheme allowed" (the opposite
-        // of Texy), applied as a never-matching pattern.
+        // A null host pattern extracts as an empty scheme list ("no
+        // scheme allowed"), applied as a never-matching pattern.
         self::assertSame('~(?!)~A', $restored->urlPolicy->linkPattern);
         self::assertSame('~(?!)~A', $restored->urlPolicy->imagePattern);
         self::assertFalse($restored->htmlOutput->indent);
@@ -458,31 +462,22 @@ final class ConfigTransferTest extends TestCase
         self::assertStringContainsString('href="tel:123"', $secondHtml);
     }
 
-    public function testInvalidUrlPatternIsErrorNotException(): void
+    public function testInvalidUrlSchemeListIsErrorNotException(): void
     {
         $texy = new Texy();
         $messages = Config::apply($texy, [
-            'urlPolicy' => ['linkPattern' => '~[invalid~A', 'imagePattern' => 42],
+            'urlPolicy' => [
+                'linkSchemes' => '~https?:~A',
+                'imageSchemes' => [42],
+            ],
         ]);
 
         self::assertCount(2, $messages['error']);
         self::assertSame('INVALID_URL_POLICY_VALUE', $messages['error'][0]['code']);
-        self::assertSame('pattern', $messages['error'][0]['params']['reason'] ?? null);
+        self::assertSame('scheme_list', $messages['error'][0]['params']['reason'] ?? null);
         // The safe default stays: no scheme allowed.
         self::assertSame('~(?!)~A', $texy->urlPolicy->linkPattern);
         self::assertSame('~(?!)~A', $texy->urlPolicy->imagePattern);
-    }
-
-    public function testTooLongUrlPatternIsRejected(): void
-    {
-        $texy = new Texy();
-        $messages = Config::apply($texy, [
-            'urlPolicy' => ['linkPattern' => '~' . str_repeat('a', 2000) . '~A'],
-        ]);
-
-        self::assertCount(1, $messages['error']);
-        self::assertSame('pattern_length', $messages['error'][0]['params']['reason'] ?? null);
-        self::assertSame('~(?!)~A', $texy->urlPolicy->linkPattern);
     }
 
     public function testInvalidHtmlOutputValuesAreRejected(): void

@@ -23,11 +23,17 @@ export interface SyntaxAnyRule {
 
 export type SyntaxRule = SyntaxAllRule | SyntaxAnyRule;
 
-/** A warning passed from PHP in data-texyla-config. */
+/**
+ * A warning passed from PHP in data-texyla-config. `unknown-syntax`
+ * carries `syntax`; `unsupported-url-policy` carries `option` (and
+ * `params` for translation).
+ */
 export interface TexylaWarning {
-  code: 'unknown-syntax';
+  code: 'unknown-syntax' | 'unsupported-url-policy';
   message: string;
-  syntax: string;
+  syntax?: string;
+  option?: string;
+  params?: TexylaMessageParams;
 }
 
 /** Source of an error or warning. */
@@ -86,14 +92,13 @@ export interface TexylaHtmlPolicy {
 }
 
 /**
- * The `urlPolicy` block from PHP `Config::extract()`. A pattern is a
- * scheme list (`~scheme:|scheme:~A`) naming only schemes from the
- * url-schemes registry; it is never executed. Null or empty = no scheme
- * allowed (relative URLs still pass).
+ * The `urlPolicy` block from PHP `Config::extract()`: scheme lists
+ * naming only schemes from the url-schemes registry. An empty list =
+ * no scheme allowed (relative URLs still pass).
  */
 export interface TexylaUrlPolicy {
-  linkPattern: string | null;
-  imagePattern: string | null;
+  linkSchemes: string[];
+  imageSchemes: string[];
 }
 
 /** The `htmlOutput` block from PHP `Config::extract()` (without `imageBasePath`). */

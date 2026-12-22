@@ -173,7 +173,7 @@ Bezpečnost HTML výstupu zajišťuje **Texy** prostřednictvím `htmlPolicy`. T
 
 **Pozn.:** Pokud hostitel povolí `allowedTags: true`, povolí **všechny** HTML tagy (včetně `<script>`). To je **nebezpečné** — hostitel by měl explicitně uvést povolené tagy.
 
-Pro `urlPolicy` platí totéž v přísnější podobě, protože Texyla může běžet i na veřejných místech: klientský vzor se nikdy nespouští. Endpoint ho zparsuje na množinu schémat (přijímá jen tvar `~schéma:|schéma:~A` a schémata ze sdíleného registru `url-schemes.json`), protne ji se seznamy schémat serverového stropu a vzor pro Texy si složí sám. Klient tak nemůže ani obejít omezení schémat (`linkPattern: null` v kontraktu znamená žádné schéma, ne bez omezení), ani endpoint zatížit katastrofickým regexem (ReDoS). Rozšířit povolená schémata nad strop jde jen úpravou `texyla-security.json` na serveru.
+Pro `urlPolicy` platí totéž v přísnější podobě, protože Texyla může běžet i na veřejných místech: kontrakt nese seznamy schémat, nikdy vzor, takže žádný klientský regex se na endpointu nespouští. Endpoint seznam ověří proti sdílenému registru `url-schemes.json`, protne ho se seznamy schémat serverového stropu a vzor pro Texy si složí sám. Klient tak nemůže ani obejít omezení schémat (prázdný seznam znamená žádné schéma, ne bez omezení), ani endpoint zatížit katastrofickým regexem (ReDoS). Rozšířit povolená schémata nad strop jde jen úpravou `texyla-security.json` na serveru.
 
 ## Ochrana proti XSS
 

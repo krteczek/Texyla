@@ -31,7 +31,7 @@ const VALID_CONFIG = JSON.stringify({
     locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
   },
   htmlPolicy: { allowedTags: false, allowedClasses: false, allowedStyles: false },
-  urlPolicy: { linkPattern: null, imagePattern: null },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
   htmlOutput: {
     indent: true,
     preserveSpaces: ['pre', 'code'],

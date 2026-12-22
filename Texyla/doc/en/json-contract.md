@@ -12,7 +12,7 @@ Communication between the JavaScript part of Texyla and the PHP Endpoint takes p
         "allowedSyntax": ["phrase/strong", "phrase/em"],
         "config": {},
         "htmlPolicy": {},
-        "urlPolicy": { "linkPattern": null, "imagePattern": null },
+        "urlPolicy": { "linkSchemes": [], "imageSchemes": [] },
         "htmlOutput": {}
     }
 }
@@ -73,7 +73,7 @@ Parameters of individual codes:
 | `UNKNOWN_CONFIG_OPTION`, `UNKNOWN_TEXY_CONFIG_OPTION`, `UNKNOWN_HTML_POLICY_OPTION`, `UNKNOWN_URL_POLICY_OPTION`, `UNKNOWN_HTML_OUTPUT_OPTION` | `option` — the name of the unknown key (a path for nested maps, for example `phraseTags.foo`) |
 | `UNKNOWN_SYNTAX`, `SERVER_RESTRICTED_SYNTAX` | `syntax` — the syntax name |
 | `INVALID_TEXY_CONFIG_VALUE` | `reason` (`boolean`, `string`, `locale`, `max_length`, `range`, `enum`, `locales`, `locales_locale`, `map`); depending on the variant also `option`, for `locale` the `locales` list, for `max_length` the `max` value, for `range` the `min` and `max` values, for `enum` the `values` list |
-| `INVALID_URL_POLICY_VALUE` | `reason` (`nullable_string`, `pattern_length`, `pattern`) and `option`; for `pattern_length` also `max` |
+| `INVALID_URL_POLICY_VALUE` | Invalid value in `urlPolicy` (not a list of strings, or a scheme outside the `url-schemes.json` registry). `params.reason` is `scheme_list`. |
 | `INVALID_HTML_OUTPUT_VALUE` | `reason` (`boolean`, `integer`, `range`, `tag`, `list`, `map`, `nullable_string`) and `option`; for `range` also `min` and `max` |
 | `INVALID_HTML_POLICY_VALUE` | `reason`: `allowed_tags` or `bool_or_array` (the latter also with `option`) |
 | `INVALID_HTML_POLICY_TAG`, `INVALID_HTML_POLICY_TAG_VALUE`, `INVALID_HTML_POLICY_ATTRIBUTE` | `tag` — the tag name |
@@ -240,7 +240,7 @@ These codes go into `messages.error`; the response has HTTP 422 and HTML may be 
 | `INVALID_HTML_POLICY_ATTRIBUTE` | Invalid attribute in `allowedTags`. |
 | `INVALID_HTML_POLICY_ITEM` | Invalid item in `allowedClasses`/`allowedStyles`. |
 | `INVALID_URL_POLICY` | `urlPolicy` is not an object. |
-| `INVALID_URL_POLICY_VALUE` | Invalid value in `urlPolicy` (wrong type, a pattern longer than 1024 bytes, a shape other than `~scheme:|scheme:~A`, or a scheme outside the `url-schemes.json` registry). The client pattern is never executed; `null` and the empty pattern mean no scheme. |
+| `INVALID_URL_POLICY_VALUE` | Invalid value in `urlPolicy` (not a list of strings, or a scheme outside the `url-schemes.json` registry). `params.reason` is `scheme_list`. |
 | `INVALID_HTML_OUTPUT` | `htmlOutput` is not an object. |
 | `INVALID_HTML_OUTPUT_VALUE` | Invalid value in `htmlOutput` (e.g. negative `baseIndent` or an invalid tag name). |
 
@@ -258,7 +258,7 @@ These codes go into `messages.warning`. Warnings alone do not change the status 
 | `UNKNOWN_SYNTAX` | Unknown syntax in `allowedSyntax`; ignored. |
 | `SERVER_RESTRICTED_SYNTAX` | The syntax was removed by the server ceiling. |
 | `SERVER_RESTRICTED_HTML_POLICY` | The HTML policy was narrowed by the server ceiling. |
-| `SERVER_RESTRICTED_URL_POLICY` | A scheme was removed from a `urlPolicy` pattern by the server ceiling. |
+| `SERVER_RESTRICTED_URL_POLICY` | A scheme was removed from a `urlPolicy` list by the server ceiling. |
 | `SERVER_FORCED_CONFIG` | The client's `config` value was overridden by the server ceiling. Issued only when the client sent the key and the value differed; an omitted key is enforced silently. |
 
 ### Internal errors (HTTP 500)
