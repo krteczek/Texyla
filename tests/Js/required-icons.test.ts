@@ -59,5 +59,6 @@ describe('povinné ikony pro publikaci', () => {
 
     expect(flags).toContain('cs.svg');
     expect(flags).toContain('en.svg');
+    expect(flags).toContain('sk.svg');
   });
 });

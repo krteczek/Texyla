@@ -13,6 +13,11 @@ declare(strict_types=1);
  * htmlPolicy in the profiles is deliberately broader than the server ceiling
  * (texyla-security.json). The endpoint narrows it for the preview and returns
  * the SERVER_RESTRICTED_HTML_POLICY warning – a ceiling demo, not an error.
+ *
+ * No profile enables phrase/span (styled text): the shipped ceiling forbids
+ * inline styles, so the button would promise a style the preview silently
+ * drops. Emoticons are enabled everywhere; the map comes from the server
+ * file texyla-emoticons.json.
  */
 return [
     'admin' => [
@@ -23,7 +28,6 @@ return [
             'phrase/sup',
             'phrase/sub',
             'phrase/link',
-            //'phrase/span',
             'phrase/acronym',
             'phrase/quicklink',
             'phrase/wikilink',
@@ -52,6 +56,7 @@ return [
             'blocks' ,
             'fenced-code' ,
             'image/definition' ,
+            'emoticon' ,
         ],
         'config' => [
             // Example: admin starts at H1, the buttons offer H1–H4.
@@ -84,7 +89,6 @@ return [
             'phrase/link',
             'link/url' ,
             'link/email' ,
-            'phrase/span',
             'phrase/quicklink',
             'phrase/wikilink',
             'phrase/markdown',
@@ -92,12 +96,23 @@ return [
             'link/definition' ,
             'blockquote' ,
             'list' ,
+            'list/decimal' ,
+            'list/roman' ,
+            'list/alpha' ,
+            'list/definition' ,
+            'block/code' ,
             'fenced-code' ,
+            'image' ,
+            'table' ,
             'heading/surrounded' ,
             'heading/underlined' ,
+            'emoticon' ,
         ],
         'config' => [
             // Example: forum starts at H2, the buttons offer H2–H5.
+            // The shift is deliberate: a forum post sits under the
+            // thread title, so the same text yields lower headings
+            // than in the admin profile.
             'headingTop' => 2,
             'mergeLines' => true,
         ],
@@ -111,22 +126,29 @@ return [
                 'em' => [],
                 'a' => ['href'],
                 'code' => [],
+                'img' => ['src', 'alt', 'width', 'height'],
             ],
         ],
     ],
     'lite' => [
+        // Comment-style profile: strong, emphasis, lists of every
+        // kind, quotes, bare URLs and emoticons. No code, no styled
+        // text, no headings and no link button – a bare
+        // https://example.com in the text becomes a link on its own.
         'allowedSyntax' => [
             'phrase/strong',
             'phrase/em',
-            'phrase/code',
-            'phrase/link',
-            'link/url'  ,
-            'link/email'    ,
-            'phrase/span',
+            'blockquote',
+            'list',
+            'list/decimal',
+            'list/roman',
+            'list/alpha',
+            'list/definition',
+            'link/url',
+            'link/email',
+            'emoticon',
         ],
         'config' => [
-            // Example: lite starts at H3, the buttons offer H3–H6.
-            'headingTop' => 3,
             'mergeLines' => true,
         ],
         'urlPolicy' => [
@@ -138,7 +160,6 @@ return [
                 'strong' => [],
                 'em' => [],
                 'a' => ['href'],
-                'code' => [],
             ],
         ],
     ],

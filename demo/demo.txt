@@ -78,4 +78,4 @@ Obrázek s odkazem:
 
 Dlouhý odstavec s typografií: "uvozovky", pomlčka - ať se projeví, výpustka..., násobení 5 x 3, nezlomitelná mezera u jednotek 10 kg.
 
-Konec testu.
+Smajlík :-) a konec testu.

@@ -53,11 +53,10 @@ The theme name is validated in JavaScript case-insensitively, but then used
 exactly as written. `data-theme="Classic"` therefore passes validation, the
 wrapper gets the class `texyla-theme-Classic`, and the CSS and icons are
 looked up under `themes/Classic/…`, which may not exist on a case-sensitive
-server. The system buttons also compare the name exactly against `classic`,
-so they do not recognize `Classic`: the errors button gets no `Error.svg`
-icon and the language button gets no flag; both stay with the glyph and the
-language code respectively. Always use lower case, exactly matching the
-theme directory name.
+server. The system-button icons are looked up under the theme name exactly as
+written, so they are not found under `Classic`: the errors button and the
+language button stay with the glyph and the language code respectively.
+Always use lower case, exactly matching the theme directory name.
 
 ## Languages and language packages
 
@@ -135,11 +134,11 @@ silently continues in English, with no error for the user, and
 `getLanguage()` reports `en`, not the requested code. The same applies to
 switching to such a language at runtime.
 
-A flag is not part of the package. In the `classic` theme, the switch
-button looks for `themes/classic/flags/<code>.svg`; when the image is
-missing, the text code (`DE`) remains. You can add your own flag to the
-published directory by hand; publish does not delete foreign files (see
-[Publishing](publish.md)).
+The package ships flags for Czech, English, and Slovak. In every theme,
+the switch button looks for `themes/<theme>/flags/<code>.svg`; when the
+image is missing, the text code (`DE`) remains. You can add your own flag
+to the published directory by hand; publish does not delete foreign files
+(see [Publishing](publish.md)).
 
 ## Byte counter
 
@@ -262,6 +261,13 @@ Button types:
 | `wrap` | Wraps the selection with a prefix and a suffix. |
 | `insert` | Inserts text at the cursor. |
 | `dialog` | Opens a dialog with fields and inserts the assembled syntax. |
+
+Whitespace at the selection edges stays outside the markers when wrapping —
+a word double-clicked together with the following space gives `//omnis// iste`
+after italics, not `//omnis //iste`. The same applies to inline dialogs that
+wrap the selection (link, acronym, styled text) and to inserting an image;
+block dialogs leave the selection content as is. A whitespace-only selection
+inserts the placeholder before the whitespace.
 
 ### Dialogs
 
@@ -433,10 +439,9 @@ On the right side of the toolbar there are two status buttons:
 > assets base manually. The link to the `texyla.krteczek.cz` website is not
 > affected.
 
-The language button (`data-lang-switch`) shows a flag in the classic theme
-(`flags/<code>.svg`, e.g. `flags/cs.svg`) and the language code (`CS`,
-`EN`, `DE`, …) in the other themes; when the flag is missing, the code
-remains in classic as well.
+The language button (`data-lang-switch`) shows a flag in every theme
+(`flags/<code>.svg`, e.g. `flags/cs.svg`); when the flag is missing, the
+language code (`CS`, `EN`, `DE`, …) remains.
 
 Both use the same dialog mechanism as the actions, so they close the same way
 (Escape, a click outside, the button).

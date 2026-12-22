@@ -35,6 +35,7 @@ import {
   isTextareaEditable,
   replaceRange,
   replaceSelection,
+  replaceSelectionPreservingEdgeWhitespace,
   wrapSelection,
   insertAtCursor,
   getCursorPosition,
@@ -92,6 +93,150 @@ describe('selection', () => {
       expect(ta.value).toBe('**text**');
       expect(ta.selectionStart).toBe(2);
       expect(ta.selectionEnd).toBe(6);
+    });
+
+    it('mezera na konci výběru zůstane za uzavírací značkou', () => {
+      // Double-clicking a word commonly selects the following space too.
+      const text = 'Sed ut perspiciatis unde omnis iste natus error';
+      const start = text.indexOf('omnis');
+      const ta = makeTextarea(text, start, start + 'omnis '.length);
+
+      wrapSelection(ta, '//', '//', 'text');
+
+      expect(ta.value).toBe(
+        'Sed ut perspiciatis unde //omnis// iste natus error',
+      );
+      expect(ta.selectionStart).toBe(start + 2);
+      expect(ta.selectionEnd).toBe(start + 2 + 'omnis'.length);
+    });
+
+    it('bez mezery za výběrem žádnou nepřidá (konec textu i řádku)', () => {
+      const atEnd = makeTextarea('unde omnis', 5, 10);
+      wrapSelection(atEnd, '//', '//', 'text');
+      expect(atEnd.value).toBe('unde //omnis//');
+
+      const atLineEnd = makeTextarea('unde omnis\niste', 5, 10);
+      wrapSelection(atLineEnd, '//', '//', 'text');
+      expect(atLineEnd.value).toBe('unde //omnis//\niste');
+    });
+
+    it('bílé znaky na začátku výběru zůstanou před značkou', () => {
+      const ta = makeTextarea('unde  omnis iste', 4, 11);
+      wrapSelection(ta, '**', '**', 'text');
+      expect(ta.value).toBe('unde  **omnis** iste');
+      expect(ta.selectionStart).toBe(8);
+      expect(ta.selectionEnd).toBe(13);
+    });
+
+    it('bílé znaky na obou krajích zůstanou vně značek', () => {
+      const ta = makeTextarea('unde \t omnis \t iste', 4, 14);
+      wrapSelection(ta, '**', '**', 'text');
+      expect(ta.value).toBe('unde \t **omnis** \t iste');
+      expect(ta.value.substring(ta.selectionStart ?? 0, ta.selectionEnd ?? 0))
+        .toBe('omnis');
+    });
+
+    it('výběr jen z bílých znaků vloží placeholder před ně', () => {
+      const ta = makeTextarea('unde   iste', 4, 7);
+      wrapSelection(ta, '**', '**', 'text');
+      expect(ta.value).toBe('unde**text**   iste');
+      expect(ta.selectionStart).toBe(6);
+      expect(ta.selectionEnd).toBe(10);
+    });
+
+    it('víceřádkový výběr: krajní zalomení vně, vnitřní uvnitř', () => {
+      const text = 'before\n\nfoo\nbar\n\nafter';
+      const start = text.indexOf('\n\nfoo');
+      const end = text.indexOf('after');
+      const ta = makeTextarea(text, start, end);
+
+      wrapSelection(ta, '**', '**', 'text');
+
+      expect(ta.value).toBe('before\n\n**foo\nbar**\n\nafter');
+      expect(ta.value.substring(ta.selectionStart ?? 0, ta.selectionEnd ?? 0))
+        .toBe('foo\nbar');
+    });
+
+    it('předponová akce zachová odsazení i koncovou mezeru', () => {
+      const ta = makeTextarea('  item next', 0, 7);
+      wrapSelection(ta, '- ', '', 'item');
+      expect(ta.value).toBe('  - item next');
+      expect(ta.value.substring(ta.selectionStart ?? 0, ta.selectionEnd ?? 0))
+        .toBe('item');
+    });
+
+    it('seznam z první věty bloku: odrážka bez zalomení navíc', () => {
+      const text = 'První věta. Druhá věta.';
+      const ta = makeTextarea(text, 0, 'První věta.'.length);
+      wrapSelection(ta, '- ', '', 'item');
+      expect(ta.value).toBe('- První věta. Druhá věta.');
+      expect(ta.value.substring(ta.selectionStart ?? 0, ta.selectionEnd ?? 0))
+        .toBe('První věta.');
+    });
+
+    it('seznam z věty uvnitř bloku: enter před odrážku i za položku', () => {
+      const text = 'První věta. Druhá věta. Třetí věta.';
+      const start = text.indexOf('Druhá');
+      const ta = makeTextarea(text, start, start + 'Druhá věta.'.length);
+      wrapSelection(ta, '- ', '', 'item');
+      expect(ta.value).toBe('První věta.\n- Druhá věta.\nTřetí věta.');
+      expect(ta.value.substring(ta.selectionStart ?? 0, ta.selectionEnd ?? 0))
+        .toBe('Druhá věta.');
+    });
+
+    it('seznam z poslední věty bloku: enter jen před odrážku', () => {
+      const text = 'První věta. Druhá věta.';
+      const start = text.indexOf('Druhá');
+      const ta = makeTextarea(text, start, text.length);
+      wrapSelection(ta, '1. ', '', 'item');
+      expect(ta.value).toBe('První věta.\n1. Druhá věta.');
+    });
+
+    it('seznam z věty uvnitř bloku s mezerami ve výběru', () => {
+      const text = 'První věta. Druhá věta. Třetí věta.';
+      const start = text.indexOf(' Druhá');
+      const end = text.indexOf('Třetí');
+      const ta = makeTextarea(text, start, end);
+      wrapSelection(ta, '- ', '', 'item');
+      expect(ta.value).toBe('První věta.\n- Druhá věta.\nTřetí věta.');
+    });
+
+    it('seznam bez výběru uprostřed bloku vloží položku na vlastní řádek', () => {
+      const text = 'První věta. Druhá věta.';
+      const cursor = text.indexOf('Druhá');
+      const ta = makeTextarea(text, cursor, cursor);
+      wrapSelection(ta, '- ', '', 'item');
+      expect(ta.value).toBe('První věta.\n- item\nDruhá věta.');
+      expect(ta.value.substring(ta.selectionStart ?? 0, ta.selectionEnd ?? 0))
+        .toBe('item');
+    });
+
+    it('seznam z víceřádkového výběru uvnitř bloku', () => {
+      const text = 'Úvod. První řádek\ndruhý řádek. Závěr.';
+      const start = text.indexOf('První');
+      const end = text.indexOf(' Závěr');
+      const ta = makeTextarea(text, start, end);
+      wrapSelection(ta, '- ', '', 'item');
+      expect(ta.value).toBe('Úvod.\n- První řádek\ndruhý řádek.\nZávěr.');
+    });
+
+    it('seznam na začátku řádku uvnitř textu zalomení nepřidává', () => {
+      const text = 'První odstavec.\n\nDruhá věta. Třetí věta.';
+      const start = text.indexOf('Druhá');
+      const ta = makeTextarea(text, start, start + 'Druhá věta.'.length);
+      wrapSelection(ta, '- ', '', 'item');
+      expect(ta.value).toBe('První odstavec.\n\n- Druhá věta. Třetí věta.');
+    });
+  });
+
+  describe('replaceSelectionPreservingEdgeWhitespace', () => {
+    it('krajní mezery zůstanou kolem vložené syntaxe', () => {
+      const ta = makeTextarea('unde omnis iste', 4, 11);
+      replaceSelectionPreservingEdgeWhitespace(ta, '"omnis":https://example.com');
+      expect(ta.value).toBe('unde "omnis":https://example.com iste');
+      // Cursor after the inserted syntax, before the trailing space.
+      expect(ta.selectionStart).toBe(4 + 1 + '"omnis":https://example.com'.length);
+      expect(ta.selectionEnd).toBe(ta.selectionStart);
     });
   });
 

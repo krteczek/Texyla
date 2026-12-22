@@ -417,10 +417,12 @@ describe('jazyk editoru', () => {
     editor.destroy();
   });
 
-  it('classic zobrazuje u jazyka vlajku a po přepnutí ji vymění', async () => {
+  it.each(['classic', 'light', 'modern'])(
+    'téma %s zobrazuje u jazyka vlajku a po přepnutí ji vymění',
+    async (theme) => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(
-      makeTextarea({ 'data-theme': 'classic', 'data-lang-switch': '1' }),
+      makeTextarea({ 'data-theme': theme, 'data-lang-switch': '1' }),
     );
 
     const flag = () =>
@@ -436,7 +438,8 @@ describe('jazyk editoru', () => {
     await flush();
 
     editor.destroy();
-  });
+    },
+  );
 
   it('kliknutí na tlačítko jazyka přepne jazyk', async () => {
     const Texyla = await loadLibrary();

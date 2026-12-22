@@ -137,7 +137,7 @@ foreach ($profileNames as $name) {
             // Byte counter: the limit is the size of the application's
             // database field, so the text fits when stored without
             // truncation or an error. The demo has no field; 1500 B is
-            // a practice value just above the demo text length (1351 B)
+            // a practice value just above the demo text length (1366 B)
             // so exceeding it is easy to try. The editor only warns,
             // enforces nothing, and the limit is not sent to the endpoint.
             maxBytes: 1500,
@@ -160,6 +160,18 @@ foreach ($profileNames as $name) {
         h2 { font-size: 1.15rem; margin-top: 2.5rem; }
         .hint { color: #6b7280; font-size: 13px; margin: 0.25rem 0 0.75rem; }
         nav a { margin-right: 0.75rem; }
+        /* Demo CSS for the preview. The preview inherits the CSS of the
+           page the editor runs in, so this demo styles the rendered
+           result itself – table borders, quotes, code. On a target
+           website its own CSS decides; Texyla themes do not style the
+           preview content. */
+        .texyla-preview-rendered table { border-collapse: collapse; margin: 0.5em 0; }
+        .texyla-preview-rendered th, .texyla-preview-rendered td { border: 1px solid #c8ccd0; padding: 4px 8px; }
+        .texyla-preview-rendered th { background: #f0f2f4; text-align: left; }
+        .texyla-preview-rendered blockquote { border-left: 3px solid #c8ccd0; margin: 0.5em 0; padding: 0.1em 0 0.1em 0.8em; color: #444; }
+        .texyla-preview-rendered pre { background: #f0f2f4; padding: 0.6em 0.8em; overflow-x: auto; }
+        .texyla-preview-rendered code { background: #f0f2f4; padding: 0 0.25em; }
+        .texyla-preview-rendered pre code { background: none; padding: 0; }
     </style>
 </head>
 <body>
@@ -171,7 +183,17 @@ foreach ($profileNames as $name) {
     <p class="hint">Profily <strong>admin</strong>, <strong>forum</strong> a <strong>lite</strong>
        jsou testovací profily tohoto dema. Nejsou to výchozí profily Texy
        ani doporučená produkční nastavení. Liší se i <code>headingTop</code>:
-       admin nabízí H1–H4, forum H2–H5 a lite H3–H6.</p>
+       admin nabízí H1–H4 a forum H2–H5, lite nadpisy nemá. Posun úrovní
+       je záměr: stejný text dá v různých profilech různé úrovně nadpisů,
+       jako příspěvek pod titulkem vlákna. Lite je komentářový profil:
+       tučné, kurzíva, seznamy, citace, holé URL a smajlíky.</p>
+
+    <p class="hint">Vzhled náhledu dává CSS této demo stránky (hranice tabulek,
+       citace, kód). Náhled dědí CSS stránky, ve které editor běží; na cílovém
+       webu rozhoduje jeho vlastní CSS. <span lang="en">The preview look comes
+       from this demo page's CSS (table borders, quotes, code). The preview
+       inherits the CSS of the page the editor runs in; on the target website
+       its own CSS decides.</span></p>
 
     <nav>
         Téma:

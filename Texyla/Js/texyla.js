@@ -2375,14 +2375,39 @@ ${assetsVersion ?? ""}`;
     }
     return truncated;
   }
-  function replaceSelection(textarea, text) {
+  function splitEdgeWhitespace(text) {
+    let start = 0;
+    while (start < text.length && /\s/.test(text[start] ?? "")) {
+      start++;
+    }
+    let end = text.length;
+    while (end > start && /\s/.test(text[end - 1] ?? "")) {
+      end--;
+    }
+    if (start === end) {
+      return { leading: "", core: "", trailing: text };
+    }
+    return {
+      leading: text.substring(0, start),
+      core: text.substring(start, end),
+      trailing: text.substring(end)
+    };
+  }
+  function replaceSelectionPreservingEdgeWhitespace(textarea, text) {
     if (!isTextareaEditable(textarea)) {
       return;
     }
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
-    const insertedLength = replaceRange(textarea, start, end, text);
-    const newPos = start + insertedLength;
+    const { leading, trailing } = splitEdgeWhitespace(
+      textarea.value.substring(start, end)
+    );
+    const inserted = leading + text + trailing;
+    const insertedLength = replaceRange(textarea, start, end, inserted);
+    const newPos = Math.min(
+      start + leading.length + text.length,
+      start + insertedLength
+    );
     textarea.selectionStart = newPos;
     textarea.selectionEnd = newPos;
     textarea.focus();
@@ -2393,33 +2418,61 @@ ${assetsVersion ?? ""}`;
     }
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
-    const selected = textarea.value.substring(start, end);
-    if (selected.length === 0) {
-      const inserted = before + placeholder + after;
-      const insertedLength2 = replaceRange(textarea, start, end, inserted);
+    const value = textarea.value;
+    const { leading, core, trailing } = splitEdgeWhitespace(
+      value.substring(start, end)
+    );
+    let rangeStart = start;
+    let rangeEnd = end;
+    let prefixBreak = "";
+    let suffixBreak = "";
+    if (after === "") {
+      const coreStart = start + leading.length;
+      const lineStart = value.lastIndexOf("\n", coreStart - 1) + 1;
+      if (value.substring(lineStart, coreStart).trim() !== "") {
+        prefixBreak = "\n";
+        while (rangeStart > lineStart && (value[rangeStart - 1] === " " || value[rangeStart - 1] === "	")) {
+          rangeStart--;
+        }
+        const coreEnd = coreStart + core.length;
+        let next = coreEnd;
+        while (value[next] === " " || value[next] === "	") {
+          next++;
+        }
+        if (next < value.length && value[next] !== "\n") {
+          suffixBreak = "\n";
+          rangeEnd = Math.max(rangeEnd, next);
+        }
+      }
+    }
+    const head = prefixBreak === "" ? leading : prefixBreak;
+    const tail = suffixBreak === "" ? trailing : suffixBreak;
+    if (core.length === 0) {
+      const inserted = head + before + placeholder + after + tail;
+      const insertedLength2 = replaceRange(textarea, rangeStart, rangeEnd, inserted);
       const placeholderStart = Math.min(
-        start + before.length,
-        start + insertedLength2
+        rangeStart + head.length + before.length,
+        rangeStart + insertedLength2
       );
       const placeholderEnd = Math.min(
         placeholderStart + placeholder.length,
-        start + insertedLength2
+        rangeStart + insertedLength2
       );
       textarea.selectionStart = placeholderStart;
       textarea.selectionEnd = placeholderEnd;
       textarea.focus();
       return;
     }
-    const wrapped = before + selected + after;
-    const insertedLength = replaceRange(textarea, start, end, wrapped);
+    const wrapped = head + before + core + after + tail;
+    const insertedLength = replaceRange(textarea, rangeStart, rangeEnd, wrapped);
     const selectionStart = Math.min(
-      start + before.length,
-      start + insertedLength
+      rangeStart + head.length + before.length,
+      rangeStart + insertedLength
     );
     textarea.selectionStart = selectionStart;
     textarea.selectionEnd = Math.min(
-      selectionStart + selected.length,
-      start + insertedLength
+      selectionStart + core.length,
+      rangeStart + insertedLength
     );
     textarea.focus();
   }
@@ -2594,6 +2647,9 @@ ${assetsVersion ?? ""}`;
       return;
     }
     const selection = getSelection(textarea);
+    const block = isBlockDialog(button);
+    const wrapsSelection = dialogWrapsSelection(button);
+    const initialSelection = wrapsSelection && !block ? { ...selection, text: splitEdgeWhitespace(selection.text).core } : selection;
     let values;
     try {
       values = await dialogs.open({
@@ -2605,7 +2661,7 @@ ${assetsVersion ?? ""}`;
           required: translations["dialog.required"] ?? "Fill in the required fields."
         },
         translate: (key) => translations[key] ?? null,
-        initial: initialDialogValues(button, selection)
+        initial: initialDialogValues(button, initialSelection)
       });
     } catch (err) {
       onError(
@@ -2625,11 +2681,10 @@ ${assetsVersion ?? ""}`;
       );
       return;
     }
-    const replacesSelection = dialogWrapsSelection(button);
-    if (isBlockDialog(button)) {
-      insertBlock(textarea, insertion, replacesSelection);
-    } else if (replacesSelection) {
-      replaceSelection(textarea, insertion);
+    if (block) {
+      insertBlock(textarea, insertion, wrapsSelection);
+    } else if (wrapsSelection || button.id === "image") {
+      replaceSelectionPreservingEdgeWhitespace(textarea, insertion);
     } else {
       insertAtCursor(textarea, insertion);
     }
@@ -4207,21 +4262,19 @@ ${assetsVersion ?? ""}`;
       errors.setAttribute("aria-label", errors.title);
       errors.dataset.action = "errors";
       errors.hidden = true;
-      if (this.theme === "classic") {
-        const warningIcon = document.createElement("img");
-        warningIcon.src = iconUrl(
-          this.assetsBase,
-          this.theme,
-          "icons-svg/Error.svg",
-          this.assetsVersion
-        );
-        warningIcon.alt = "";
-        warningIcon.className = "texyla-toolbar__icon";
-        warningIcon.addEventListener("error", () => {
-          errors.dataset.noIcon = "1";
-        });
-        errors.appendChild(warningIcon);
-      }
+      const warningIcon = document.createElement("img");
+      warningIcon.src = iconUrl(
+        this.assetsBase,
+        this.theme,
+        "icons-svg/Error.svg",
+        this.assetsVersion
+      );
+      warningIcon.alt = "";
+      warningIcon.className = "texyla-toolbar__icon";
+      warningIcon.addEventListener("error", () => {
+        errors.dataset.noIcon = "1";
+      });
+      errors.appendChild(warningIcon);
       const glyph = document.createElement("span");
       glyph.className = "texyla-toolbar__glyph";
       glyph.setAttribute("aria-hidden", "true");
@@ -4257,21 +4310,19 @@ ${assetsVersion ?? ""}`;
         language.title = getLanguageName(this.language) ?? translations["language.switch"] ?? "Change language";
         language.setAttribute("aria-label", language.title);
         language.dataset.action = "language";
-        if (this.theme === "classic") {
-          const flag = document.createElement("img");
-          flag.src = iconUrl(
-            this.assetsBase,
-            this.theme,
-            `flags/${this.language}.svg`,
-            this.assetsVersion
-          );
-          flag.alt = "";
-          flag.className = "texyla-toolbar__icon texyla-toolbar__flag";
-          flag.addEventListener("error", () => {
-            language.dataset.noIcon = "1";
-          });
-          language.appendChild(flag);
-        }
+        const flag = document.createElement("img");
+        flag.src = iconUrl(
+          this.assetsBase,
+          this.theme,
+          `flags/${this.language}.svg`,
+          this.assetsVersion
+        );
+        flag.alt = "";
+        flag.className = "texyla-toolbar__icon texyla-toolbar__flag";
+        flag.addEventListener("error", () => {
+          language.dataset.noIcon = "1";
+        });
+        language.appendChild(flag);
         const code = document.createElement("span");
         code.className = "texyla-toolbar__glyph";
         code.textContent = this.language.toUpperCase();

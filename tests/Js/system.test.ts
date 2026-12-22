@@ -169,17 +169,20 @@ describe('tlačítko chyb', () => {
     editor.destroy();
   });
 
-  it('classic používá místo znaku ⚠ SVG trojúhelník', async () => {
-    const Texyla = await loadLibrary();
-    const editor = Texyla.init(makeTextarea([], 'classic'));
+  it.each(['classic', 'light', 'modern'])(
+    'téma %s používá místo znaku ⚠ SVG trojúhelník',
+    async (theme) => {
+      const Texyla = await loadLibrary();
+      const editor = Texyla.init(makeTextarea([], theme));
 
-    const icon = errorsButton().querySelector('img.texyla-toolbar__icon');
+      const icon = errorsButton().querySelector('img.texyla-toolbar__icon');
 
-    expect(icon).not.toBeNull();
-    expect(icon?.getAttribute('src')).toContain('icons-svg/Error.svg');
+      expect(icon).not.toBeNull();
+      expect(icon?.getAttribute('src')).toContain('icons-svg/Error.svg');
 
-    editor.destroy();
-  });
+      editor.destroy();
+    },
+  );
 
   it('u běžné chyby se odkaz na dokumentaci nezobrazí', async () => {
     const Texyla = await loadLibrary();

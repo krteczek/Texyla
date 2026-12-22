@@ -52,10 +52,10 @@ Název tématu se v JavaScriptu validuje bez ohledu na velikost písmen, ale
 dál se používá přesně tak, jak je napsaný. `data-theme="Classic"` tedy
 projde, wrapper dostane třídu `texyla-theme-Classic` a CSS i ikony se budou
 hledat pod `themes/Classic/…`, což na case-sensitive serveru nemusí existovat.
-Systémová tlačítka navíc porovnávají název přesně s `classic`, takže
-`Classic` nepoznají: tlačítko chyb nedostane ikonu `Error.svg` a tlačítko
-jazyka nedostane vlajku, obě zůstanou u znaku, respektive zkratky jazyka.
-Používejte proto malá písmena přesně podle názvu adresáře tématu.
+Ikony systémových tlačítek se hledají pod názvem tématu přesně tak, jak je
+napsaný, takže pod `Classic` se nenajdou: tlačítko chyb i tlačítko jazyka
+zůstanou u znaku, respektive zkratky jazyka. Používejte proto malá písmena
+přesně podle názvu adresáře tématu.
 
 ## Jazyky a jazykové balíčky
 
@@ -128,10 +128,11 @@ neplatný, nebo nesouhlasí `format`/`language` — editor pokračuje tiše
 anglicky, bez chyby pro uživatele, a `getLanguage()` hlásí `en`, ne
 vyžádaný kód. Totéž platí pro přepnutí na takový jazyk za běhu.
 
-Vlajka není součástí balíčku. V tématu `classic` tlačítko přepínače hledá
-`themes/classic/flags/<kód>.svg`; když obrázek chybí, zůstane textová
-zkratka (`DE`). Vlastní vlajku si lze do publikovaného adresáře doplnit
-ručně, publish cizí soubor nemaže (viz [Publikace](publish.md)).
+Balíček obsahuje vlajky češtiny, angličtiny a slovenštiny. Tlačítko
+přepínače hledá v každém tématu `themes/<téma>/flags/<kód>.svg`; když
+obrázek chybí, zůstane textová zkratka (`DE`). Vlastní vlajku si lze do
+publikovaného adresáře doplnit ručně, publish cizí soubor nemaže (viz
+[Publikace](publish.md)).
 
 ## Počítadlo bajtů
 
@@ -246,6 +247,12 @@ Typy tlačítek:
 | `wrap` | Obalí výběr předponou a příponou. |
 | `insert` | Vloží text na kurzor. |
 | `dialog` | Otevře dialog s poli a vloží sestavenou syntaxi. |
+
+Bílé znaky na krajích výběru zůstávají při obalení vně značek — slovo
+označené dvojklikem i s následující mezerou dá po kurzívě `//omnis// iste`,
+ne `//omnis //iste`. Totéž platí pro inline dialogy obalující výběr
+(odkaz, zkratka, stylovaný text) a pro vložení obrázku; blokové dialogy
+obsah výběru nemění. Výběr jen z bílých znaků vloží placeholder před ně.
 
 ### Dialogy
 
@@ -398,9 +405,9 @@ Vpravo v toolbaru jsou dvě stavová tlačítka:
 > adresář `doc/cs/` pod assets base sama ručně umístí. Odkaz na web
 > `texyla.krteczek.cz` tím není dotčený.
 
-Tlačítko jazyka (`data-lang-switch`) zobrazuje v classic tématu vlajku
-(`flags/<kód>.svg`, např. `flags/cs.svg`), v ostatních tématech zkratku
-jazyka (`CS`, `EN`, `DE`, …); chybí-li vlajka, zůstane zkratka i v classic.
+Tlačítko jazyka (`data-lang-switch`) zobrazuje ve všech tématech vlajku
+(`flags/<kód>.svg`, např. `flags/cs.svg`); chybí-li vlajka, zůstane zkratka
+jazyka (`CS`, `EN`, `DE`, …).
 
 Obě používají stejný dialogový mechanismus jako akce, takže se zavírají stejně (Escape, klik mimo, tlačítko).
 

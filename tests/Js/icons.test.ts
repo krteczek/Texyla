@@ -87,6 +87,7 @@ describe('ikony tlačítek', () => {
     expect(existsSync(join(SVG_DIR, 'Error.svg'))).toBe(true);
     expect(existsSync(join(THEME_DIR, 'flags', 'cs.svg'))).toBe(true);
     expect(existsSync(join(THEME_DIR, 'flags', 'en.svg'))).toBe(true);
+    expect(existsSync(join(THEME_DIR, 'flags', 'sk.svg'))).toBe(true);
   });
 
   it.each(['classic', 'light', 'modern'])(
@@ -106,6 +107,7 @@ describe('ikony tlačítek', () => {
       expect(existsSync(join(dir, 'icons-svg', 'Error.svg'))).toBe(true);
       expect(existsSync(join(dir, 'flags', 'cs.svg'))).toBe(true);
       expect(existsSync(join(dir, 'flags', 'en.svg'))).toBe(true);
+      expect(existsSync(join(dir, 'flags', 'sk.svg'))).toBe(true);
       expect(existsSync(join(dir, 'theme.css'))).toBe(true);
     },
   );

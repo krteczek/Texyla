@@ -4,7 +4,8 @@ import {
   insertAtCursor,
   isTextareaEditable,
   replaceRange,
-  replaceSelection,
+  replaceSelectionPreservingEdgeWhitespace,
+  splitEdgeWhitespace,
   wrapSelection,
 } from './selection.js';
 import type { DialogManager } from './dialog.js';
@@ -99,6 +100,18 @@ async function openDialog(context: ActionContext): Promise<void> {
   }
 
   const selection = getSelection(textarea);
+  const block = isBlockDialog(button);
+  const wrapsSelection = dialogWrapsSelection(button);
+
+  // Inline dialogs that wrap the selection (link, acronym, span, ...) get
+  // only its core: whitespace at the edges – e.g. the space a double click
+  // selects after a word – stays outside the inserted syntax instead of
+  // ending up inside the link text. Block dialogs keep the selection as is,
+  // because leading whitespace can be significant content there.
+  const initialSelection =
+    wrapsSelection && !block
+      ? { ...selection, text: splitEdgeWhitespace(selection.text).core }
+      : selection;
 
   let values: Record<string, string> | null;
 
@@ -115,7 +128,7 @@ async function openDialog(context: ActionContext): Promise<void> {
         required: translations['dialog.required'] ?? 'Fill in the required fields.',
       },
       translate: (key) => translations[key] ?? null,
-      initial: initialDialogValues(button, selection),
+      initial: initialDialogValues(button, initialSelection),
     });
   } catch (err) {
     onError(
@@ -139,12 +152,13 @@ async function openDialog(context: ActionContext): Promise<void> {
     return;
   }
 
-  const replacesSelection = dialogWrapsSelection(button);
-
-  if (isBlockDialog(button)) {
-    insertBlock(textarea, insertion, replacesSelection);
-  } else if (replacesSelection) {
-    replaceSelection(textarea, insertion);
+  if (block) {
+    insertBlock(textarea, insertion, wrapsSelection);
+  } else if (wrapsSelection || button.id === 'image') {
+    // The image dialog does not wrap the selection, but its syntax is
+    // inline too: replacing a selection must not swallow the spaces
+    // around it. Other non-wrapping dialogs keep the plain insertion.
+    replaceSelectionPreservingEdgeWhitespace(textarea, insertion);
   } else {
     insertAtCursor(textarea, insertion);
   }

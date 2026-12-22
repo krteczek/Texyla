@@ -194,14 +194,94 @@ export function replaceSelection(
   textarea.focus();
 }
 
+export interface EdgeWhitespaceSplit {
+  leading: string;
+  core: string;
+  trailing: string;
+}
+
+/**
+ * Splits whitespace at the edges of a selection from its content.
+ *
+ * A double click commonly selects the word together with the following
+ * space. That space belongs between words, not inside formatting markers,
+ * so wrap actions keep it outside. A whitespace-only selection has no core;
+ * all of it counts as trailing whitespace, leaving room for a placeholder
+ * or inserted syntax before it.
+ */
+export function splitEdgeWhitespace(text: string): EdgeWhitespaceSplit {
+  let start = 0;
+  while (start < text.length && /\s/.test(text[start] ?? '')) {
+    start++;
+  }
+
+  let end = text.length;
+  while (end > start && /\s/.test(text[end - 1] ?? '')) {
+    end--;
+  }
+
+  if (start === end) {
+    return { leading: '', core: '', trailing: text };
+  }
+
+  return {
+    leading: text.substring(0, start),
+    core: text.substring(start, end),
+    trailing: text.substring(end),
+  };
+}
+
+/**
+ * Replaces the selection core with new text, keeping whitespace at the
+ * selection edges outside the inserted syntax. The cursor ends after the
+ * inserted text, before any trailing whitespace.
+ */
+export function replaceSelectionPreservingEdgeWhitespace(
+  textarea: HTMLTextAreaElement,
+  text: string,
+): void {
+  if (!isTextareaEditable(textarea)) {
+    return;
+  }
+
+  const start = textarea.selectionStart ?? 0;
+  const end = textarea.selectionEnd ?? 0;
+  const { leading, trailing } = splitEdgeWhitespace(
+    textarea.value.substring(start, end),
+  );
+
+  const inserted = leading + text + trailing;
+  const insertedLength = replaceRange(textarea, start, end, inserted);
+
+  const newPos = Math.min(
+    start + leading.length + text.length,
+    start + insertedLength,
+  );
+  textarea.selectionStart = newPos;
+  textarea.selectionEnd = newPos;
+  textarea.focus();
+}
+
 /**
  * Wraps the selection (or inserts placeholder text) with a prefix and suffix.
  *
- * If the selection is empty, inserts `before + placeholder + after`
+ * Whitespace at the selection edges stays outside the markers:
+ * selecting `word ` and applying italics gives `//word// `, not `//word //`.
+ *
+ * If the selection is empty or whitespace only, inserts
+ * `before + placeholder + after` before any selected whitespace
  * and selects the placeholder so the user can overwrite it.
  *
- * If the selection is not empty, wraps it as `before + selection + after`
- * and keeps the selection on the original text (without before/after).
+ * Otherwise wraps the selection core as `before + core + after`
+ * and keeps the selection on the core (without before/after).
+ *
+ * Prefix-only actions (`after` empty: lists, blockquote) put a block
+ * marker that Texy only recognizes at the start of a line. When the
+ * selection starts mid-line — a sentence inside a paragraph — a line
+ * break is inserted before the marker and, if text continues on the
+ * same line after the selection, also after the item, so the following
+ * sentence does not become part of the item. The spaces that separated
+ * the sentence from its neighbours are consumed by the breaks.
  */
 export function wrapSelection(
   textarea: HTMLTextAreaElement,
@@ -215,22 +295,66 @@ export function wrapSelection(
 
   const start = textarea.selectionStart ?? 0;
   const end = textarea.selectionEnd ?? 0;
-  const selected = textarea.value.substring(start, end);
+  const value = textarea.value;
+  const { leading, core, trailing } = splitEdgeWhitespace(
+    value.substring(start, end),
+  );
 
-  if (selected.length === 0) {
-    // Empty selection — insert before + placeholder + after
+  // Prefix-only actions (lists, blockquote) need the marker at the start
+  // of a line. Mid-line, split the paragraph around the item instead of
+  // dropping the marker inline, where Texy would not recognize it.
+  let rangeStart = start;
+  let rangeEnd = end;
+  let prefixBreak = '';
+  let suffixBreak = '';
+
+  if (after === '') {
+    const coreStart = start + leading.length;
+    const lineStart = value.lastIndexOf('\n', coreStart - 1) + 1;
+
+    if (value.substring(lineStart, coreStart).trim() !== '') {
+      prefixBreak = '\n';
+
+      // The spaces separating the sentence from the previous one are
+      // replaced by the break, not kept in front of it.
+      while (
+        rangeStart > lineStart &&
+        (value[rangeStart - 1] === ' ' || value[rangeStart - 1] === '\t')
+      ) {
+        rangeStart--;
+      }
+
+      // If text continues on the same line after the item, separate it
+      // with a break too, or it would become part of the item.
+      const coreEnd = coreStart + core.length;
+      let next = coreEnd;
+      while (value[next] === ' ' || value[next] === '\t') {
+        next++;
+      }
+      if (next < value.length && value[next] !== '\n') {
+        suffixBreak = '\n';
+        rangeEnd = Math.max(rangeEnd, next);
+      }
+    }
+  }
+
+  const head = prefixBreak === '' ? leading : prefixBreak;
+  const tail = suffixBreak === '' ? trailing : suffixBreak;
+
+  if (core.length === 0) {
+    // Empty or whitespace-only selection — insert before + placeholder + after
     // and select the placeholder so the user can overwrite it.
     // With maxlength truncation, the selection stays inside the inserted text.
-    const inserted = before + placeholder + after;
-    const insertedLength = replaceRange(textarea, start, end, inserted);
+    const inserted = head + before + placeholder + after + tail;
+    const insertedLength = replaceRange(textarea, rangeStart, rangeEnd, inserted);
 
     const placeholderStart = Math.min(
-      start + before.length,
-      start + insertedLength,
+      rangeStart + head.length + before.length,
+      rangeStart + insertedLength,
     );
     const placeholderEnd = Math.min(
       placeholderStart + placeholder.length,
-      start + insertedLength,
+      rangeStart + insertedLength,
     );
     textarea.selectionStart = placeholderStart;
     textarea.selectionEnd = placeholderEnd;
@@ -238,21 +362,20 @@ export function wrapSelection(
     return;
   }
 
-  // Non-empty selection — wrap it as before + selection + after
-  // and keep the selection on the original text.
-  const wrapped = before + selected + after;
-  const insertedLength = replaceRange(textarea, start, end, wrapped);
+  // Wrap the core tightly and keep the selection on it. The whole range is
+  // replaced in one replaceRange call, so native undo sees a single edit.
+  const wrapped = head + before + core + after + tail;
+  const insertedLength = replaceRange(textarea, rangeStart, rangeEnd, wrapped);
 
-  // The selection stays on the original text (without before/after); with
-  // maxlength truncation, inside the text actually inserted.
+  // With maxlength truncation, the selection stays inside the inserted text.
   const selectionStart = Math.min(
-    start + before.length,
-    start + insertedLength,
+    rangeStart + head.length + before.length,
+    rangeStart + insertedLength,
   );
   textarea.selectionStart = selectionStart;
   textarea.selectionEnd = Math.min(
-    selectionStart + selected.length,
-    start + insertedLength,
+    selectionStart + core.length,
+    rangeStart + insertedLength,
   );
   textarea.focus();
 }

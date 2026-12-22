@@ -126,6 +126,75 @@ describe('executeAction', () => {
   });
 
   describe('dialog', () => {
+    it('odkaz: mezera za slovem zůstane za syntaxí odkazu', async () => {
+      const text = 'unde omnis iste';
+      const start = text.indexOf('omnis');
+      const ta = makeTextarea(text, start, start + 'omnis '.length);
+      const button = makeButton({
+        id: 'link',
+        type: 'dialog',
+        insert: { template: '"{text}":{url}' },
+        dialog: {
+          id: 'link',
+          fields: [
+            { name: 'text', type: 'text' as const },
+            { name: 'url', type: 'url' as const },
+          ],
+        },
+      });
+      let initial: Record<string, string> | undefined;
+      const context = {
+        ...makeContext(ta, button),
+        dialogs: {
+          open: async (options: { initial: Record<string, string> }) => {
+            initial = options.initial;
+            return { text: 'omnis', url: 'https://example.com' };
+          },
+        } as unknown as DialogManager,
+      };
+
+      executeAction(context);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // The dialog is prefilled without the trailing space, and the space
+      // ends up after the link syntax, not inside the link text.
+      expect(initial?.text).toBe('omnis');
+      expect(ta.value).toBe('unde "omnis":https://example.com iste');
+    });
+
+    it('obrázek: mezery kolem výběru se neztratí', async () => {
+      const ta = makeTextarea('unde omnis iste', 4, 11);
+      const button = makeButton({
+        id: 'image',
+        type: 'dialog',
+        dialog: {
+          id: 'image',
+          fields: [
+            { name: 'url', type: 'url' as const },
+            { name: 'alt', type: 'text' as const },
+            { name: 'align', type: 'select' as const },
+          ],
+        },
+      });
+      const context = {
+        ...makeContext(ta, button),
+        dialogs: {
+          open: async () => ({
+            url: 'https://example.com/i.png',
+            alt: '',
+            align: '',
+          }),
+        } as unknown as DialogManager,
+      };
+
+      executeAction(context);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(ta.value).toBe('unde [* https://example.com/i.png *] iste');
+    });
+
     it('tlačítko bez definice dialogu ohlásí chybu', () => {
       const ta = makeTextarea('hello', 0, 5);
       const button = makeButton({ type: 'dialog' });

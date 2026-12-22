@@ -157,6 +157,15 @@
     letter-spacing: -0.5px;
 }
 
+/* If a theme icon fails to load, let the character show. */
+.texyla-theme-modern .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__icon {
+    display: none;
+}
+
+.texyla-theme-modern .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__glyph {
+    display: inline-block;
+}
+
 /* Group separator */
 
 .texyla-theme-modern .texyla-toolbar__separator {
