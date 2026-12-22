@@ -126,6 +126,9 @@ async function openDialog(context: ActionContext): Promise<void> {
         submit: translations['dialog.submit'] ?? 'Insert',
         cancel: translations['dialog.cancel'] ?? 'Cancel',
         required: translations['dialog.required'] ?? 'Fill in the required fields.',
+        singleWord:
+          translations['dialog.singleWord'] ??
+          'The simple link takes a single word only; for multi-word text use the wiki or Markdown link.',
       },
       translate: (key) => translations[key] ?? null,
       initial: initialDialogValues(button, initialSelection),

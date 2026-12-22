@@ -30,6 +30,8 @@ export interface DialogFieldDefinition {
   name: string;
   type: 'text' | 'url' | 'textarea' | 'number' | 'select' | 'checkbox';
   required?: boolean;
+  /** The value must be a single word (no inner whitespace), e.g. quicklink text. */
+  singleWord?: boolean;
   min?: number;
   max?: number;
   options?: DialogFieldOption[];
@@ -371,6 +373,10 @@ function validateDialog(value: unknown, index: number): void {
 
     if (typeof field.type !== 'string' || !types.includes(field.type)) {
       throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má neplatný typ.`);
+    }
+
+    if (field.singleWord !== undefined && typeof field.singleWord !== 'boolean') {
+      throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má neplatnou hodnotu singleWord.`);
     }
 
     if (field.type === 'select' && !Array.isArray(field.options)) {

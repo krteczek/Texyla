@@ -11,6 +11,7 @@ export interface DialogLabels {
   submit: string;
   cancel: string;
   required: string;
+  singleWord: string;
 }
 
 export interface DialogRequest {
@@ -249,12 +250,12 @@ export class DialogManager {
       event.preventDefault();
 
       const values = this.collect(request.fields, controls);
-      const missing = this.validate(request.fields, controls);
+      const invalid = this.validate(request.fields, controls, request.labels);
 
-      if (missing) {
-        error.textContent = request.labels.required;
+      if (invalid) {
+        error.textContent = invalid.message;
         error.hidden = false;
-        missing.focus();
+        invalid.control.focus();
         return;
       }
 
@@ -460,6 +461,10 @@ export class DialogManager {
 
       if (field.type === 'checkbox') {
         values[field.name] = (control as HTMLInputElement).checked ? '1' : '';
+      } else if (field.singleWord === true) {
+        // Edge whitespace is not part of the word; without trimming it would
+        // end up inside the syntax and break it (e.g. "word :[url]").
+        values[field.name] = control.value.trim();
       } else {
         values[field.name] = control.value;
       }
@@ -468,11 +473,12 @@ export class DialogManager {
     return values;
   }
 
-  /** Returns the first invalid control, or null. */
+  /** Returns the first invalid control with its error message, or null. */
   private validate(
     fields: DialogFieldDefinition[],
     controls: Map<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ): HTMLElement | null {
+    labels: DialogLabels,
+  ): { control: HTMLElement; message: string } | null {
     for (const field of fields) {
       const control = controls.get(field.name);
 
@@ -484,7 +490,15 @@ export class DialogManager {
 
       if (field.required === true && field.type !== 'checkbox' && control.value.trim() === '') {
         control.setAttribute('aria-invalid', 'true');
-        return control;
+        return { control, message: labels.required };
+      }
+
+      // A single-word field (quicklink text) must not contain inner
+      // whitespace: Texy would link only the last word and silently leave
+      // the rest as plain text. Edge whitespace is fine, collect() trims it.
+      if (field.singleWord === true && /\s/.test(control.value.trim())) {
+        control.setAttribute('aria-invalid', 'true');
+        return { control, message: labels.singleWord };
       }
 
       if (field.type === 'number' && control.value.trim() !== '') {
@@ -496,7 +510,7 @@ export class DialogManager {
           || (field.max !== undefined && value > field.max)
         ) {
           control.setAttribute('aria-invalid', 'true');
-          return control;
+          return { control, message: labels.required };
         }
       }
     }

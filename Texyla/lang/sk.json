@@ -121,6 +121,7 @@
     "dialog.submit": "Vložiť",
     "dialog.cancel": "Zrušiť",
     "dialog.required": "Vyplňte, prosím, povinné polia.",
+    "dialog.singleWord": "Jednoduchý odkaz vie len jedno slovo; pre viacslovný text použi wiki alebo markdown odkaz.",
     "dialog.text": "Text",
     "dialog.title": "Vysvetlenie",
     "dialog.url": "URL",

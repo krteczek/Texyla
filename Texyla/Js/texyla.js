@@ -564,7 +564,8 @@
             {
               name: "text",
               type: "text",
-              required: true
+              required: true,
+              singleWord: true
             },
             {
               name: "url",
@@ -1436,6 +1437,7 @@
       "dialog.submit": "Vlo\u017Eit",
       "dialog.cancel": "Zru\u0161it",
       "dialog.required": "Vypl\u0148te pros\xEDm povinn\xE1 pole.",
+      "dialog.singleWord": "Jednoduch\xFD odkaz um\xED jen jedno slovo; pro v\xEDceslovn\xFD text pou\u017Eij wiki nebo markdown odkaz.",
       "dialog.text": "Text",
       "dialog.title": "Vysv\u011Btlen\xED",
       "dialog.url": "URL",
@@ -1657,6 +1659,7 @@
       "dialog.submit": "Insert",
       "dialog.cancel": "Cancel",
       "dialog.required": "Please fill in the required fields.",
+      "dialog.singleWord": "The simple link takes a single word only; for multi-word text use the wiki or Markdown link.",
       "dialog.text": "Text",
       "dialog.title": "Explanation",
       "dialog.url": "URL",
@@ -2277,6 +2280,9 @@ ${assetsVersion ?? ""}`;
       if (typeof field.type !== "string" || !types.includes(field.type)) {
         throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 neplatn\xFD typ.`);
       }
+      if (field.singleWord !== void 0 && typeof field.singleWord !== "boolean") {
+        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 neplatnou hodnotu singleWord.`);
+      }
       if (field.type === "select" && !Array.isArray(field.options)) {
         throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" mus\xED m\xEDt options.`);
       }
@@ -2660,7 +2666,8 @@ ${assetsVersion ?? ""}`;
         labels: {
           submit: translations["dialog.submit"] ?? "Insert",
           cancel: translations["dialog.cancel"] ?? "Cancel",
-          required: translations["dialog.required"] ?? "Fill in the required fields."
+          required: translations["dialog.required"] ?? "Fill in the required fields.",
+          singleWord: translations["dialog.singleWord"] ?? "The simple link takes a single word only; for multi-word text use the wiki or Markdown link."
         },
         translate: (key) => translations[key] ?? null,
         initial: initialDialogValues(button, initialSelection)
@@ -3297,11 +3304,11 @@ ${assetsVersion ?? ""}`;
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         const values = this.collect(request.fields, controls);
-        const missing = this.validate(request.fields, controls);
-        if (missing) {
-          error.textContent = request.labels.required;
+        const invalid = this.validate(request.fields, controls, request.labels);
+        if (invalid) {
+          error.textContent = invalid.message;
           error.hidden = false;
-          missing.focus();
+          invalid.control.focus();
           return;
         }
         finish(values);
@@ -3450,14 +3457,16 @@ ${assetsVersion ?? ""}`;
         }
         if (field.type === "checkbox") {
           values[field.name] = control.checked ? "1" : "";
+        } else if (field.singleWord === true) {
+          values[field.name] = control.value.trim();
         } else {
           values[field.name] = control.value;
         }
       }
       return values;
     }
-    /** Returns the first invalid control, or null. */
-    validate(fields, controls) {
+    /** Returns the first invalid control with its error message, or null. */
+    validate(fields, controls, labels) {
       for (const field of fields) {
         const control = controls.get(field.name);
         if (control === void 0) {
@@ -3466,13 +3475,17 @@ ${assetsVersion ?? ""}`;
         control.removeAttribute("aria-invalid");
         if (field.required === true && field.type !== "checkbox" && control.value.trim() === "") {
           control.setAttribute("aria-invalid", "true");
-          return control;
+          return { control, message: labels.required };
+        }
+        if (field.singleWord === true && /\s/.test(control.value.trim())) {
+          control.setAttribute("aria-invalid", "true");
+          return { control, message: labels.singleWord };
         }
         if (field.type === "number" && control.value.trim() !== "") {
           const value = Number(control.value);
           if (Number.isNaN(value) || field.min !== void 0 && value < field.min || field.max !== void 0 && value > field.max) {
             control.setAttribute("aria-invalid", "true");
-            return control;
+            return { control, message: labels.required };
           }
         }
       }

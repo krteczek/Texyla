@@ -359,7 +359,8 @@
           {
             "name": "text",
             "type": "text",
-            "required": true
+            "required": true,
+            "singleWord": true
           },
           {
             "name": "url",

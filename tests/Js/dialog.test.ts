@@ -20,6 +20,7 @@ const VALID_CONFIG = {
     'blocks',
     'block/code',
     'phrase/span',
+    'phrase/quicklink',
   ],
   warnings: [],
   config: {
@@ -213,6 +214,79 @@ describe('dialogy', () => {
     expect(
       document.querySelector('.texyla-dialog__error')?.hasAttribute('hidden'),
     ).toBe(false);
+
+    editor.destroy();
+  });
+
+  it('jednoduchý odkaz víceslovný text odmítne s vysvětlením', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('quicklink');
+    const [text, url] = inputs();
+    text!.value = 'web krtečka';
+    url!.value = 'https://www.krteczek.cz';
+    submit();
+    await flush();
+
+    expect(dialog()).not.toBeNull();
+    expect(ta.value).toBe('');
+    expect(text!.getAttribute('aria-invalid')).toBe('true');
+    const error = document.querySelector('.texyla-dialog__error');
+    expect(error?.hasAttribute('hidden')).toBe(false);
+    expect(error?.textContent).toContain('jen jedno slovo');
+
+    // Po opravě na jedno slovo dialog projde.
+    text!.value = 'krtečka';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('krtečka:[https://www.krteczek.cz]');
+    expect(dialog()).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('jednoduchý odkaz ořízne mezery na krajích jednoho slova', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    const editor = Texyla.init(ta);
+
+    click('quicklink');
+    const [text, url] = inputs();
+    text!.value = '  krtečka  ';
+    url!.value = 'https://www.krteczek.cz';
+    submit();
+    await flush();
+
+    expect(ta.value).toBe('krtečka:[https://www.krteczek.cz]');
+    expect(dialog()).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('jednoduchý odkaz předvyplní víceslovný výběr a chybu ukáže při odeslání', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea();
+    ta.value = 'web krtečka';
+    const editor = Texyla.init(ta);
+    ta.selectionStart = 0;
+    ta.selectionEnd = ta.value.length;
+
+    click('quicklink');
+    const [text, url] = inputs();
+    expect(text!.value).toBe('web krtečka');
+
+    url!.value = 'https://www.krteczek.cz';
+    submit();
+    await flush();
+
+    expect(dialog()).not.toBeNull();
+    expect(ta.value).toBe('web krtečka');
+    expect(
+      document.querySelector('.texyla-dialog__error')?.textContent,
+    ).toContain('jen jedno slovo');
 
     editor.destroy();
   });
