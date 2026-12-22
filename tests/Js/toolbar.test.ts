@@ -323,7 +323,7 @@ describe('toolbar', () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea({
       ...VALID_CONFIG,
-      allowedSyntax: ['phrase/link'],
+      allowedSyntax: ['phrase/span', 'phrase/link'],
     });
     const editor = Texyla.init(ta);
 

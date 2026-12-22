@@ -521,6 +521,7 @@
         icon: "icons-svg/Link.svg",
         type: "dialog",
         syntax: [
+          "phrase/span",
           "phrase/link"
         ],
         enabled: true,
@@ -641,6 +642,7 @@
         icon: "icons-svg/Anchor.svg",
         type: "dialog",
         syntax: [
+          "phrase/span",
           "phrase/link",
           "link/reference"
         ],

@@ -10,9 +10,10 @@ declare(strict_types=1);
  * availability changes and how the preview works. In a real application, the
  * configuration would come from the Texy instance the application actually uses.
  *
- * htmlPolicy in the profiles is deliberately broader than the server ceiling
- * (texyla-security.json). The endpoint narrows it for the preview and returns
- * the SERVER_RESTRICTED_HTML_POLICY warning – a ceiling demo, not an error.
+ * The profiles promise only what the preview with the shipped server
+ * ceiling (texyla-security.json) actually delivers: no htmlPolicy block
+ * broader than the ceiling, so a plain preview raises no
+ * SERVER_RESTRICTED_HTML_POLICY warning.
  *
  * No profile enables phrase/span (styled text): the shipped ceiling forbids
  * inline styles, so the button would promise a style the preview silently
@@ -67,19 +68,6 @@ return [
             'linkSchemes' => ['http', 'https', 'ftp', 'mailto'],
             'imageSchemes' => ['http', 'https'],
         ],
-        'htmlPolicy' => [
-            'allowedTags' => [
-                'strong' => [],
-                'em' => [],
-                'a' => ['href', 'title'],
-                'code' => [],
-                'img' => ['src', 'alt', 'width', 'height'],
-                'div' => ['class'],
-                'b' => [],
-                'i' => [],
-            ],
-            'allowedClasses' => true,
-        ],
     ],
     'forum' => [
         'allowedSyntax' => [
@@ -100,6 +88,7 @@ return [
             'list/roman' ,
             'list/alpha' ,
             'list/definition' ,
+            'blocks' ,
             'block/code' ,
             'fenced-code' ,
             'image' ,
@@ -119,15 +108,6 @@ return [
         'urlPolicy' => [
             'linkSchemes' => ['http', 'https', 'ftp', 'mailto'],
             'imageSchemes' => ['http', 'https'],
-        ],
-        'htmlPolicy' => [
-            'allowedTags' => [
-                'strong' => [],
-                'em' => [],
-                'a' => ['href'],
-                'code' => [],
-                'img' => ['src', 'alt', 'width', 'height'],
-            ],
         ],
     ],
     'lite' => [
@@ -154,13 +134,6 @@ return [
         'urlPolicy' => [
             'linkSchemes' => ['http', 'https', 'ftp', 'mailto'],
             'imageSchemes' => ['http', 'https'],
-        ],
-        'htmlPolicy' => [
-            'allowedTags' => [
-                'strong' => [],
-                'em' => [],
-                'a' => ['href'],
-            ],
         ],
     ],
 ];

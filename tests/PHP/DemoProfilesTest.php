@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Texyla\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Texy\Texy;
+use Texyla\Config;
 use Texyla\Endpoint;
 
 /**
@@ -12,7 +14,9 @@ use Texyla\Endpoint;
  * no styled text anywhere (the shipped ceiling forbids inline
  * styles, so the button would be dead), emoticons everywhere,
  * and a comment-style lite profile without code, headings or a
- * link button.
+ * link button. The profiles carry no htmlPolicy broader than the
+ * shipped ceiling, so a plain preview raises no ceiling warning,
+ * and every button a profile shows renders its syntax.
  */
 final class DemoProfilesTest extends TestCase
 {
@@ -42,6 +46,29 @@ final class DemoProfilesTest extends TestCase
 
         /** @var list<string> $syntaxes */
         return $syntaxes;
+    }
+
+    /**
+     * The configuration the demo page actually sends: the cleaner
+     * disables everything, the profile enables its part, and the
+     * result is extracted from the Texy instance.
+     *
+     * @return array<string, mixed>
+     */
+    private function demoConfig(string $name): array
+    {
+        $cleaner = require __DIR__ . '/../../demo/demoTexyCleaner.php';
+        self::assertIsArray($cleaner);
+
+        $texy = new Texy();
+        /** @var array<string, mixed> $cleaner */
+        Config::apply($texy, $cleaner);
+        Config::apply($texy, $this->profiles()[$name]);
+
+        $config = Config::extract($texy);
+        unset($config['warnings']);
+
+        return $config;
     }
 
     public function testNoProfileEnablesStyledText(): void
@@ -108,6 +135,142 @@ final class DemoProfilesTest extends TestCase
                 "Profile {$name} must render the emoticon.",
             );
             self::assertStringNotContainsString(':-)', $html);
+        }
+    }
+
+    public function testProfilesRaiseNoHtmlPolicyWarningUnderShippedCap(): void
+    {
+        $cap = Config::loadServerConfig();
+
+        foreach (array_keys($this->profiles()) as $name) {
+            $constrained = Config::constrain($this->demoConfig($name), $cap);
+            $codes = array_column($constrained['messages']['warning'], 'code');
+
+            self::assertNotContains(
+                'SERVER_RESTRICTED_HTML_POLICY',
+                $codes,
+                "Profile {$name} must not promise a broader htmlPolicy than the shipped ceiling.",
+            );
+            self::assertSame([], $constrained['messages']['error']);
+        }
+    }
+
+    public function testForumCodeBlockRenders(): void
+    {
+        $html = (new Endpoint())->render(
+            "/--code php\necho 1;\n\\--",
+            $this->demoConfig('forum'),
+        );
+
+        self::assertStringContainsString('<pre', $html);
+        self::assertStringContainsString('echo 1;', $html);
+        self::assertStringNotContainsString('/--code', $html);
+    }
+
+    /**
+     * Every button the toolbar shows for a profile must render the
+     * syntax it inserts. The available set is derived from
+     * toolbar.json the same way the editor derives it (enabled and
+     * every listed syntax allowed), so a button whose syntax needs
+     * a base syntax the profile lacks – like the link button
+     * without phrase/span – is not promised here either.
+     */
+    public function testEveryPromisedButtonRendersItsSyntax(): void
+    {
+        $toolbarJson = file_get_contents(__DIR__ . '/../../Texyla/config/toolbar.json');
+        self::assertIsString($toolbarJson);
+        $toolbar = json_decode($toolbarJson, true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($toolbar);
+        $buttons = $toolbar['buttons'] ?? null;
+        self::assertIsArray($buttons);
+
+        // Button id => [inserted sample, expected HTML fragment].
+        // Decimal and roman lists need two items before Texy
+        // recognizes them; a single numbered line stays a paragraph.
+        $samples = [
+            'h1' => ["Nadpis\n###", '<h'],
+            'h2' => ["Nadpis\n***", '<h'],
+            'h3' => ["Nadpis\n===", '<h'],
+            'h4' => ["Nadpis\n---", '<h'],
+            'bold' => ['**text**', '<strong>text</strong>'],
+            'italic' => ['//text//', '<em>text</em>'],
+            'list-bullet' => ['- item', '<ul>'],
+            'list-decimal' => ["1. one\n2. two", '<ol>'],
+            'list-roman' => ["I. one\nII. two", 'upper-roman'],
+            'list-alpha' => ['a) item', 'lower-alpha'],
+            'list-definition' => ["term:\n  - definition", '<dl>'],
+            'quicklink' => ['text:[https://example.com]', '<a href="https://example.com">text</a>'],
+            'wikilink' => ['[text | https://example.com]', '<a href="https://example.com">text</a>'],
+            'markdown-link' => ['[text](https://example.com)', '<a href="https://example.com">text</a>'],
+            'image' => ['[* https://example.com/x.png *]', '<img'],
+            'image-reference' => ["[* ref *]\n\n[* ref *]: https://example.com/x.png", '<img'],
+            'table' => ["| A | B |\n| 1 | 2 |", '<table>'],
+            'block-div' => ["/--div .[box]\ncontent\n\\--", '<div>'],
+            'blockquote' => ['> text', '<blockquote>'],
+            'block-text' => ["/--text\ncontent\n\\--", 'content'],
+            'block-comment' => ["/--comment\ncontent\n\\--", ''],
+            'block-code' => ["/--code php\necho 1;\n\\--", '<pre'],
+            'fenced-code' => ["```php\necho 1;\n```", '<pre'],
+            'inline-code' => ['`code`', '<code>code</code>'],
+            'superscript' => ['^^text^^', '<sup>text</sup>'],
+            'subscript' => ['__text__', '<sub>text</sub>'],
+            'acronym' => ['"ABC"((title))', '<abbr'],
+            'horizline' => ["a\n\n---\n\nb", '<hr>'],
+            'heading-surrounded' => ['####### Nadpis', '<h'],
+        ];
+
+        $endpoint = new Endpoint();
+
+        foreach (array_keys($this->profiles()) as $name) {
+            $config = $this->demoConfig($name);
+            $allowed = $config['allowedSyntax'] ?? [];
+            self::assertIsArray($allowed);
+            $allowed = array_filter($allowed, is_string(...));
+
+            foreach ($buttons as $button) {
+                self::assertIsArray($button);
+                if (($button['enabled'] ?? false) !== true) {
+                    continue;
+                }
+                $syntax = $button['syntax'] ?? [];
+                self::assertIsArray($syntax);
+                $syntax = array_filter($syntax, is_string(...));
+                if (array_diff($syntax, $allowed) !== []) {
+                    continue;
+                }
+
+                $id = $button['id'] ?? null;
+                self::assertIsString($id);
+                self::assertArrayHasKey(
+                    $id,
+                    $samples,
+                    "No render sample for button {$id} promised by profile {$name}.",
+                );
+                [$sample, $expected] = $samples[$id];
+                $html = $endpoint->render($sample, $config);
+
+                if ($expected === '') {
+                    self::assertSame('', trim($html), "Button {$id} in profile {$name}.");
+                } else {
+                    self::assertStringContainsString(
+                        $expected,
+                        $html,
+                        "Button {$id} in profile {$name} must render its syntax.",
+                    );
+                }
+            }
+
+            // Non-button syntaxes every profile promises.
+            self::assertStringContainsString(
+                '<a href="https://example.com">',
+                $endpoint->render('https://example.com', $config),
+                "Profile {$name} must autolink a bare URL.",
+            );
+            self::assertStringContainsString(
+                'mailto:',
+                $endpoint->render('a@example.com', $config),
+                "Profile {$name} must autolink an email.",
+            );
         }
     }
 

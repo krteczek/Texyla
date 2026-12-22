@@ -70,12 +70,27 @@ describe('button-registry', () => {
     expect(withBase).toContain('block-code');
   });
 
-  it('referenční odkaz a obrázek vyžadují i základní syntaxi', () => {
+  it('odkaz vyžaduje phrase/span, referenční odkaz a obrázek i základní syntaxi', () => {
+    // The link button inserts "text":url, which Texy only parses
+    // as a link when the quoted span syntax is enabled; without
+    // phrase/span the button would be dead.
+    expect(getAvailableButtons(['phrase/link']).map((b) => b.id)).not.toContain(
+      'link',
+    );
+    expect(
+      getAvailableButtons(['phrase/span', 'phrase/link']).map((b) => b.id),
+    ).toContain('link');
+
     expect(
       getAvailableButtons(['link/reference']).map((b) => b.id),
     ).not.toContain('reference-link');
     expect(
       getAvailableButtons(['phrase/link', 'link/reference']).map((b) => b.id),
+    ).not.toContain('reference-link');
+    expect(
+      getAvailableButtons(['phrase/span', 'phrase/link', 'link/reference']).map(
+        (b) => b.id,
+      ),
     ).toContain('reference-link');
 
     expect(
