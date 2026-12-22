@@ -93,7 +93,7 @@ Vrací:
 
 ### `apply(Texy $texy, array $config): array`
 
-Aplikuje konfiguraci na Texy instanci. **Výchozí stav: syntaxe i HTML politika jsou zakázané** (`allowedSyntax` vše `false`, `htmlPolicy` vše `false`) a povolí se jen to, co je v `$config`. Bloky `config`, `urlPolicy` a `htmlOutput` se takto neresetují: klíče, které v nich chybí, si ponechají hodnoty z předané Texy instance (při opakovaném použití téže instance tedy hodnoty z předchozího volání). Mapa `emoticons` se z konfigurace neaplikuje vůbec – není přenášeným klíčem a klientem poslaná se ignoruje s varováním jako neznámý klíč; endpoint ji nastavuje ze serverového souboru (viz `loadEmoticons()` níže). Validace je jen strukturální; neplatný vzor `urlPolicy` (delší než 1024 bajtů nebo nekompilovatelný) se neaplikuje a ohlásí se jako chyba.
+Aplikuje konfiguraci na Texy instanci. **Výchozí stav: syntaxe i HTML politika jsou zakázané** (`allowedSyntax` vše `false`, `htmlPolicy` vše `false`) a povolí se jen to, co je v `$config`. Bloky `config` a `htmlOutput` se takto neresetují: klíče, které v nich chybí, si ponechají hodnoty z předané Texy instance (při opakovaném použití téže instance tedy hodnoty z předchozího volání). `urlPolicy` se resetuje na „žádné schéma povoleno“ a povolí se jen schémata z platného vzoru seznamu schémat. Mapa `emoticons` se z konfigurace neaplikuje vůbec – není přenášeným klíčem a klientem poslaná se ignoruje s varováním jako neznámý klíč; endpoint ji nastavuje ze serverového souboru (viz `loadEmoticons()` níže). Validace je jen strukturální; neplatný vzor `urlPolicy` (delší než 1024 bajtů, jiný tvar než `~schéma:|schéma:~A`, nebo schéma mimo registr `url-schemes.json`) se neaplikuje, zůstane „žádné schéma“ a ohlásí se jako chyba. Klientský vzor se nikdy nespouští.
 
 ```php
 $messages = Texyla\Config::apply($texy, $config);
@@ -116,7 +116,7 @@ $messages = Texyla\Config::apply($texy, $config);
 
 ### `constrain(array $requested, array $server): array`
 
-Protne klientskou konfiguraci se serverovým stropem. Strop má tvar části konfigurace instance – smí obsahovat jen `allowedSyntax`, `config` a `htmlPolicy`, a z `config` jen původních osm klíčů – a může ji jen **zúžit**, nikdy rozšířit. Bloky `urlPolicy` a `htmlOutput` ani nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ve stropu nejsou přípustné (neplatný strop, `InvalidArgumentException`) a strop je nijak neomezuje; nejsou to bezpečnostní hranice. Nepřípustný je ve stropu i klíč `emoticons` – není to přenášený klíč `config` a strop se mapy emotikonů nijak netýká (ta má vlastní serverový soubor, viz `loadEmoticons()` níže). Slouží k tomu, aby hostitelská aplikace určila, co je na jejím serveru přípustné, aniž by to Texyla rozhodovala za ni.
+Protne klientskou konfiguraci se serverovým stropem. Strop má tvar části konfigurace instance – smí obsahovat jen `allowedSyntax`, `config`, `htmlPolicy` a `urlPolicy`, a z `config` jen původních osm klíčů – a může ji jen **zúžit**, nikdy rozšířit. Blok `htmlOutput` ani nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ve stropu nejsou přípustné (neplatný strop, `InvalidArgumentException`) a strop je nijak neomezuje. Sekce `urlPolicy` ve stropu nese seznamy schémat `linkSchemes`/`imageSchemes`, ne vzory; chybí-li, platí dodávaná výchozí schémata. Nepřípustný je ve stropu i klíč `emoticons` – není to přenášený klíč `config` a strop se mapy emotikonů nijak netýká (ta má vlastní serverový soubor, viz `loadEmoticons()` níže). Slouží k tomu, aby hostitelská aplikace určila, co je na jejím serveru přípustné, aniž by to Texyla rozhodovala za ni.
 
 ```php
 $result = Texyla\Config::constrain($clientConfig, $serverConfig);
@@ -127,10 +127,11 @@ $result = Texyla\Config::constrain($clientConfig, $serverConfig);
 **Pravidla:**
 - `allowedSyntax` — průnik (klient může mít jen to, co server povoluje). Klíč, který klient vůbec neposlal, se stropem nedoplňuje.
 - `config` — server přebije klienta, i když klient blok `config` vynechal nebo poslal neplatně. Neplatný tvar klientského bloku `config` se ohlásí chybou `INVALID_TEXY_CONFIG` v `messages.error`. Platí jen pro osm klíčů stropu; ostatní klíče `config` zůstávají na klientovi.
-- `urlPolicy` a `htmlOutput` — strop se jich nedotýká; projdou tak, jak je poslal klient, a validuje je až `apply()`.
+- `urlPolicy` — průnik schémat klientského vzoru se seznamy stropu (chybějící sekce = dodávaná výchozí schémata); vzor se přepíše na deterministický tvar z průniku. Klientský blok, který chybí nebo je neplatný, se nedoplňuje – `apply()` použije „žádné schéma“, případně ohlásí chybu.
+- `htmlOutput` — strop se ho nedotýká; projde tak, jak ho poslal klient, a validuje ho až `apply()`.
 - `htmlPolicy` — průnik po jednotlivých klíčích. Podklíč, který klient neposlal, se nedoplňuje ani nevaruje.
 
-**Varování:** Ne každé omezení se ohlásí. Odebraná syntaxe dá varování `SERVER_RESTRICTED_SYNTAX` a změněná hodnota `htmlPolicy` varování `SERVER_RESTRICTED_HTML_POLICY`. `SERVER_FORCED_CONFIG` ale vznikne jen tehdy, když klient daný klíč `config` poslal a jeho hodnota se od serverové lišila; vynechaný klíč nebo blok se vynutí tiše.
+**Varování:** Ne každé omezení se ohlásí. Odebraná syntaxe dá varování `SERVER_RESTRICTED_SYNTAX`, změněná hodnota `htmlPolicy` varování `SERVER_RESTRICTED_HTML_POLICY` a vzor `urlPolicy`, ze kterého strop odebral schéma, varování `SERVER_RESTRICTED_URL_POLICY`. `SERVER_FORCED_CONFIG` ale vznikne jen tehdy, když klient daný klíč `config` poslal a jeho hodnota se od serverové lišila; vynechaný klíč nebo blok se vynutí tiše.
 
 Neplatný strop vyhodí `\InvalidArgumentException`.
 
@@ -249,7 +250,7 @@ Veřejná metoda pro **server-side render** se stejnou konfigurací, jakou použ
 ```php
 // PHP aplikace
 $html = (new Texyla\Endpoint())->render($text, $config);
-$html = (new Texyla\Endpoint())->render($text, $config, []);        // bez stropu
+$html = (new Texyla\Endpoint())->render($text, $config, []);        // bez stropu (urlPolicy: dodávaná výchozí schémata)
 $html = (new Texyla\Endpoint())->render($text, $config, $jinyStrop); // vlastní strop jen pro toto volání
 ```
 
@@ -280,7 +281,7 @@ Dřívější `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nevyžaduje ani 
 
 ## Serverový strop (volitelný)
 
-Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Server ale musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve tvaru části konfigurace instance (jen `allowedSyntax`, `config` a `htmlPolicy`). Konfiguraci aplikace určuje aplikace přes svou instanci Texy a přenáší se přes textareu; strop je od ní oddělený a nové bloky `urlPolicy`/`htmlOutput` ani nové klíče `config` neobsahuje (viz [Konfigurace](configuration.md)).
+Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Server ale musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve tvaru části konfigurace instance (jen `allowedSyntax`, `config`, `htmlPolicy` a `urlPolicy`). Konfiguraci aplikace určuje aplikace přes svou instanci Texy a přenáší se přes textareu; strop je od ní oddělený a blok `htmlOutput` ani nové klíče `config` neobsahuje (viz [Konfigurace](configuration.md)).
 
 Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`; přesná pravidla výběru souboru, tvaru `{}` vs. `[]` a výjimek popisuje sekce `loadServerConfig()` výše. Stručně: adresář aplikace se určí buď argumentem, nebo konstantou `TEXYLA_CONFIG_DIR` (ne obojím po sobě); když v něm soubor chybí, použije se dodávaný; když existuje a je rozbitý, Endpoint vrátí HTTP 500 – bezpečnostní politika se nikdy nesmí tiše změnit na jinou.
 
@@ -307,7 +308,7 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formáto
 - Strop může jen **zúžit**, nikdy rozšířit (průnik, ne sloučení).
 - Co strop nezmíní, zůstává na klientovi.
 - Klíč `allowedSyntax` nebo podklíč `htmlPolicy`, který klient vůbec neposlal, se stropem nedoplňuje ani nevaruje.
-- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně. Strop smí vynutit jen původních osm klíčů `config`; `urlPolicy`, `htmlOutput`, nové klíče `config` i `emoticons` ve stropu jsou neplatné.
+- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně. Strop smí vynutit jen původních osm klíčů `config`; `htmlOutput`, nové klíče `config` i `emoticons` ve stropu jsou neplatné a sekce `urlPolicy` smí nést jen seznamy schémat z registru.
 - Varování vznikají jen pro skutečně odebrané syntaxe a změněné hodnoty; vynucení vynechaného klíče `config` je tiché (podrobně v sekci `constrain()`).
 - Neplatný strop je chyba nasazení: strukturální chyba souboru `RuntimeException`, neplatné hodnoty `InvalidArgumentException` z `constrain()` — obojí v endpointu HTTP 500.
 
@@ -316,16 +317,16 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop: běžné formáto
 ```php
 // HTTP endpoint (texyla-endpoint.php)
 (new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
-(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
+(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu (urlPolicy: dodávaná výchozí schémata)
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop
 (new Texyla\Endpoint(emoticons: []))->handle();            // žádní smajlíci
 (new Texyla\Endpoint(emoticons: [':-)' => '🙂']))->handle(); // vlastní mapa emotikonů
 
 // Programové volání (PHP aplikace)
 $html = (new Texyla\Endpoint())->render($text, $config);                        // strop z texyla-security.json
-$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // bez stropu
+$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // bez stropu (urlPolicy: dodávaná výchozí schémata)
 $html = (new Texyla\Endpoint(serverConfig: $jinyStrop))->render($text, $config); // vlastní strop
-$html = (new Texyla\Endpoint())->render($text, $config, []);                    // bez stropu jen pro toto volání
+$html = (new Texyla\Endpoint())->render($text, $config, []);                    // bez stropu jen pro toto volání (urlPolicy: dodávaná výchozí schémata)
 ```
 
 **Pozn.:** `handle()` je pro HTTP, `render()` pro programové volání.

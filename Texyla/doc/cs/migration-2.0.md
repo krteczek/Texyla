@@ -39,12 +39,24 @@ zůstane na 1.0.1; na 2.0 přejde jen ten, kdo si omezení vědomě přepíše.
 - **Neplatná serverová konfigurace je chyba nasazení.** Existující, ale
   neplatný `texyla-security.json` (stejně jako `texyla-emoticons.json`) už
   endpoint tiše neignoruje — vrátí HTTP 500. Totéž platí pro nepřípustné
-  klíče ve stropu, například `urlPolicy`, `htmlOutput` nebo `emoticons`.
+  klíče ve stropu, například `htmlOutput` nebo `emoticons`, a pro schéma
+  mimo registr `url-schemes.json` v sekci `urlPolicy` stropu.
 - **Strukturální meze přenášené konfigurace.** Hodnoty, které by při renderu
   selhaly nebo alokovaly obří paměť, náhled odmítne: `baseIndent` nejvýše
   100, `hyphenationWordLimit` nejvýše 65535 a vzor v `urlPolicy` nejvýše
   1024 bajtů. Hostitelská instance s vyšší hodnotou se přes kontrakt
   nepřenese, i když ji vlastní render aplikace zvládne.
+- **`urlPolicy` je seznam schémat, ne volný regex.** Klientský vzor se nikdy
+  nespouští; přijímá se jen tvar `~schéma:|schéma:~A` a schémata z registru
+  `url-schemes.json` (odkazy `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`,
+  `sms`, `geo`; obrázky `http`, `https`). `null` i prázdný vzor znamenají
+  žádné schéma (obráceně než v Texy), takže instance bez nastaveného vzoru
+  v náhledu schémata nepustí — nastavte si na instanci vzor seznamu schémat.
+  Serverový strop nově nese sekci `"urlPolicy": {"linkSchemes": [...],
+  "imageSchemes": [...]}` a klientský seznam se s ní protíná; chybí-li
+  sekce, platí dodávaná výchozí schémata (odkazy `http`, `https`, `ftp`,
+  `mailto`; obrázky `http`, `https`). Rozšíření nad strop vyžaduje úpravu
+  `texyla-security.json` na serveru.
 
 ## PHP strana aplikace
 

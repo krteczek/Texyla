@@ -26,6 +26,10 @@ final class ServerCap
      * is not filled in from the cap (the safe default state from apply()
      * applies). The exception is config: server values are always enforced,
      * even if the client omitted the config block or sent it invalid.
+     * urlPolicy is intersected with the server's scheme lists; when the
+     * cap has no urlPolicy section, the shipped default schemes apply
+     * ({@see UrlPolicyRules::DEFAULT_LINK_SCHEMES}), so a public endpoint
+     * is covered even without its own cap file section.
      *
      * @param array<string, mixed> $requested
      * @param array<string, mixed> $server
@@ -47,7 +51,7 @@ final class ServerCap
             'warning' => [],
         ];
 
-        $knownOptions = ['allowedSyntax', 'config', 'htmlPolicy'];
+        $knownOptions = ['allowedSyntax', 'config', 'htmlPolicy', 'urlPolicy'];
 
         foreach ($server as $key => $_value) {
             if (!in_array($key, $knownOptions, true)) {
@@ -83,10 +87,171 @@ final class ServerCap
             );
         }
 
+        $result = self::constrainUrlPolicy(
+            $result,
+            $server['urlPolicy'] ?? null,
+            $messages,
+        );
+
         return [
             'config' => $result,
             'messages' => $messages,
         ];
+    }
+
+    /**
+     * Intersects the client's URL schemes with the server's scheme lists.
+     *
+     * The client may narrow freely and broaden only up to the server cap;
+     * broadening past it requires editing texyla-security.json on the
+     * server. A missing section (or a missing list within it) means the
+     * shipped default schemes. The registry is the absolute ceiling: a
+     * server list naming a scheme outside it is an invalid cap, a hard
+     * error like any other invalid cap value.
+     *
+     * @param array<string, mixed> $requested
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     *
+     * @return array<string, mixed>
+     */
+    private static function constrainUrlPolicy(
+        array $requested,
+        mixed $server,
+        array &$messages,
+    ): array {
+        $defaults = [
+            'linkSchemes' => UrlPolicyRules::DEFAULT_LINK_SCHEMES,
+            'imageSchemes' => UrlPolicyRules::DEFAULT_IMAGE_SCHEMES,
+        ];
+
+        // Server values are always validated, even if the client did not
+        // send urlPolicy: an invalid cap is a deployment error.
+        $allowed = $defaults;
+
+        if ($server !== null) {
+            $server = self::mapToArray($server);
+
+            if ($server === null) {
+                throw new \InvalidArgumentException(
+                    'Server config "urlPolicy" must be an object.',
+                );
+            }
+
+            foreach ($server as $key => $value) {
+                if (!array_key_exists($key, $defaults)) {
+                    throw new \InvalidArgumentException(
+                        sprintf(
+                            'Unknown server config option "urlPolicy.%s".',
+                            $key,
+                        ),
+                    );
+                }
+
+                $kind = $key === 'linkSchemes' ? 'link' : 'image';
+                $allowed[$key] = self::serverSchemes($value, $key, $kind);
+            }
+        }
+
+        $current = self::mapToArray($requested['urlPolicy'] ?? null);
+
+        if ($current === null) {
+            // Absent or invalid shape: apply()'s safe default (no scheme)
+            // or its error applies; nothing to intersect.
+            return $requested;
+        }
+
+        $restricted = false;
+
+        foreach (['linkPattern' => 'linkSchemes', 'imagePattern' => 'imageSchemes'] as $option => $listKey) {
+            if (!array_key_exists($option, $current)) {
+                continue;
+            }
+
+            $clientValue = $current[$option];
+
+            if ($clientValue !== null && !is_string($clientValue)) {
+                continue;
+            }
+
+            $kind = $option === 'linkPattern' ? 'link' : 'image';
+            $schemes = UrlPolicyRules::parsePattern($clientValue, $kind);
+
+            if ($schemes === null) {
+                // Invalid shape or scheme outside the registry: apply()
+                // reports it and keeps the safe default.
+                continue;
+            }
+
+            $effective = array_values(
+                array_intersect($schemes, $allowed[$listKey]),
+            );
+
+            if ($effective !== $schemes) {
+                $restricted = true;
+
+                ConfigMessages::addWarning(
+                    $messages,
+                    'SERVER_RESTRICTED_URL_POLICY',
+                    sprintf(
+                        'urlPolicy.%s was restricted by the server configuration.',
+                        $option,
+                    ),
+                    ['option' => $option],
+                );
+            }
+
+            $current[$option] = UrlPolicyRules::buildPattern($effective, $kind);
+        }
+
+        // Written back only on an actual restriction, like htmlPolicy:
+        // an untouched client block keeps its exact shape (null stays
+        // null, meaning no scheme allowed).
+        if ($restricted) {
+            $requested['urlPolicy'] = $current;
+        }
+
+        return $requested;
+    }
+
+    /**
+     * @param 'link'|'image' $kind
+     *
+     * @return list<string>
+     */
+    private static function serverSchemes(
+        mixed $value,
+        string $key,
+        string $kind,
+    ): array {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new \InvalidArgumentException(
+                sprintf(
+                    'Server config "urlPolicy.%s" must be a list of strings.',
+                    $key,
+                ),
+            );
+        }
+
+        $registry = ConfigLoader::loadUrlSchemes()[$kind];
+        $result = [];
+
+        foreach ($value as $scheme) {
+            if (!is_string($scheme) || !in_array($scheme, $registry, true)) {
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        'Server config "urlPolicy.%s" contains a scheme outside the url-schemes registry.',
+                        $key,
+                    ),
+                );
+            }
+
+            $result[] = $scheme;
+        }
+
+        return $result;
     }
 
     /**

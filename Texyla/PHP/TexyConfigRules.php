@@ -33,9 +33,11 @@ final class TexyConfigRules
     public const MAX_SAFE_INTEGER = 9007199254740991;
 
     /**
-     * The longest allowed URL policy pattern (in bytes). The pattern runs
-     * on the server for every URL, so it has a length limit; the size of
-     * other items is limited only by the request body ceiling.
+     * The longest allowed URL policy pattern (in bytes). The pattern is
+     * never executed — it is parsed into a set of schemes
+     * ({@see UrlPolicyRules}) — but it keeps a length limit as structural
+     * protection of the endpoint; the size of other items is limited only
+     * by the request body ceiling.
      */
     public const MAX_URL_PATTERN_LENGTH = 1024;
 

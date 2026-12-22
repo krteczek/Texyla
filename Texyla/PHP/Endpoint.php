@@ -141,10 +141,11 @@ final class Endpoint
 
         $texy = new Texy();
 
-        // Explicit: if the cap is null, there is no cap.
-        // If it is [], there is also no cap.
-        // If it is an array, it is used.
-        if ($serverConfig !== null && $serverConfig !== []) {
+        // The cap is always applied. An empty cap [] means no cap for
+        // allowedSyntax/config/htmlPolicy, but urlPolicy still gets the
+        // shipped default schemes: a missing urlPolicy section must not
+        // leave a public endpoint without a scheme ceiling.
+        if ($serverConfig !== null) {
             $constrained = Config::constrain($texyConfig, $serverConfig);
             $texyConfig = $constrained['config'];
             $messages = $constrained['messages'];

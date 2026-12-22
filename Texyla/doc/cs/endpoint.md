@@ -9,7 +9,7 @@ HTTP endpoint pro AJAX náhled.
 Všechny parametry jsou nepovinné (výchozí hodnoty čtou vstup PHP a odpověď posílají přímo). Čtvrtý parametr, `serverConfig`, je **serverový strop** ve stejném tvaru, jako má konfigurace instance:
 
 - `null` (výchozí) — použije se strop z `texyla-security.json` (hledá se v adresáři z `TEXYLA_CONFIG_DIR`, jinak v balíčku),
-- `[]` — žádný strop, platí přesně to, co pošle klient,
+- `[]` — žádný strop (kromě `urlPolicy`, kde dál platí dodávaná výchozí schémata), jinak platí přesně to, co pošle klient,
 - pole — vlastní strop pro tento endpoint.
 
 Pátý parametr, `emoticons`, je **mapa emotikonů** (`array<string, string>`, například `[':-)' => '🙂']`) a chová se symetricky ke stropu:
@@ -22,7 +22,7 @@ Mapa emotikonů není součástí přenosu konfigurace: klient ji neposílá a n
 
 ```php
 (new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
-(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
+(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu (urlPolicy: dodávaná výchozí schémata)
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop
 (new Texyla\Endpoint(emoticons: []))->handle();            // žádní smajlíci
 (new Texyla\Endpoint(emoticons: $vlastniMapa))->handle();  // vlastní mapa emotikonů
@@ -30,7 +30,7 @@ Mapa emotikonů není součástí přenosu konfigurace: klient ji neposílá a n
 
 Tyto úryvky samy o sobě kompletní endpoint netvoří: předpokládají načtený Composer autoload a pro `handle()` definované povinné konstanty (viz níže).
 
-Strop může konfiguraci jen zúžit; co omezí, ohlásí jako varování. Strop smí obsahovat jen `allowedSyntax`, `config` (z něj jen původních osm klíčů) a `htmlPolicy`; nové bloky `urlPolicy` a `htmlOutput` ani nové klíče `config` vynutit nemůže a klíč `emoticons` v něm není přípustný – strop se mapy emotikonů netýká (viz [Konfigurace](configuration.md)). Podrobnosti viz [Bezpečnost](security.md).
+Strop může konfiguraci jen zúžit; co omezí, ohlásí jako varování. Strop smí obsahovat jen `allowedSyntax`, `config` (z něj jen původních osm klíčů), `htmlPolicy` a `urlPolicy` (seznamy schémat `linkSchemes`/`imageSchemes`, chybějící sekce = dodávaná výchozí schémata); blok `htmlOutput` ani nové klíče `config` vynutit nemůže a klíč `emoticons` v něm není přípustný – strop se mapy emotikonů netýká (viz [Konfigurace](configuration.md)). Podrobnosti viz [Bezpečnost](security.md).
 
 ### `handle(): void`
 
@@ -80,7 +80,7 @@ Veřejná metoda pro server-side render se stejnou konfigurací, jakou použív�
 Třetí parametr určuje strop pouze pro toto volání:
 
 - `null` (výchozí) — použije se strop endpointu z konstruktoru; je-li i ten `null`, načte se strop z `texyla-security.json`,
-- `[]` — pro toto volání žádný strop, i když konstruktor nebo soubor nějaký strop určuje; prázdné pole tedy neznamená „strop, který nic nepovoluje“, ale strop vypíná,
+- `[]` — pro toto volání žádný strop, i když konstruktor nebo soubor nějaký strop určuje (kromě `urlPolicy`, kde dál platí dodávaná výchozí schémata); prázdné pole tedy neznamená „strop, který nic nepovoluje“, ale strop vypíná,
 - neprázdné pole — pro toto volání se použije tento strop místo stropu z konstruktoru či souboru.
 
 Čtvrtý parametr určuje mapu emotikonů pouze pro toto volání, symetricky ke stropu:
@@ -91,7 +91,7 @@ Třetí parametr určuje strop pouze pro toto volání:
 
 ```php
 $html = (new Texyla\Endpoint())->render($text, $texyConfig);
-$html = (new Texyla\Endpoint())->render($text, $texyConfig, []); // bez stropu
+$html = (new Texyla\Endpoint())->render($text, $texyConfig, []); // bez stropu (urlPolicy: dodávaná výchozí schémata)
 $html = (new Texyla\Endpoint())->render($text, $texyConfig, null, []); // žádní smajlíci jen pro toto volání
 ```
 

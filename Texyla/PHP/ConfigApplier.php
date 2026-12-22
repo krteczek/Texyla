@@ -50,6 +50,11 @@ final class ConfigApplier
         $texy->htmlPolicy->allowedTags = false;
         $texy->htmlPolicy->allowedClasses = false;
         $texy->htmlPolicy->allowedStyles = false;
+        // No scheme allowed until the client names some: in the contract
+        // a missing, null or empty pattern means "all schemes forbidden"
+        // (the opposite of Texy, where null means no restriction).
+        $texy->urlPolicy->linkPattern = UrlPolicyRules::NO_SCHEME_PATTERN;
+        $texy->urlPolicy->imagePattern = UrlPolicyRules::NO_SCHEME_PATTERN;
 
         $knownOptions = [
             'allowedSyntax',
@@ -503,6 +508,12 @@ final class ConfigApplier
      * Applies the URL policy to the shared `$texy->urlPolicy` instance
      * (the same instance that `htmlPolicy` and the renderer also hold).
      *
+     * The client pattern is never executed: it is parsed into a set of
+     * schemes ({@see UrlPolicyRules}) and the pattern Texy runs is built
+     * here from that set. A pattern of any other shape, or naming a
+     * scheme outside the registry, is a structural error and leaves the
+     * safe default (no scheme allowed) in place.
+     *
      * @param mixed $value
      * @param array{
      *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
@@ -563,36 +574,25 @@ final class ConfigApplier
                 continue;
             }
 
-            if (is_string($optionValue) && !self::isCompilablePattern($optionValue)) {
+            $kind = $key === 'linkPattern' ? 'link' : 'image';
+            $schemes = UrlPolicyRules::parsePattern($optionValue, $kind);
+
+            if ($schemes === null) {
                 ConfigMessages::addError(
                     $messages,
                     'INVALID_URL_POLICY_VALUE',
-                    sprintf('urlPolicy.%s must be a valid regular expression.', $key),
+                    sprintf(
+                        'urlPolicy.%s must be a scheme list pattern (~scheme:|scheme:~A) naming only schemes from the url-schemes registry.',
+                        $key,
+                    ),
                     ['reason' => 'pattern', 'option' => $key],
                 );
 
                 continue;
             }
 
-            $texy->urlPolicy->$key = $optionValue;
+            $texy->urlPolicy->$key = UrlPolicyRules::buildPattern($schemes, $kind);
         }
-    }
-
-    /**
-     * Verifies that the pattern compiles the same way Texy runs it
-     * (Regexp adds the `u` modifier).
-     */
-    private static function isCompilablePattern(string $pattern): bool
-    {
-        set_error_handler(static fn (): bool => true);
-
-        try {
-            $result = preg_match($pattern . 'u', '');
-        } finally {
-            restore_error_handler();
-        }
-
-        return $result !== false;
     }
 
     /**

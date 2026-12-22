@@ -24,6 +24,13 @@ final class ConfigLoader
     private static ?array $validSyntaxKeysCache = null;
 
     /**
+     * Cache for loadUrlSchemes().
+     *
+     * @var array{link: list<string>, image: list<string>}|null
+     */
+    private static ?array $urlSchemesCache = null;
+
+    /**
      * Cache of loaded security configurations, keyed by path.
      *
      * @var array<string, array<string, mixed>>
@@ -104,6 +111,77 @@ final class ConfigLoader
         }
 
         self::$validSyntaxKeysCache = $result;
+
+        return $result;
+    }
+
+    /**
+     * Loads the registry of URL schemes a client pattern may name.
+     *
+     * Source: Texyla/config/url-schemes.json — the single source of truth
+     * for PHP and JS/TS, and the absolute ceiling: a scheme outside the
+     * registry never passes, whatever the server cap or the client says.
+     *
+     * @return array{link: list<string>, image: list<string>}
+     *
+     * @throws \RuntimeException on a loading error or invalid structure
+     */
+    public static function loadUrlSchemes(): array
+    {
+        if (self::$urlSchemesCache !== null) {
+            return self::$urlSchemesCache;
+        }
+
+        $path = __DIR__ . '/../config/url-schemes.json';
+        $raw = @file_get_contents($path);
+
+        if ($raw === false) {
+            throw new \RuntimeException(
+                sprintf('Nelze načíst registr schémat URL: %s', $path),
+            );
+        }
+
+        try {
+            $data = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \RuntimeException(
+                sprintf('Neplatný JSON v registru schémat URL: %s', $e->getMessage()),
+                0,
+                $e,
+            );
+        }
+
+        if (!$data instanceof \stdClass) {
+            throw new \RuntimeException('Registr schémat URL musí být objekt.');
+        }
+
+        $result = [];
+
+        foreach (['link', 'image'] as $kind) {
+            $schemes = $data->$kind ?? null;
+
+            if (!is_array($schemes) || !array_is_list($schemes)) {
+                throw new \RuntimeException(
+                    sprintf('Registr schémat URL: "%s" musí být seznam řetězců.', $kind),
+                );
+            }
+
+            $list = [];
+
+            foreach ($schemes as $scheme) {
+                if (!is_string($scheme) || $scheme === '') {
+                    throw new \RuntimeException(
+                        sprintf('Registr schémat URL: "%s" musí být seznam řetězců.', $kind),
+                    );
+                }
+
+                $list[] = $scheme;
+            }
+
+            $result[$kind] = $list;
+        }
+
+        self::$urlSchemesCache = $result;
 
         return $result;
     }

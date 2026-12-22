@@ -85,7 +85,12 @@ export interface TexylaHtmlPolicy {
   allowedStyles: boolean | string[];
 }
 
-/** The `urlPolicy` block from PHP `Config::extract()`. Null = no scheme restriction. */
+/**
+ * The `urlPolicy` block from PHP `Config::extract()`. A pattern is a
+ * scheme list (`~scheme:|scheme:~A`) naming only schemes from the
+ * url-schemes registry; it is never executed. Null or empty = no scheme
+ * allowed (relative URLs still pass).
+ */
 export interface TexylaUrlPolicy {
   linkPattern: string | null;
   imagePattern: string | null;

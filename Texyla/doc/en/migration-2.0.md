@@ -43,14 +43,27 @@ constraint move to 2.0.
 - **Invalid server configuration is a deployment error.** An existing but
   invalid `texyla-security.json` (likewise `texyla-emoticons.json`) is no
   longer silently ignored — the endpoint returns HTTP 500. The same applies
-  to keys that are not allowed in the server cap, such as `urlPolicy`,
-  `htmlOutput`, or `emoticons`.
+  to keys that are not allowed in the server cap, such as `htmlOutput` or
+  `emoticons`, and to a scheme outside the `url-schemes.json` registry in
+  the cap's `urlPolicy` section.
 - **Structural limits of the transferred configuration.** Values that would
   fail during rendering or allocate huge amounts of memory are rejected by
   the preview: `baseIndent` at most 100, `hyphenationWordLimit` at most
   65535, and a `urlPolicy` pattern at most 1024 bytes. A host instance with
   a higher value does not transfer through the contract, even if the
   application's own rendering handles it.
+- **`urlPolicy` is a scheme list, not a free regex.** The client pattern is
+  never executed; only the shape `~scheme:|scheme:~A` and schemes from the
+  `url-schemes.json` registry are accepted (links `http`, `https`, `ftp`,
+  `ftps`, `mailto`, `tel`, `sms`, `geo`; images `http`, `https`). `null`
+  and the empty pattern mean no scheme (the opposite of Texy), so an
+  instance without a pattern set lets no schemes through in the preview —
+  set a scheme-list pattern on the instance. The server cap now carries a
+  `"urlPolicy": {"linkSchemes": [...], "imageSchemes": [...]}` section and
+  the client's list is intersected with it; when the section is missing,
+  the shipped default schemes apply (links `http`, `https`, `ftp`,
+  `mailto`; images `http`, `https`). Broadening past the cap requires
+  editing `texyla-security.json` on the server.
 
 ## The application's PHP side
 

@@ -58,6 +58,10 @@ return [
             'headingTop' => 1,
             'mergeLines' => true,
         ],
+        'urlPolicy' => [
+            'linkPattern' => '~https?:|ftp:|mailto:~A',
+            'imagePattern' => '~https?:~A',
+        ],
         'htmlPolicy' => [
             'allowedTags' => [
                 'strong' => [],
@@ -97,6 +101,10 @@ return [
             'headingTop' => 2,
             'mergeLines' => true,
         ],
+        'urlPolicy' => [
+            'linkPattern' => '~https?:|ftp:|mailto:~A',
+            'imagePattern' => '~https?:~A',
+        ],
         'htmlPolicy' => [
             'allowedTags' => [
                 'strong' => [],
@@ -120,6 +128,10 @@ return [
             // Example: lite starts at H3, the buttons offer H3–H6.
             'headingTop' => 3,
             'mergeLines' => true,
+        ],
+        'urlPolicy' => [
+            'linkPattern' => '~https?:|ftp:|mailto:~A',
+            'imagePattern' => '~https?:~A',
         ],
         'htmlPolicy' => [
             'allowedTags' => [

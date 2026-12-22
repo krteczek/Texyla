@@ -180,8 +180,10 @@ final class ConfigTransferTest extends TestCase
         self::assertSame($original->htmlPolicy->allowedClasses, $restored->htmlPolicy->allowedClasses);
         self::assertSame($original->htmlPolicy->allowedStyles, $restored->htmlPolicy->allowedStyles);
 
-        self::assertSame($original->urlPolicy->linkPattern, $restored->urlPolicy->linkPattern);
-        self::assertSame($original->urlPolicy->imagePattern, $restored->urlPolicy->imagePattern);
+        // The client pattern is parsed into schemes and rebuilt
+        // deterministically; the shorthand https?: expands.
+        self::assertSame('~http:|https:|mailto:|tel:~A', $restored->urlPolicy->linkPattern);
+        self::assertSame('~http:|https:~A', $restored->urlPolicy->imagePattern);
         // Shared instance: htmlPolicy must see the same policy.
         self::assertSame($restored->urlPolicy, $restored->htmlPolicy->urlPolicy);
 
@@ -228,8 +230,10 @@ final class ConfigTransferTest extends TestCase
         self::assertSame([], $messages['error']);
         self::assertFalse($restored->config->typography);
         self::assertSame('', $restored->config->headingIdPrefix);
-        self::assertNull($restored->urlPolicy->linkPattern);
-        self::assertNull($restored->urlPolicy->imagePattern);
+        // Null in the contract means "no scheme allowed" (the opposite
+        // of Texy), applied as a never-matching pattern.
+        self::assertSame('~(?!)~A', $restored->urlPolicy->linkPattern);
+        self::assertSame('~(?!)~A', $restored->urlPolicy->imagePattern);
         self::assertFalse($restored->htmlOutput->indent);
         self::assertSame([], $restored->htmlOutput->preserveSpaces);
         self::assertSame('', $restored->htmlOutput->emoticonClass);
@@ -378,8 +382,15 @@ final class ConfigTransferTest extends TestCase
         $config = $this->transferredConfig($original);
         // The emoticon map is not transferred; the endpoint gets it from the server
         // (here by injecting the same map the original has).
+        // The server cap must allow tel for the corpus link; without a
+        // urlPolicy section the shipped defaults would cut it.
         $endpoint = new Endpoint(
-            serverConfig: [],
+            serverConfig: [
+                'urlPolicy' => [
+                    'linkSchemes' => ['http', 'https', 'mailto', 'tel'],
+                    'imageSchemes' => ['http', 'https'],
+                ],
+            ],
             emoticons: $original->config->emoticons,
         );
 
@@ -417,7 +428,7 @@ final class ConfigTransferTest extends TestCase
         foreach ($corpus as $text) {
             self::assertSame(
                 $original->toHtml($text),
-                $endpoint->render($text, $config, []),
+                $endpoint->render($text, $config),
                 'Text: ' . $text,
             );
         }
@@ -431,13 +442,15 @@ final class ConfigTransferTest extends TestCase
 
         $second = new Texy();
         $second->config->headingTop = 3;
-        $second->urlPolicy->linkPattern = null;
+        $second->urlPolicy->linkPattern = '~tel:~A';
 
-        $endpoint = new Endpoint(serverConfig: []);
+        $endpoint = new Endpoint(serverConfig: [
+            'urlPolicy' => ['linkSchemes' => ['http', 'https', 'tel']],
+        ]);
         $text = "Nadpis\n======\n\n\"odkaz\":tel:123";
 
-        $firstHtml = $endpoint->render($text, $this->transferredConfig($first), []);
-        $secondHtml = $endpoint->render($text, $this->transferredConfig($second), []);
+        $firstHtml = $endpoint->render($text, $this->transferredConfig($first));
+        $secondHtml = $endpoint->render($text, $this->transferredConfig($second));
 
         self::assertStringContainsString('<h1', $firstHtml);
         self::assertStringContainsString('<h3', $secondHtml);
@@ -455,8 +468,9 @@ final class ConfigTransferTest extends TestCase
         self::assertCount(2, $messages['error']);
         self::assertSame('INVALID_URL_POLICY_VALUE', $messages['error'][0]['code']);
         self::assertSame('pattern', $messages['error'][0]['params']['reason'] ?? null);
-        self::assertNull($texy->urlPolicy->linkPattern);
-        self::assertNull($texy->urlPolicy->imagePattern);
+        // The safe default stays: no scheme allowed.
+        self::assertSame('~(?!)~A', $texy->urlPolicy->linkPattern);
+        self::assertSame('~(?!)~A', $texy->urlPolicy->imagePattern);
     }
 
     public function testTooLongUrlPatternIsRejected(): void
@@ -468,7 +482,7 @@ final class ConfigTransferTest extends TestCase
 
         self::assertCount(1, $messages['error']);
         self::assertSame('pattern_length', $messages['error'][0]['params']['reason'] ?? null);
-        self::assertNull($texy->urlPolicy->linkPattern);
+        self::assertSame('~(?!)~A', $texy->urlPolicy->linkPattern);
     }
 
     public function testInvalidHtmlOutputValuesAreRejected(): void
@@ -532,8 +546,9 @@ final class ConfigTransferTest extends TestCase
         self::assertStringContainsString('text', $texy->toHtml('text'));
     }
 
-    public function testServerCapDoesNotAcceptNewFields(): void
+    public function testServerCapUrlPolicyRejectsPatternShape(): void
     {
+        // The cap carries scheme lists, not patterns.
         $this->expectException(\InvalidArgumentException::class);
         Config::constrain([], ['urlPolicy' => ['linkPattern' => '~https?:~A']]);
     }

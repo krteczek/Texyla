@@ -42,7 +42,7 @@ define('TEXYLA_LOG_ERRORS', false);
 
 Konfiguraci instance posílá klient, protože endpoint nezná kontext hostitelské aplikace. Konfiguraci určuje aplikace přes svou instanci Texy a přenáší se přes textareu; klient ji ale může pozměnit, takže server musí mít možnost určit, co je na něm přípustné. K tomu slouží **serverový strop**: pole ve tvaru části konfigurace instance. Konfigurace aplikace a strop jsou oddělené věci – první říká, jak má náhled vypadat, druhý, co je na serveru přípustné (viz [Konfigurace](configuration.md)).
 
-Strop se kompletním přenosem konfigurace **nerozšiřuje**: smí obsahovat jen `allowedSyntax`, `config` a `htmlPolicy`, a z `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ani bloky `urlPolicy` a `htmlOutput` ve stropu nejsou přípustné – jejich přítomnost je neplatný strop (HTTP 500) – a strop je nijak neomezuje. Nepřípustný je ve stropu i klíč `emoticons`: mapa emotikonů není přenášený klíč `config`, strop se jí nijak netýká a má vlastní serverový soubor `texyla-emoticons.json` (viz „Emotikony“ níže), takže ji klient nemůže ovlivnit vůbec. Nová pole nejsou bezpečnostní hranice a neexistuje pro ně vynucovací mechanismus; slouží věrnosti náhledu. Bezpečnostní hranicí zůstává strop nad syntaxí, původní částí `config` a HTML politikou.
+Strop smí obsahovat jen `allowedSyntax`, `config`, `htmlPolicy` a `urlPolicy`, a z `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ani blok `htmlOutput` ve stropu nejsou přípustné – jejich přítomnost je neplatný strop (HTTP 500) – a strop je nijak neomezuje. Nepřípustný je ve stropu i klíč `emoticons`: mapa emotikonů není přenášený klíč `config`, strop se jí nijak netýká a má vlastní serverový soubor `texyla-emoticons.json` (viz „Emotikony“ níže), takže ji klient nemůže ovlivnit vůbec. Sekce `urlPolicy` ve stropu nese seznamy schémat (`linkSchemes`/`imageSchemes`), ne vzory; chybí-li, platí dodávaná výchozí schémata (odkazy `http`, `https`, `ftp`, `mailto`; obrázky `http`, `https`). Bezpečnostní hranicí je strop nad syntaxí, původní částí `config`, HTML politikou a schématy URL.
 
 Strop načítá `Texyla\Config::loadServerConfig(?string $configDir = null)`. Není to kaskáda, která by zkoušela všechny zdroje: použije se **jeden** adresář aplikace — buď `$configDir` předaný jako argument, nebo, jen když je argument `null`, adresář z konstanty `TEXYLA_CONFIG_DIR`. Prázdný řetězec `''` jako `$configDir` konstantu potlačí a žádný adresář aplikace se nepoužije. `Endpoint` argument nepředává, takže pro `new Endpoint()` rozhoduje konstanta.
 
@@ -95,8 +95,8 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop. Povolené jsou b�
 - Strop může jen **zúžit**, nikdy rozšířit (průnik, ne sloučení).
 - Co strop nezmíní, zůstává na klientovi.
 - Klíč `allowedSyntax` nebo `htmlPolicy`, který klient vůbec neposlal, se stropem nedoplňuje; stejně tak se nedoplňují chybějící podklíče `htmlPolicy`.
-- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně. Platí jen pro osm klíčů stropu; ostatní klíče `config` a bloky `urlPolicy`/`htmlOutput` zůstávají na klientovi a validují se jen strukturálně. Mapa emotikonů na klientovi není vůbec – bere se ze serverového souboru (viz „Emotikony“ níže).
-- Omezení se hlásí varováním, ale ne každé: `SERVER_RESTRICTED_SYNTAX` vznikne za každou odebranou syntaxi a `SERVER_RESTRICTED_HTML_POLICY` za každý skutečně zúžený podklíč, zatímco `SERVER_FORCED_CONFIG` jen tehdy, když klient klíč poslal a jeho hodnota se lišila. Vynechaný blok nebo klíč se vynutí tiše, bez varování.
+- U `config` serverová hodnota přebíjí klientskou a vynucuje se vždy, i když klient blok `config` vynechal nebo poslal neplatně. Platí jen pro osm klíčů stropu; ostatní klíče `config` a blok `htmlOutput` zůstávají na klientovi a validují se jen strukturálně. Schémata `urlPolicy` se protínají se seznamy stropu (chybějící sekce = dodávaná výchozí schémata). Mapa emotikonů na klientovi není vůbec – bere se ze serverového souboru (viz „Emotikony“ níže).
+- Omezení se hlásí varováním, ale ne každé: `SERVER_RESTRICTED_SYNTAX` vznikne za každou odebranou syntaxi a `SERVER_RESTRICTED_HTML_POLICY` za každý skutečně zúžený podklíč a `SERVER_RESTRICTED_URL_POLICY` za každý vzor, ze kterého strop odebral schéma, zatímco `SERVER_FORCED_CONFIG` jen tehdy, když klient klíč poslal a jeho hodnota se lišila. Vynechaný blok nebo klíč se vynutí tiše, bez varování.
 - Neplatný strop je chyba nasazení: `InvalidArgumentException` → HTTP 500.
 
 **Konstruktor má přednost před souborem:**
@@ -104,14 +104,14 @@ Soubor dodávaný s Texylou obsahuje rozumný výchozí strop. Povolené jsou b�
 ```php
 // HTTP endpoint (texyla-endpoint.php)
 (new Texyla\Endpoint())->handle();                        // strop z texyla-security.json
-(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu
+(new Texyla\Endpoint(serverConfig: []))->handle();        // bez stropu (urlPolicy: dodávaná výchozí schémata)
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // vlastní strop
 (new Texyla\Endpoint(emoticons: []))->handle();            // žádní smajlíci
 (new Texyla\Endpoint(emoticons: $vlastniMapa))->handle();  // vlastní mapa emotikonů
 
 // Programové volání (PHP aplikace)
 $html = (new Texyla\Endpoint())->render($text, $config);                        // strop z texyla-security.json
-$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // bez stropu
+$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // bez stropu (urlPolicy: dodávaná výchozí schémata)
 $html = (new Texyla\Endpoint(serverConfig: $jinyStrop))->render($text, $config); // vlastní strop
 $html = (new Texyla\Endpoint())->render($text, $config, null, []);                 // žádní smajlíci jen pro toto volání
 ```
@@ -173,7 +173,7 @@ Bezpečnost HTML výstupu zajišťuje **Texy** prostřednictvím `htmlPolicy`. T
 
 **Pozn.:** Pokud hostitel povolí `allowedTags: true`, povolí **všechny** HTML tagy (včetně `<script>`). To je **nebezpečné** — hostitel by měl explicitně uvést povolené tagy.
 
-Totéž platí pro `urlPolicy`: vzory schémat určuje konfigurace aplikace a strop je nemůže vynutit. Klient může endpointu poslat `linkPattern: null` (bez omezení) i tehdy, když aplikace v textaree poslala vzor přísný. `urlPolicy` proto není bezpečnostní hranice endpointu; tou je strop nad `allowedSyntax` a `htmlPolicy`. Vzor se validuje jen strukturálně (nejvýše 1024 bajtů, kompilovatelný), protože se spouští na serveru na každou URL.
+Pro `urlPolicy` platí totéž v přísnější podobě, protože Texyla může běžet i na veřejných místech: klientský vzor se nikdy nespouští. Endpoint ho zparsuje na množinu schémat (přijímá jen tvar `~schéma:|schéma:~A` a schémata ze sdíleného registru `url-schemes.json`), protne ji se seznamy schémat serverového stropu a vzor pro Texy si složí sám. Klient tak nemůže ani obejít omezení schémat (`linkPattern: null` v kontraktu znamená žádné schéma, ne bez omezení), ani endpoint zatížit katastrofickým regexem (ReDoS). Rozšířit povolená schémata nad strop jde jen úpravou `texyla-security.json` na serveru.
 
 ## Ochrana proti XSS
 

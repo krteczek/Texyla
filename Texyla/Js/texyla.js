@@ -1509,6 +1509,7 @@
       "message.SERVER_RESTRICTED_SYNTAX": "Syntaxe \u201E{syntax}\u201C nen\xED povolena konfigurac\xED serveru.",
       "message.SERVER_FORCED_CONFIG": "config.{option} byla p\u0159eps\xE1na konfigurac\xED serveru.",
       "message.SERVER_RESTRICTED_HTML_POLICY": "Server omezil HTML v\xFDstup (htmlPolicy.{option}); povolen\xE9 syntaxe Texy to nem\u011Bn\xED.",
+      "message.SERVER_RESTRICTED_URL_POLICY": "Server omezil povolen\xE1 sch\xE9mata URL (urlPolicy.{option}).",
       "message.unknown-syntax": "Syntaxe \u201E{syntax}\u201C je povolena v nastaven\xED Texy, ale Texyla ji nezn\xE1. Z bezpe\u010Dnostn\xEDch d\u016Fvod\u016F byla ignorov\xE1na.",
       "message.INVALID_REQUEST.empty_body": "T\u011Blo po\u017Eadavku je pr\xE1zdn\xE9.",
       "message.INVALID_REQUEST.not_object": "Po\u017Eadavek mus\xED b\xFDt objekt JSON.",
@@ -1524,7 +1525,7 @@
       "message.UNKNOWN_URL_POLICY_OPTION": "Nezn\xE1m\xE1 volba urlPolicy \u201E{option}\u201C byla ignorov\xE1na.",
       "message.INVALID_URL_POLICY_VALUE.nullable_string": "urlPolicy.{option} mus\xED b\xFDt \u0159et\u011Bzec nebo null.",
       "message.INVALID_URL_POLICY_VALUE.pattern_length": "urlPolicy.{option} sm\xED m\xEDt nejv\xFD\u0161e {max} bajt\u016F.",
-      "message.INVALID_URL_POLICY_VALUE.pattern": "urlPolicy.{option} mus\xED b\xFDt platn\xFD regul\xE1rn\xED v\xFDraz.",
+      "message.INVALID_URL_POLICY_VALUE.pattern": "urlPolicy.{option} mus\xED b\xFDt vzor seznamu sch\xE9mat (~sch\xE9ma:|sch\xE9ma:~A) jen se sch\xE9maty z registru url-schemes.",
       "message.INVALID_HTML_OUTPUT": "htmlOutput mus\xED b\xFDt objekt.",
       "message.UNKNOWN_HTML_OUTPUT_OPTION": "Nezn\xE1m\xE1 volba htmlOutput \u201E{option}\u201C byla ignorov\xE1na.",
       "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} mus\xED b\xFDt boolean.",
@@ -1730,6 +1731,7 @@
       "message.SERVER_RESTRICTED_SYNTAX": 'Syntax "{syntax}" is not allowed by the server configuration.',
       "message.SERVER_FORCED_CONFIG": "config.{option} was overridden by the server configuration.",
       "message.SERVER_RESTRICTED_HTML_POLICY": "The server restricted the HTML output (htmlPolicy.{option}); the allowed Texy syntaxes are unchanged.",
+      "message.SERVER_RESTRICTED_URL_POLICY": "The server restricted the allowed URL schemes (urlPolicy.{option}).",
       "message.unknown-syntax": 'Syntax "{syntax}" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.',
       "message.INVALID_REQUEST.empty_body": "The request body is empty.",
       "message.INVALID_REQUEST.not_object": "The request must be a JSON object.",
@@ -1745,7 +1747,7 @@
       "message.UNKNOWN_URL_POLICY_OPTION": 'Unknown urlPolicy option "{option}" was ignored.',
       "message.INVALID_URL_POLICY_VALUE.nullable_string": "urlPolicy.{option} must be a string or null.",
       "message.INVALID_URL_POLICY_VALUE.pattern_length": "urlPolicy.{option} must be at most {max} bytes.",
-      "message.INVALID_URL_POLICY_VALUE.pattern": "urlPolicy.{option} must be a valid regular expression.",
+      "message.INVALID_URL_POLICY_VALUE.pattern": "urlPolicy.{option} must be a scheme list pattern (~scheme:|scheme:~A) naming only schemes from the url-schemes registry.",
       "message.INVALID_HTML_OUTPUT": "htmlOutput must be an object.",
       "message.UNKNOWN_HTML_OUTPUT_OPTION": 'Unknown htmlOutput option "{option}" was ignored.',
       "message.INVALID_HTML_OUTPUT_VALUE.boolean": "htmlOutput.{option} must be a boolean.",
@@ -4491,6 +4493,92 @@ ${assetsVersion ?? ""}`;
     return result;
   }
 
+  // Texyla/config/url-schemes.json
+  var url_schemes_default = {
+    link: [
+      "http",
+      "https",
+      "ftp",
+      "ftps",
+      "mailto",
+      "tel",
+      "sms",
+      "geo"
+    ],
+    image: [
+      "http",
+      "https"
+    ]
+  };
+
+  // Texyla/Js/url-schemes.ts
+  var cached2 = null;
+  function getUrlSchemes() {
+    if (cached2 !== null) {
+      return cached2;
+    }
+    if (typeof url_schemes_default !== "object" || url_schemes_default === null || Array.isArray(url_schemes_default)) {
+      throw new Error("Texyla: url-schemes.json mus\xED b\xFDt objekt.");
+    }
+    const result = {};
+    for (const kind of ["link", "image"]) {
+      const schemes = url_schemes_default[kind];
+      if (!Array.isArray(schemes)) {
+        throw new Error(
+          `Texyla: url-schemes.json.${kind} mus\xED b\xFDt seznam \u0159et\u011Bzc\u016F.`
+        );
+      }
+      const list = [];
+      for (let i = 0; i < schemes.length; i++) {
+        const scheme = schemes[i];
+        if (typeof scheme !== "string" || scheme.length === 0) {
+          throw new Error(
+            `Texyla: url-schemes.json.${kind}[${i}] mus\xED b\xFDt \u0159et\u011Bzec.`
+          );
+        }
+        list.push(scheme);
+      }
+      result[kind] = list;
+    }
+    cached2 = result;
+    return result;
+  }
+  function parseUrlPatternSchemes(pattern, kind) {
+    if (pattern === null || pattern === "" || pattern === "~(?!)~A") {
+      return [];
+    }
+    if (!pattern.startsWith("~") || !pattern.endsWith("~A") || pattern.length < 5) {
+      return null;
+    }
+    const body = pattern.slice(1, -2);
+    const registry = getUrlSchemes()[kind];
+    const schemes = /* @__PURE__ */ new Set();
+    for (const alternative of body.split("|")) {
+      const parsed = parseAlternative(alternative);
+      if (parsed === null) {
+        return null;
+      }
+      for (const scheme of parsed) {
+        if (!registry.includes(scheme)) {
+          return null;
+        }
+        schemes.add(scheme);
+      }
+    }
+    return registry.filter((scheme) => schemes.has(scheme));
+  }
+  function parseAlternative(alternative) {
+    const shorthand = /^([a-z][a-z0-9+.-]*)([a-z])\?:$/.exec(alternative);
+    if (shorthand !== null) {
+      const base = shorthand[1];
+      return [base, base + shorthand[2]];
+    }
+    if (/^[a-z][a-z0-9+.-]*:$/.test(alternative)) {
+      return [alternative.slice(0, -1)];
+    }
+    return null;
+  }
+
   // Texyla/Js/config.ts
   function readConfigFromTextarea(textarea) {
     const raw = textarea.getAttribute("data-texyla-config");
@@ -4725,15 +4813,22 @@ ${assetsVersion ?? ""}`;
     }
     assertRequiredKeys(value, ["linkPattern", "imagePattern"], "urlPolicy");
     return {
-      linkPattern: parseNullableString(
-        value.linkPattern,
-        "urlPolicy.linkPattern"
-      ),
-      imagePattern: parseNullableString(
+      linkPattern: parseUrlPattern(value.linkPattern, "urlPolicy.linkPattern", "link"),
+      imagePattern: parseUrlPattern(
         value.imagePattern,
-        "urlPolicy.imagePattern"
+        "urlPolicy.imagePattern",
+        "image"
       )
     };
+  }
+  function parseUrlPattern(value, path, kind) {
+    const pattern = parseNullableString(value, path);
+    if (parseUrlPatternSchemes(pattern, kind) === null) {
+      throw new Error(
+        `Texyla: ${path} mus\xED b\xFDt vzor seznamu sch\xE9mat (~sch\xE9ma:|sch\xE9ma:~A) jen se sch\xE9maty z registru url-schemes.`
+      );
+    }
+    return pattern;
   }
   var TAG_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9-]*$/;
   function parseHtmlOutput(value) {

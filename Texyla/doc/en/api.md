@@ -93,7 +93,7 @@ Returns:
 
 ### `apply(Texy $texy, array $config): array`
 
-Applies the configuration to a Texy instance. **Default state: syntaxes and the HTML policy are disabled** (all of `allowedSyntax` is `false`, all of `htmlPolicy` is `false`) and only what is in `$config` is enabled. The `config`, `urlPolicy`, and `htmlOutput` blocks are not reset this way: keys missing from them keep the values from the passed Texy instance (with a reused instance, the values from the previous call). The `emoticons` map is not applied from the configuration at all – it is not a transferred key, and one sent by the client is ignored with a warning as an unknown key; the endpoint sets it from the server file (see `loadEmoticons()` below). Validation is structural only; an invalid `urlPolicy` pattern (longer than 1024 bytes or not compilable) is not applied and is reported as an error.
+Applies the configuration to a Texy instance. **Default state: syntaxes and the HTML policy are disabled** (all of `allowedSyntax` is `false`, all of `htmlPolicy` is `false`) and only what is in `$config` is enabled. The `config` and `htmlOutput` blocks are not reset this way: keys missing from them keep the values from the passed Texy instance (with a reused instance, the values from the previous call). `urlPolicy` is reset to “no scheme allowed”, and only schemes from a valid scheme-list pattern are enabled. The `emoticons` map is not applied from the configuration at all – it is not a transferred key, and one sent by the client is ignored with a warning as an unknown key; the endpoint sets it from the server file (see `loadEmoticons()` below). Validation is structural only; an invalid `urlPolicy` pattern (longer than 1024 bytes, a shape other than `~scheme:|scheme:~A`, or a scheme outside the `url-schemes.json` registry) is not applied, “no scheme” stays, and it is reported as an error. The client pattern is never executed.
 
 ```php
 $messages = Texyla\Config::apply($texy, $config);
@@ -116,7 +116,7 @@ $messages = Texyla\Config::apply($texy, $config);
 
 ### `constrain(array $requested, array $server): array`
 
-Intersects the client configuration with the server ceiling. The ceiling has the shape of part of the instance configuration – it may contain only `allowedSyntax`, `config`, and `htmlPolicy`, and from `config` only the original eight keys – and can only **narrow** it, never widen it. The `urlPolicy` and `htmlOutput` blocks and the new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`) are not admissible in the ceiling (an invalid ceiling, `InvalidArgumentException`) and the ceiling does not restrict them in any way; they are not a security boundary. The `emoticons` key is likewise not admissible in the ceiling – it is not a transferred `config` key and the ceiling does not concern the emoticon map at all (that has its own server file, see `loadEmoticons()` below). Its purpose is to let the host application determine what is permissible on its server without Texyla making that decision on its behalf.
+Intersects the client configuration with the server ceiling. The ceiling has the shape of part of the instance configuration – it may contain only `allowedSyntax`, `config`, `htmlPolicy`, and `urlPolicy`, and from `config` only the original eight keys – and can only **narrow** it, never widen it. The `htmlOutput` block and the new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`) are not admissible in the ceiling (an invalid ceiling, `InvalidArgumentException`) and the ceiling does not restrict them in any way. The `urlPolicy` section of the ceiling carries scheme lists `linkSchemes`/`imageSchemes`, not patterns; when it is missing, the shipped default schemes apply. The `emoticons` key is likewise not admissible in the ceiling – it is not a transferred `config` key and the ceiling does not concern the emoticon map at all (that has its own server file, see `loadEmoticons()` below). Its purpose is to let the host application determine what is permissible on its server without Texyla making that decision on its behalf.
 
 ```php
 $result = Texyla\Config::constrain($clientConfig, $serverConfig);
@@ -127,10 +127,11 @@ $result = Texyla\Config::constrain($clientConfig, $serverConfig);
 **Rules:**
 - `allowedSyntax` — intersection (the client may only have what the server allows). A key the client did not send at all is not added from the ceiling.
 - `config` — the server overrides the client, even if the client omitted the `config` block or sent it invalidly. An invalid shape of the client's `config` block is reported as an `INVALID_TEXY_CONFIG` error in `messages.error`. This applies only to the eight ceiling keys; the other `config` keys stay up to the client.
-- `urlPolicy` and `htmlOutput` — the ceiling does not touch them; they pass as the client sent them and are validated by `apply()`.
+- `urlPolicy` — intersection of the client pattern's schemes with the ceiling's lists (a missing section = the shipped default schemes); the pattern is rewritten to the deterministic shape built from the intersection. A client block that is missing or invalid is not filled in – `apply()` uses “no scheme”, or reports an error.
+- `htmlOutput` — the ceiling does not touch it; it passes as the client sent it and is validated by `apply()`.
 - `htmlPolicy` — intersection per key. A subkey the client did not send is neither added nor warned about.
 
-**Warnings:** Not every restriction is reported. A removed syntax produces a `SERVER_RESTRICTED_SYNTAX` warning and a changed `htmlPolicy` value a `SERVER_RESTRICTED_HTML_POLICY` warning. `SERVER_FORCED_CONFIG`, however, is only produced when the client sent that `config` key and its value differed from the server's; an omitted key or block is enforced silently.
+**Warnings:** Not every restriction is reported. A removed syntax produces a `SERVER_RESTRICTED_SYNTAX` warning, a changed `htmlPolicy` value a `SERVER_RESTRICTED_HTML_POLICY` warning, and a `urlPolicy` pattern the ceiling removed a scheme from a `SERVER_RESTRICTED_URL_POLICY` warning. `SERVER_FORCED_CONFIG`, however, is only produced when the client sent that `config` key and its value differed from the server's; an omitted key or block is enforced silently.
 
 An invalid ceiling throws `\InvalidArgumentException`.
 
@@ -226,7 +227,7 @@ The parameter types are from the `Texyla\Http` namespace.
 | `$serverConfig` | `?array` | Server ceiling (default `null` → loaded from `texyla-security.json`). |
 | `$emoticons` | `?array` | Emoticon map `array<string, string>` (default `null` → loaded from `texyla-emoticons.json`). |
 
-**Note:** `$serverConfig` and `$emoticons` both take precedence over their file and behave symmetrically. For `$serverConfig`, `[]` means "no ceiling"; for `$emoticons`, `[]` means "no emoticons".
+**Note:** `$serverConfig` and `$emoticons` both take precedence over their file and behave symmetrically. For `$serverConfig`, `[]` means "no ceiling" (except `urlPolicy`, where the shipped default schemes still apply); for `$emoticons`, `[]` means "no emoticons".
 
 ### `handle(): void`
 
@@ -249,7 +250,7 @@ Public method for **server-side rendering** with the same configuration the prev
 ```php
 // PHP application
 $html = (new Texyla\Endpoint())->render($text, $config);
-$html = (new Texyla\Endpoint())->render($text, $config, []);           // no ceiling
+$html = (new Texyla\Endpoint())->render($text, $config, []);           // no ceiling (urlPolicy: shipped default schemes)
 $html = (new Texyla\Endpoint())->render($text, $config, $otherCeiling); // custom ceiling for this call only
 ```
 
@@ -280,7 +281,7 @@ The former `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read since contract
 
 ## Server ceiling (optional)
 
-The instance configuration is sent by the client, because the endpoint does not know the host application's context. The server must still be able to determine what is permissible on it. That is what the **server ceiling** is for: an array in the shape of part of the instance configuration (only `allowedSyntax`, `config`, and `htmlPolicy`). The application configuration is decided by the application through its Texy instance and transferred through the textarea; the ceiling is separate from it and contains neither the new `urlPolicy`/`htmlOutput` blocks nor the new `config` keys (see [Configuration](configuration.md)).
+The instance configuration is sent by the client, because the endpoint does not know the host application's context. The server must still be able to determine what is permissible on it. That is what the **server ceiling** is for: an array in the shape of part of the instance configuration (only `allowedSyntax`, `config`, `htmlPolicy`, and `urlPolicy`). The application configuration is decided by the application through its Texy instance and transferred through the textarea; the ceiling is separate from it and contains neither the `htmlOutput` block nor the new `config` keys (see [Configuration](configuration.md)).
 
 The ceiling is loaded by `Texyla\Config::loadServerConfig(?string $configDir = null)`; the exact rules for file selection, the `{}` vs. `[]` shape, and exceptions are described in the `loadServerConfig()` section above. In short: the application directory is determined either by the argument or by the `TEXYLA_CONFIG_DIR` constant (not by both in sequence); if the file is missing there, the bundled one is used; if it exists and is broken, the endpoint returns HTTP 500 — the security policy must never silently change into a different one.
 
@@ -307,7 +308,7 @@ The file bundled with Texyla contains a sensible default ceiling: common formatt
 - The ceiling can only **narrow**, never widen (intersection, not merge).
 - Whatever the ceiling does not mention stays up to the client.
 - An `allowedSyntax` key or an `htmlPolicy` subkey the client did not send at all is neither added from the ceiling nor warned about.
-- For `config`, the server value overrides the client's and is always enforced, even if the client omitted the `config` block or sent it invalidly. The ceiling may enforce only the original eight `config` keys; `urlPolicy`, `htmlOutput`, the new `config` keys, and `emoticons` are invalid in the ceiling.
+- For `config`, the server value overrides the client's and is always enforced, even if the client omitted the `config` block or sent it invalidly. The ceiling may enforce only the original eight `config` keys; `htmlOutput`, the new `config` keys, and `emoticons` are invalid in the ceiling, and the `urlPolicy` section may carry only scheme lists from the registry.
 - Warnings are produced only for actually removed syntaxes and changed values; enforcing an omitted `config` key is silent (see the `constrain()` section for details).
 - An invalid ceiling is a deployment error: a structural file error is a `RuntimeException`, invalid values an `InvalidArgumentException` from `constrain()` — both mean HTTP 500 in the endpoint.
 
@@ -316,16 +317,16 @@ The file bundled with Texyla contains a sensible default ceiling: common formatt
 ```php
 // HTTP endpoint (texyla-endpoint.php)
 (new Texyla\Endpoint())->handle();                           // ceiling from texyla-security.json
-(new Texyla\Endpoint(serverConfig: []))->handle();           // no ceiling
+(new Texyla\Endpoint(serverConfig: []))->handle();           // no ceiling (urlPolicy: shipped default schemes)
 (new Texyla\Endpoint(serverConfig: $otherCeiling))->handle(); // custom ceiling
 (new Texyla\Endpoint(emoticons: []))->handle();              // no emoticons
 (new Texyla\Endpoint(emoticons: [':-)' => '🙂']))->handle();  // custom emoticon map
 
 // Programmatic call (PHP application)
 $html = (new Texyla\Endpoint())->render($text, $config);                           // ceiling from texyla-security.json
-$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);           // no ceiling
+$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);           // no ceiling (urlPolicy: shipped default schemes)
 $html = (new Texyla\Endpoint(serverConfig: $otherCeiling))->render($text, $config); // custom ceiling
-$html = (new Texyla\Endpoint())->render($text, $config, []);                       // no ceiling for this call only
+$html = (new Texyla\Endpoint())->render($text, $config, []);                       // no ceiling for this call only (urlPolicy: shipped default schemes)
 ```
 
 **Note:** `handle()` is for HTTP, `render()` for programmatic calls.

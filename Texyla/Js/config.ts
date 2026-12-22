@@ -9,6 +9,7 @@ import type {
   TexylaWarning,
 } from './types.js';
 import { getValidSyntaxKeys } from './syntax-registry.js';
+import { parseUrlPatternSchemes } from './url-schemes.js';
 
 /**
  * Loads and validates the configuration from the data-texyla-config attribute.
@@ -328,8 +329,11 @@ function parseLocales(
 }
 
 /**
- * Validates the urlPolicy block. Patterns are not compiled here – that is the job of
- * the server, which runs them.
+ * Validates the urlPolicy block. A pattern is never executed, here or on
+ * the server: it must be a scheme list (`~scheme:|scheme:~A`) naming
+ * only schemes from the shared url-schemes registry, mirroring the PHP
+ * validation. The server cap is enforced by PHP only; JS does not know it.
+ * `null` and the empty pattern mean "no scheme allowed".
  */
 function parseUrlPolicy(value: unknown): TexylaUrlPolicy {
   if (!isObject(value)) {
@@ -339,15 +343,29 @@ function parseUrlPolicy(value: unknown): TexylaUrlPolicy {
   assertRequiredKeys(value, ['linkPattern', 'imagePattern'], 'urlPolicy');
 
   return {
-    linkPattern: parseNullableString(
-      value.linkPattern,
-      'urlPolicy.linkPattern',
-    ),
-    imagePattern: parseNullableString(
+    linkPattern: parseUrlPattern(value.linkPattern, 'urlPolicy.linkPattern', 'link'),
+    imagePattern: parseUrlPattern(
       value.imagePattern,
       'urlPolicy.imagePattern',
+      'image',
     ),
   };
+}
+
+function parseUrlPattern(
+  value: unknown,
+  path: string,
+  kind: 'link' | 'image',
+): string | null {
+  const pattern = parseNullableString(value, path);
+
+  if (parseUrlPatternSchemes(pattern, kind) === null) {
+    throw new Error(
+      `Texyla: ${path} musí být vzor seznamu schémat (~schéma:|schéma:~A) jen se schématy z registru url-schemes.`,
+    );
+  }
+
+  return pattern;
 }
 
 const TAG_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9-]*$/;

@@ -42,7 +42,7 @@ define('TEXYLA_LOG_ERRORS', false);
 
 The client sends the instance configuration because the endpoint does not know the host application's context. The configuration is decided by the application through its Texy instance and transferred through the textarea; the client can modify it, though, so the server must be able to determine what is permissible on it. This is what the **server ceiling** is for: an array in the shape of part of the instance configuration. The application configuration and the ceiling are separate things – the first says what the preview should look like, the second what is admissible on the server (see [Configuration](configuration.md)).
 
-The ceiling is **not extended** by the complete configuration transfer: it may contain only `allowedSyntax`, `config`, and `htmlPolicy`, and from `config` only the original eight keys (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). The new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`) and the `urlPolicy` and `htmlOutput` blocks are not admissible in the ceiling – their presence is an invalid ceiling (HTTP 500) – and the ceiling does not restrict them in any way. The `emoticons` key is likewise not admissible in the ceiling: the emoticon map is not a transferred `config` key, the ceiling does not concern it at all, and it has its own server file, `texyla-emoticons.json` (see “Emoticons” below), so the client cannot influence it at all. The new fields are not a security boundary and there is no enforcement mechanism for them; they serve preview fidelity. The security boundary remains the ceiling over syntax, the original part of `config`, and the HTML policy.
+The ceiling may contain only `allowedSyntax`, `config`, `htmlPolicy`, and `urlPolicy`, and from `config` only the original eight keys (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). The new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`) and the `htmlOutput` block are not admissible in the ceiling – their presence is an invalid ceiling (HTTP 500) – and the ceiling does not restrict them in any way. The `emoticons` key is likewise not admissible in the ceiling: the emoticon map is not a transferred `config` key, the ceiling does not concern it at all, and it has its own server file, `texyla-emoticons.json` (see “Emoticons” below), so the client cannot influence it at all. The `urlPolicy` section of the ceiling carries scheme lists (`linkSchemes`/`imageSchemes`), not patterns; when it is missing, the shipped default schemes apply (links `http`, `https`, `ftp`, `mailto`; images `http`, `https`). The security boundary is the ceiling over syntax, the original part of `config`, the HTML policy, and URL schemes.
 
 The ceiling is loaded by `Texyla\Config::loadServerConfig(?string $configDir = null)`. It is not a cascade that tries every source: **one** application directory is used — either `$configDir` passed as the argument or, only when the argument is `null`, the directory from the `TEXYLA_CONFIG_DIR` constant. An empty string `''` as `$configDir` suppresses the constant and no application directory is used. `Endpoint` does not pass the argument, so for `new Endpoint()` the constant decides.
 
@@ -95,8 +95,8 @@ The file shipped with Texyla contains a reasonable default ceiling. Allowed are 
 - The ceiling can only **narrow**, never widen (intersection, not merge).
 - What the ceiling does not mention remains up to the client.
 - An `allowedSyntax` or `htmlPolicy` key the client did not send at all is not filled in by the ceiling; missing `htmlPolicy` subkeys are not filled in either.
-- For `config`, the server value overrides the client value and is always enforced, even if the client omitted the `config` block or sent it invalidly. This applies only to the eight ceiling keys; the other `config` keys and the `urlPolicy`/`htmlOutput` blocks stay up to the client and are validated structurally only. The emoticon map is not up to the client at all – it comes from the server file (see “Emoticons” below).
-- Restrictions are reported with a warning, but not every one: `SERVER_RESTRICTED_SYNTAX` is issued for each removed syntax and `SERVER_RESTRICTED_HTML_POLICY` for each subkey actually narrowed, while `SERVER_FORCED_CONFIG` only when the client sent the key and its value differed. An omitted block or key is enforced silently, without a warning.
+- For `config`, the server value overrides the client value and is always enforced, even if the client omitted the `config` block or sent it invalidly. This applies only to the eight ceiling keys; the other `config` keys and the `htmlOutput` block stay up to the client and are validated structurally only. The `urlPolicy` schemes are intersected with the ceiling's lists (a missing section = the shipped default schemes). The emoticon map is not up to the client at all – it comes from the server file (see “Emoticons” below).
+- Restrictions are reported with a warning, but not every one: `SERVER_RESTRICTED_SYNTAX` is issued for each removed syntax and `SERVER_RESTRICTED_HTML_POLICY` for each subkey actually narrowed and `SERVER_RESTRICTED_URL_POLICY` for each pattern the ceiling removed a scheme from, while `SERVER_FORCED_CONFIG` only when the client sent the key and its value differed. An omitted block or key is enforced silently, without a warning.
 - An invalid ceiling is a deployment error: `InvalidArgumentException` → HTTP 500.
 
 **The constructor takes precedence over the file:**
@@ -104,14 +104,14 @@ The file shipped with Texyla contains a reasonable default ceiling. Allowed are 
 ```php
 // HTTP endpoint (texyla-endpoint.php)
 (new Texyla\Endpoint())->handle();                        // ceiling from texyla-security.json
-(new Texyla\Endpoint(serverConfig: []))->handle();        // no ceiling
+(new Texyla\Endpoint(serverConfig: []))->handle();        // no ceiling (urlPolicy: shipped default schemes)
 (new Texyla\Endpoint(serverConfig: $jinyStrop))->handle(); // custom ceiling
 (new Texyla\Endpoint(emoticons: []))->handle();            // no emoticons
 (new Texyla\Endpoint(emoticons: $customMap))->handle();    // custom emoticon map
 
 // Programmatic call (PHP application)
 $html = (new Texyla\Endpoint())->render($text, $config);                        // ceiling from texyla-security.json
-$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // no ceiling
+$html = (new Texyla\Endpoint(serverConfig: []))->render($text, $config);        // no ceiling (urlPolicy: shipped default schemes)
 $html = (new Texyla\Endpoint(serverConfig: $jinyStrop))->render($text, $config); // custom ceiling
 $html = (new Texyla\Endpoint())->render($text, $config, null, []);                 // no emoticons for this call only
 ```
@@ -173,7 +173,7 @@ HTML output safety is provided by **Texy** through `htmlPolicy`. Texyla only pas
 
 **Note:** If the host allows `allowedTags: true`, it allows **all** HTML tags (including `<script>`). That is **dangerous** — the host should list the allowed tags explicitly.
 
-The same holds for `urlPolicy`: the scheme patterns are decided by the application configuration and the ceiling cannot enforce them. A client can send the endpoint `linkPattern: null` (no restriction) even when the application put a strict pattern in the textarea. `urlPolicy` is therefore not a security boundary of the endpoint; the ceiling over `allowedSyntax` and `htmlPolicy` is. The pattern is validated structurally only (at most 1024 bytes, compilable), because it runs on the server against every URL.
+For `urlPolicy` the same holds in a stricter form, because Texyla may run in public places too: the client pattern is never executed. The endpoint parses it into a set of schemes (accepting only the shape `~scheme:|scheme:~A` and schemes from the shared `url-schemes.json` registry), intersects it with the server ceiling's scheme lists, and builds the pattern for Texy itself. A client can therefore neither bypass the scheme restriction (`linkPattern: null` in the contract means no scheme, not no restriction) nor burden the endpoint with a catastrophic regex (ReDoS). Broadening the allowed schemes past the ceiling requires editing `texyla-security.json` on the server.
 
 ## XSS protection
 

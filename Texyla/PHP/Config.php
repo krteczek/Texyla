@@ -140,6 +140,8 @@ final class Config
      * is not filled in from the cap (the safe default state from apply()
      * applies). The exception is config: server values are always enforced,
      * even if the client omitted the config block or sent it invalid.
+     * urlPolicy is intersected with the server's scheme lists, or with
+     * the shipped default schemes when the cap has no urlPolicy section.
      *
      * @param array<string, mixed> $requested
      * @param array<string, mixed> $server

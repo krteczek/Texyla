@@ -10,7 +10,7 @@ All parameters are optional (the defaults read PHP's input and emit the response
 configuration:
 
 - `null` (default) — the ceiling from `texyla-security.json` is used (looked up in the directory from `TEXYLA_CONFIG_DIR`, otherwise in the package),
-- `[]` — no ceiling; exactly what the client sends applies,
+- `[]` — no ceiling (except `urlPolicy`, where the shipped default schemes still apply); otherwise exactly what the client sends applies,
 - an array — a custom ceiling for this endpoint.
 
 The fifth parameter, `emoticons`, is the **emoticon map** (`array<string, string>`, for example `[':-)' => '🙂']`) and behaves symmetrically to the ceiling:
@@ -23,7 +23,7 @@ The emoticon map is not part of the configuration transfer: the client does not 
 
 ```php
 (new Texyla\Endpoint())->handle();                            // ceiling from texyla-security.json
-(new Texyla\Endpoint(serverConfig: []))->handle();            // no ceiling
+(new Texyla\Endpoint(serverConfig: []))->handle();            // no ceiling (urlPolicy: shipped default schemes)
 (new Texyla\Endpoint(serverConfig: $customCeiling))->handle(); // custom ceiling
 (new Texyla\Endpoint(emoticons: []))->handle();               // no emoticons
 (new Texyla\Endpoint(emoticons: $customMap))->handle();       // custom emoticon map
@@ -32,7 +32,7 @@ The emoticon map is not part of the configuration transfer: the client does not 
 These snippets do not by themselves form a complete endpoint: they assume the Composer autoloader has been loaded and, for `handle()`, that the required constants are defined (see below).
 
 The ceiling can only narrow the configuration; anything it restricts is reported as a
-warning. The ceiling may contain only `allowedSyntax`, `config` (from it only the original eight keys), and `htmlPolicy`; it cannot enforce the new `urlPolicy` and `htmlOutput` blocks or the new `config` keys, and the `emoticons` key is not admissible in it – the ceiling does not concern the emoticon map (see [Configuration](configuration.md)). For details see [Security](security.md).
+warning. The ceiling may contain only `allowedSyntax`, `config` (from it only the original eight keys), `htmlPolicy`, and `urlPolicy` (scheme lists `linkSchemes`/`imageSchemes`; a missing section = the shipped default schemes); it cannot enforce the `htmlOutput` block or the new `config` keys, and the `emoticons` key is not admissible in it – the ceiling does not concern the emoticon map (see [Configuration](configuration.md)). For details see [Security](security.md).
 
 ### `handle(): void`
 
@@ -83,7 +83,7 @@ preview uses. With the same configuration and the same effective ceiling, the re
 The third parameter sets the ceiling for this call only:
 
 - `null` (default) — the endpoint's ceiling from the constructor is used; if that is `null` too, the ceiling is loaded from `texyla-security.json`,
-- `[]` — no ceiling for this call, even if the constructor or the file defines one; an empty array therefore does not mean "a ceiling that allows nothing", but disables the ceiling,
+- `[]` — no ceiling for this call, even if the constructor or the file defines one (except `urlPolicy`, where the shipped default schemes still apply); an empty array therefore does not mean "a ceiling that allows nothing", but disables the ceiling,
 - a non-empty array — this ceiling is used for this call instead of the one from the constructor or the file.
 
 The fourth parameter sets the emoticon map for this call only, symmetrically to the ceiling:
@@ -94,7 +94,7 @@ The fourth parameter sets the emoticon map for this call only, symmetrically to 
 
 ```php
 $html = (new Texyla\Endpoint())->render($text, $texyConfig);
-$html = (new Texyla\Endpoint())->render($text, $texyConfig, []); // no ceiling
+$html = (new Texyla\Endpoint())->render($text, $texyConfig, []); // no ceiling (urlPolicy: shipped default schemes)
 $html = (new Texyla\Endpoint())->render($text, $texyConfig, null, []); // no emoticons for this call only
 ```
 

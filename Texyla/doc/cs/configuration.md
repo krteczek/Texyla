@@ -57,9 +57,9 @@ Shoda náhledu se skutečným renderem platí **v rozsahu přenositelné konfigu
 }
 ```
 
-Příklad `htmlOutput` je zkrácený; `Config::extract()` vždy vypíše všechny přenášené klíče všech bloků. Jednotlivé bloky a klíče, které v konfiguraci pro `Config::apply()` chybí, se nedoplňují z výchozí konfigurace Texyly: `allowedSyntax` a `htmlPolicy` se resetují na zakázané (viz níže) a chybějící klíče `config`, `urlPolicy` a `htmlOutput` si ponechají hodnoty předané instance Texy (na endpointu tedy výchozí hodnoty čerstvé instance Texy).
+Příklad `htmlOutput` je zkrácený; `Config::extract()` vždy vypíše všechny přenášené klíče všech bloků. Jednotlivé bloky a klíče, které v konfiguraci pro `Config::apply()` chybí, se nedoplňují z výchozí konfigurace Texyly: `allowedSyntax` a `htmlPolicy` se resetují na zakázané (viz níže) a chybějící klíče `config` a `htmlOutput` si ponechají hodnoty předané instance Texy (na endpointu tedy výchozí hodnoty čerstvé instance Texy) a `urlPolicy` se resetuje na „žádné schéma povoleno“ (viz níže).
 
-Validace je jen **strukturální**: kontrolují se typy a tvary hodnot a meze, bez nichž by Texy při renderu selhala (například `headingTop` 1–6). Texyla nad přenášenou konfigurací neuplatňuje žádné vlastní policy limity – velikost map a řetězců omezuje jen limit těla požadavku na endpointu (viz [JSON kontrakt](json-contract.md)). Výjimkami jsou jen meze chránící server před klientskou hodnotou, která by při renderu selhala nebo alokovala obří paměť: délka regexu v `urlPolicy`, `hyphenationWordLimit` nejvýše 65535 (limit PCRE2 kvantifikátoru) a `baseIndent` nejvýše 100 (vlastní ochrana endpointu Texyly inspirovaná interním MaxIndent Texy – není to horní mez Texy, jejíž MaxIndent omezuje jen další vnořování, ne počáteční hodnotu). Neplatná položka se vyřadí, ohlásí se jako chyba konfigurace (`messages.error`, na endpointu HTTP 422) a platné položky se použijí dál; neznámý klíč se ignoruje s varováním.
+Validace je jen **strukturální**: kontrolují se typy a tvary hodnot a meze, bez nichž by Texy při renderu selhala (například `headingTop` 1–6). Texyla nad přenášenou konfigurací neuplatňuje žádné vlastní policy limity – velikost map a řetězců omezuje jen limit těla požadavku na endpointu (viz [JSON kontrakt](json-contract.md)). Výjimkami jsou jen meze chránící server před klientskou hodnotou, která by při renderu selhala nebo alokovala obří paměť: tvar a délka vzoru v `urlPolicy` (klientský vzor se nikdy nespouští, viz níže), `hyphenationWordLimit` nejvýše 65535 (limit PCRE2 kvantifikátoru) a `baseIndent` nejvýše 100 (vlastní ochrana endpointu Texyly inspirovaná interním MaxIndent Texy – není to horní mez Texy, jejíž MaxIndent omezuje jen další vnořování, ne počáteční hodnotu). Neplatná položka se vyřadí, ohlásí se jako chyba konfigurace (`messages.error`, na endpointu HTTP 422) a platné položky se použijí dál; neznámý klíč se ignoruje s varováním.
 
 ## `allowedSyntax`
 
@@ -195,14 +195,16 @@ Politika URL schémat (`$texy->urlPolicy`) jako samostatný top-level blok:
 
 | Vlastnost | Typ | Význam |
 |---|---|---|
-| `linkPattern` | `?string` | Regulární výraz povolených schémat odkazů, například `"~https?:\|ftp:\|mailto:~A"`. `null` = bez omezení. |
-| `imagePattern` | `?string` | Regulární výraz povolených schémat obrázků, například `"~https?:~A"`. `null` = bez omezení. |
+| `linkPattern` | `?string` | Seznam povolených schémat odkazů ve tvaru vzoru, například `"~https?:\|ftp:\|mailto:~A"`. `null` i prázdný vzor = žádné schéma povoleno. |
+| `imagePattern` | `?string` | Seznam povolených schémat obrázků ve tvaru vzoru, například `"~https?:~A"`. `null` i prázdný vzor = žádné schéma povoleno. |
 
 Relativní URL (bez schématu) projdou vždy, bez ohledu na vzor – tak se chová samotná Texy.
 
-Vzor má délkový limit: nejvýše 1024 bajtů a musí být kompilovatelný, protože se na serveru spouští na každou URL. Neplatný vzor (špatný typ, příliš dlouhý, nekompilovatelný) se neaplikuje a ohlásí se jako chyba konfigurace v `messages.error`; na endpointu to znamená HTTP 422 a HTML může být k dispozici (stejný model jako ostatní chyby konfigurace, viz [JSON kontrakt](json-contract.md)).
+Klientský vzor se **nikdy nespouští**: endpoint ho jen zparsuje na množinu schémat a vzor, který Texy skutečně použije, si složí sám. Přijímá se jen tvar `~schéma:|schéma:~A` (včetně zkratky `https?:`, která znamená http i https) a jen schémata ze sdíleného registru `Texyla/config/url-schemes.json` (odkazy: `http`, `https`, `ftp`, `ftps`, `mailto`, `tel`, `sms`, `geo`; obrázky: `http`, `https`). Schéma mimo registr (například `javascript:`) nikdy neprojde a vzor jiného tvaru – skupiny, kvantifikátory, chybějící kotva – je neplatný, takže klient nemůže endpoint zatížit katastrofickým zpětným procházením regexu (ReDoS). Je to strukturální mez ve stejné kategorii jako `baseIndent` nejvýše 100: hostitelská instance s vlastním složitějším regexem nebo exotickým schématem se přes kontrakt nepřenese (její vlastní render tím není dotčen, jen náhled). Vzor má navíc délkový limit 1024 bajtů. Neplatný vzor (špatný typ, příliš dlouhý, jiný tvar, schéma mimo registr) se neaplikuje, zůstane bezpečný výchozí stav „žádné schéma“ a ohlásí se jako chyba konfigurace v `messages.error`; na endpointu to znamená HTTP 422 a HTML může být k dispozici (stejný model jako ostatní chyby konfigurace, viz [JSON kontrakt](json-contract.md)).
 
-`urlPolicy` **není součástí serverového stropu** a strop ji nemůže vynutit ani omezit (viz „Konfigurace aplikace vs. serverový strop“ níže). Je to součást konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice endpointu.
+`null` v kontraktu znamená **vše zakázáno**, obráceně než v Texy, kde `null` znamená bez omezení. `Config::extract()` z instance s `null` vzory (včetně výchozí `new Texy()`) proto vyrobí konfiguraci, jejíž náhled schémata nepustí; kdo chce schémata povolit, nastaví si na instanci vzor seznamu schémat. Chybějící blok `urlPolicy` v `Config::apply()` se resetuje na „žádné schéma“, stejně jako chybějící `allowedSyntax` a `htmlPolicy`.
+
+`urlPolicy` **je součástí serverového stropu**: sekce `"urlPolicy": {"linkSchemes": [...], "imageSchemes": [...]}` v `texyla-security.json` určuje, která schémata konkrétní server povoluje, a klientský seznam se s ní protíná. Klient může zužovat vždy a rozšiřovat jen po strop serveru; rozšíření nad strop vyžaduje úpravu souboru na serveru. Když sekce (nebo seznam v ní) chybí, použijí se dodávaná výchozí schémata Texy (odkazy `http`, `https`, `ftp`, `mailto`; obrázky `http`, `https`), která nese i dodávaný soubor stropu. Schéma mimo registr uvedené v souboru stropu je neplatný strop (tvrdá chyba, na endpointu HTTP 500). Zúžení stropem se ohlásí varováním `SERVER_RESTRICTED_URL_POLICY`.
 
 ## `htmlOutput`
 
@@ -232,7 +234,7 @@ Nastavení HTML výstupu (`$texy->htmlOutput`). Přenášejí se všechny vlastn
 
 **Validace:** Jen strukturální – typy hodnot, tvary map a seznamů (objekt s číselnými klíči není seznam), názvy tagů a `baseIndent` 0–100. Celočíselné hodnoty musí být v rozsahu bezpečných celých čísel JavaScriptu, aby PHP a JS přijímaly stejnou množinu čísel. Žádné policy limity: například `imageBaseUrl` a `linkBaseUrl` se nekontrolují proti žádnému seznamu povolených adres.
 
-`htmlOutput` **není součástí serverového stropu** a strop ho nemůže vynutit ani omezit. Stejně jako `urlPolicy` je to konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice.
+`htmlOutput` **není součástí serverového stropu** a strop ho nemůže vynutit ani omezit. Je to konfigurace aplikace přenášená kvůli shodě náhledu, ne bezpečnostní hranice.
 
 ## Co se nepřenáší
 
@@ -268,7 +270,7 @@ Jsou to různé věci a nesmějí se zaměňovat:
 - **Serverový strop** (`texyla-security.json`, případně `serverConfig` v konstruktoru endpointu) říká, co je na tomto serveru přípustné, a klientskou konfiguraci může jen zúžit. Podrobnosti viz [Bezpečnost](security.md).
 - **Mapa emotikonů** (`texyla-emoticons.json`, případně `emoticons` v konstruktoru endpointu) není ani konfigurace aplikace přenášená přes textareu, ani strop: je to serverová mapa sdílená endpointem a aplikací, jedno místo k nastavení pro náhled i render (viz „Emotikony“ výše).
 
-Strop se novými bloky **nerozšiřuje**: smí obsahovat jen `allowedSyntax`, `config` a `htmlPolicy`, a z bloku `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ani bloky `urlPolicy` a `htmlOutput` strop vynutit nemůže a v souboru stropu jsou neplatné. Totéž platí pro `emoticons`: není to přenášený klíč `config` ani klíč stropu a strop se mapy emotikonů nijak netýká. Nová pole nejsou bezpečnostní hranice a neexistuje pro ně žádný vynucovací mechanismus – slouží věrnosti náhledu. Bezpečnostní hranicí zůstává strop nad syntaxí, původní částí `config` a HTML politikou.
+Strop smí obsahovat jen `allowedSyntax`, `config`, `htmlPolicy` a `urlPolicy`, a z bloku `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ani blok `htmlOutput` strop vynutit nemůže a v souboru stropu jsou neplatné. Totéž platí pro `emoticons`: není to přenášený klíč `config` ani klíč stropu a strop se mapy emotikonů nijak netýká. Sekce `urlPolicy` ve stropu nenese vzory, ale seznamy schémat (`linkSchemes`/`imageSchemes`); chybí-li, platí dodávaná výchozí schémata. Bezpečnostní hranicí je strop nad syntaxí, původní částí `config`, HTML politikou a schématy URL.
 
 ## Sdílení konfigurace mezi náhledem a renderováním
 

@@ -78,7 +78,7 @@ Parametry jednotlivých kódů:
 | `INVALID_HTML_POLICY_VALUE` | `reason`: `allowed_tags` nebo `bool_or_array` (u druhého i `option`) |
 | `INVALID_HTML_POLICY_TAG`, `INVALID_HTML_POLICY_TAG_VALUE`, `INVALID_HTML_POLICY_ATTRIBUTE` | `tag` — název tagu |
 | `INVALID_HTML_POLICY_ITEM` | `path` — cesta k položce, např. `htmlPolicy.allowedClasses` |
-| `SERVER_FORCED_CONFIG`, `SERVER_RESTRICTED_HTML_POLICY` | `option` — název klíče |
+| `SERVER_FORCED_CONFIG`, `SERVER_RESTRICTED_HTML_POLICY`, `SERVER_RESTRICTED_URL_POLICY` | `option` — název klíče |
 
 Ostatní kódy `params` nemají.
 
@@ -240,7 +240,7 @@ Tyto kódy jdou do `messages.error`; odpověď má HTTP 422, HTML může být k 
 | `INVALID_HTML_POLICY_ATTRIBUTE` | Neplatný atribut v `allowedTags`. |
 | `INVALID_HTML_POLICY_ITEM` | Neplatná položka v `allowedClasses`/`allowedStyles`. |
 | `INVALID_URL_POLICY` | `urlPolicy` není objekt. |
-| `INVALID_URL_POLICY_VALUE` | Neplatná hodnota v `urlPolicy` (špatný typ, vzor delší než 1024 bajtů, nebo nekompilovatelný regulární výraz). |
+| `INVALID_URL_POLICY_VALUE` | Neplatná hodnota v `urlPolicy` (špatný typ, vzor delší než 1024 bajtů, jiný tvar než `~schéma:|schéma:~A`, nebo schéma mimo registr `url-schemes.json`). Klientský vzor se nikdy nespouští; `null` i prázdný vzor znamenají žádné schéma. |
 | `INVALID_HTML_OUTPUT` | `htmlOutput` není objekt. |
 | `INVALID_HTML_OUTPUT_VALUE` | Neplatná hodnota v `htmlOutput` (např. záporné `baseIndent` nebo neplatný název tagu). |
 
@@ -258,6 +258,7 @@ Tyto kódy jdou do `messages.warning`. Samotná varování status nemění — o
 | `UNKNOWN_SYNTAX` | Neznámá syntaxe v `allowedSyntax`; ignorována. |
 | `SERVER_RESTRICTED_SYNTAX` | Syntaxe byla odebrána serverovým stropem. |
 | `SERVER_RESTRICTED_HTML_POLICY` | HTML policy byla zúžena serverovým stropem. |
+| `SERVER_RESTRICTED_URL_POLICY` | Ze vzoru `urlPolicy` bylo serverovým stropem odebráno schéma. |
 | `SERVER_FORCED_CONFIG` | Hodnota `config` od klienta byla přebita serverovým stropem. Vznikne jen, když klient klíč poslal a hodnota se lišila; vynechaný klíč se vynutí tiše. |
 
 ### Interní chyby (HTTP 500)
