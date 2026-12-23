@@ -210,8 +210,10 @@ tohoto atributu použije JavaScript mapu zabudovanou v balíčku.
   popisek tlačítka spadne na jeho `id`, titulek na popisek, popisek podnabídky na samotný klíč, popisek pole dialogu na název pole a
   volba selectu na svou hodnotu. Vlastní tlačítko tak může mít vlastní `id`
   a znak, ale ne vlastní lokalizovaný text.
-- **Šablony `table`, `image` a `span` se skládají v kódu.** Pro tlačítka
-  s těmito `id` se `insert.template` ignoruje (u `span` v mapě ani není),
+- **ID `table`, `image` a `span` jsou rezervovaná** pro vestavěné dialogy;
+  vlastní tlačítka je nesmí používat. Implementace podle nich vestavěné
+  dialogy pozná a jejich výsledek skládá v kódu, takže se pro tlačítka
+  s těmito `id` `insert.template` ignoruje (u `span` v mapě ani není),
   protože tabulka generuje mřížku podle řádků a sloupců, obrázek musí
   zarovnáním uzavřít hranatou závorku a stylovaný text zapisuje styl do
   složených závorek. Editace šablony těchto tří tlačítek tedy nic nezmění;

@@ -221,13 +221,15 @@ uses the map bundled in the package.
   dialog field label to the field name, and a select option to its value. A
   custom button can thus have its own `id` and glyph, but not its own
   localized text.
-- **The `table`, `image`, and `span` templates are assembled in code.** For
-  buttons with these `id`s, `insert.template` is ignored (`span` does not
-  even have one in the map), because the table generates a grid from the row
-  and column counts, the image must close the square bracket with its
-  alignment, and styled text writes the style into curly braces. Editing the
-  template of these three buttons therefore changes nothing; the other
-  dialogs use the template from the map.
+- **The `table`, `image`, and `span` IDs are reserved** for the built-in
+  dialogs; custom buttons must not use them. The implementation recognizes
+  the built-in dialogs by these IDs and assembles their result in code, so
+  for buttons with these `id`s, `insert.template` is ignored (`span` does
+  not even have one in the map), because the table generates a grid from
+  the row and column counts, the image must close the square bracket with
+  its alignment, and styled text writes the style into curly braces.
+  Editing the template of these three buttons therefore changes nothing;
+  the other dialogs use the template from the map.
 
 Headings are four separate cells (slots) with underlined notation
 (`###`, `***`, `===`, `---`). They insert raw Texy levels 1–4; the displayed
