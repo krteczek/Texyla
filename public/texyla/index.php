@@ -141,11 +141,11 @@ foreach ($profileNames as $name) {
             toolbar: $toolbar,
             // Byte counter: the limit is the size of the application's
             // database field, so the text fits when stored without
-            // truncation or an error. The demo has no field; 1500 B is
-            // a practice value just above the demo text length (1275 B)
-            // so exceeding it is easy to try. The editor only warns,
-            // enforces nothing, and the limit is not sent to the endpoint.
-            maxBytes: 1500,
+            // truncation or an error. The demo has no field; 65535 B
+            // mirrors a classic MySQL TEXT column. The editor only
+            // warns, enforces nothing, and the limit is not sent to
+            // the endpoint.
+            maxBytes: 65535,
         ),
         'syntaxes' => $enabled,
     ];

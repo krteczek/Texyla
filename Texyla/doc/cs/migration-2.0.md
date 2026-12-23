@@ -115,6 +115,13 @@ volá, je třeba projít:
    `*.new`. U endpointu je sloučení povinné, jinak náhled kvůli kontraktu
    verze 2 nepojede.
 
+   Přerušený nebo neúspěšný publish může nechat smíšenou generaci assetů
+   (část souborů novou, část starou, manifest původní); jednotlivé soubory
+   rozbité nejsou. Spusťte tentýž příkaz znovu se stejnými volbami, vzniklé
+   konflikty `*.new` zkontrolujte a sloučte a `--force` použijte až po
+   této kontrole — přepíše i vaše úpravy žádaných souborů. Podrobnosti
+   v [Publikaci](publish.md).
+
 3. Upravte PHP stranu aplikace podle předchozí části a zkontrolujte
    nastavení, kterých se změny týkají:
    - jazyk rozhraní (`data-lang`), pokud spoléháte na češtinu,

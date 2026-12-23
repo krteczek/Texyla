@@ -72,7 +72,7 @@ Note: this reads the files when the `Endpoint` is constructed, outside `handle()
 
 **File shape:** the root must be a JSON object. `{}` means "no ceiling", as do a missing `serverConfig`, `"serverConfig": null`, or `"serverConfig": {}`. By contrast, `[]` as the root and `"serverConfig": []` are invalid, and an unknown top-level key is an error. Structural file errors (invalid JSON, wrong shape) throw a `RuntimeException`, semantically invalid ceiling values an `InvalidArgumentException`; in `handle()` both end up as HTTP 500.
 
-The loaded ceiling is cached within the process by file path (as are the valid-syntax registry and the endpoint Content-Type). In long-running workers, a change to the file therefore only takes effect after the process restarts.
+The loaded ceiling is cached within the process by file path (as are the emoticon map, the valid-syntax registry, and the endpoint Content-Type). In long-running workers, a change to `texyla-security.json` or `texyla-emoticons.json` therefore only takes effect after the workers restart or reload.
 
 **Example `texyla-security.json`:**
 
@@ -160,6 +160,7 @@ If you render through `Endpoint::render()`, the endpoint loads the map just as f
 - Keys and values must be strings. The root must be a JSON object; `[]` instead of an object is invalid, and an empty array never merges with an empty map `{}`.
 - A key must not be a canonical integer (`"0"`, `"1"`, `"-2"`, …), which PHP would turn into an int key in the array and Texy would fail while rendering; non-canonical keys such as `"08"` pass.
 - An existing but invalid file (bad JSON, `[]` instead of an object, non-string values, a canonical numeric key) is a deployment error: `Config::loadEmoticons()` throws a `RuntimeException` and the endpoint returns HTTP 500. It never silently falls back to the bundled map or to an empty map.
+- The loaded map is cached within the process by file path; in long-running workers, a change to the file only takes effect after the workers restart or reload.
 - The ceiling does not concern emoticons: it cannot enforce or restrict the map, and the `emoticons` key is not admissible in the ceiling (an invalid ceiling, HTTP 500). Whether emoticons are replaced at all is determined by the `emoticon` syntax in `allowedSyntax`, which the ceiling can restrict.
 
 ## HTML policy
@@ -252,7 +253,7 @@ mechanism of its own to it. Before deploying, go through:
 ## Deployment recommendations
 
 1. **Define the security constants** in `texyla-endpoint.php` (or the entry script) – the generated endpoint already contains the default body limit of 163840 B. After updating the library, run `publish` so that the JavaScript and the endpoint stay on the same contract version; a modified endpoint is not overwritten, the new version appears as `*.new`, and you must merge it.
-2. **Define the server ceiling** in `texyla-security.json` (or via `TEXYLA_CONFIG_DIR`); if you want a custom emoticon map, put `texyla-emoticons.json` in the same directory too (without it, the bundled native Texy map applies).
+2. **Define the server ceiling** in `texyla-security.json` (or via `TEXYLA_CONFIG_DIR`); if you want a custom emoticon map, put `texyla-emoticons.json` in the same directory too (without it, the bundled native Texy map applies). After changing either file under a long-running worker, restart or reload the workers — the loaded values are cached by file path.
 3. **Provide authentication and CSRF** at the application level.
 4. **Limit the rate** at the web server or application level.
 5. **Use HTTPS**.

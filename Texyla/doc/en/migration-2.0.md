@@ -124,6 +124,13 @@ code that calls Texyla needs a pass too:
    to them as `*.new`. Merging the endpoint is mandatory, otherwise the
    preview will not work because of contract version 2.
 
+   An interrupted or failed publish can leave a mixed generation of assets
+   (some files new, some old, the manifest unchanged); individual files
+   are not broken. Run the same command again with the same options, check
+   and merge any `*.new` conflicts, and use `--force` only after that
+   check — it also overwrites your modifications of desired files. See
+   [Publishing](publish.md) for details.
+
 3. Update the application's PHP side as described in the previous section,
    and check the settings affected by the changes:
    - the interface language (`data-lang`), if you rely on Czech,

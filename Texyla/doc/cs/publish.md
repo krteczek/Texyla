@@ -133,7 +133,7 @@ Celá publikace běží pod zámkem mimo cílový adresář. Soubor zámku je `s
 - `--check` bere tentýž zámek sdíleně: na běžící publikaci počká bez timeoutu a v cíli přitom nic nevytváří ani nemění. Víc kontrol téhož cíle může běžet současně. Zámek ale `--check` po ověření cíle v dočasném adresáři vytváří, takže „nic nezapisuje“ platí jen pro cílový adresář.
 - Když zámek nejde vytvořit nebo použít — nezapisovatelný dočasný adresář, soubor zámku je symlink, selže otevření či zamykání — příkaz skončí s kódem 2 a nepokračuje bez synchronizace.
 
-Zápis je atomický jen na úrovni jednotlivého souboru (dočasný soubor ve stejném adresáři + přejmenování; na Windows případně přes zálohu `*.bak-*`), takže přerušení nenechá rozbitý cílový soubor. Celá publikace atomická není: přerušení nebo chyba uprostřed může nechat část souborů novou, část starou a manifest původní. Další publikace to srovná podle manifestu a otisků.
+Zápis je atomický jen na úrovni jednotlivého souboru (dočasný soubor ve stejném adresáři + přejmenování; na Windows případně přes zálohu `*.bak-*`), takže přerušení nenechá rozbitý cílový soubor. Celá publikace atomická není: přerušení nebo chyba uprostřed může nechat část souborů novou, část starou a manifest původní — smíšenou generaci assetů. Řešením je spustit `publish` znovu se stejnými volbami; další publikace stav srovná podle manifestu a otisků. Vzniknou-li konflikty `*.new`, nejdřív je zkontrolujte a sloučte; `--force` použijte až po této kontrole, protože přepíše i vaše úpravy žádaných souborů.
 
 Úklid po přerušení má přesná pravidla:
 

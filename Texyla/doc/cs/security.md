@@ -72,7 +72,7 @@ Pozor: takto se soubory čtou už při vytvoření `Endpoint`, mimo `handle()`. 
 
 **Tvar souboru:** kořen musí být JSON objekt. `{}` znamená „žádný strop", stejně jako chybějící `serverConfig`, `"serverConfig": null` nebo `"serverConfig": {}`. Naproti tomu `[]` jako kořen i `"serverConfig": []` jsou neplatné a neznámý klíč na nejvyšší úrovni je chyba. Strukturální chyby souboru (neplatný JSON, špatný tvar) vyhazují `RuntimeException`, sémanticky neplatné hodnoty stropu `InvalidArgumentException`; v `handle()` obojí končí jako HTTP 500.
 
-Načtený strop se v rámci procesu cachuje podle cesty souboru (stejně registr platných syntaxí a Content-Type endpointu). V dlouho běžících workerech se proto změna souboru projeví až po restartu procesu.
+Načtený strop se v rámci procesu cachuje podle cesty souboru (stejně mapa emotikonů, registr platných syntaxí a Content-Type endpointu). V dlouho běžících workerech se proto změna `texyla-security.json` i `texyla-emoticons.json` projeví až po restartu, případně reloadu workerů.
 
 **Příklad `texyla-security.json`:**
 
@@ -160,6 +160,7 @@ Renderujete-li přes `Endpoint::render()`, načte mapu endpoint stejně jako pro
 - Klíče i hodnoty musí být řetězce. Kořen musí být JSON objekt; `[]` místo objektu je neplatné a prázdné pole se nikdy neslije s prázdnou mapou `{}`.
 - Klíč nesmí být kanonické celé číslo (`"0"`, `"1"`, `"-2"`, …), které by PHP v poli změnilo na int a Texy by při renderu selhala; nekanonické klíče jako `"08"` projdou.
 - Existující, ale neplatný soubor (špatný JSON, `[]` místo objektu, neřetězcové hodnoty, kanonický číselný klíč) je chyba nasazení: `Config::loadEmoticons()` vyhodí `RuntimeException` a endpoint vrátí HTTP 500. Nikdy se tiše nespadne na dodávanou mapu ani na prázdnou mapu.
+- Načtená mapa se v rámci procesu cachuje podle cesty souboru; v dlouho běžících workerech se změna souboru projeví až po restartu, případně reloadu workerů.
 - Strop se emotikonů netýká: nemůže mapu vynutit ani omezit a klíč `emoticons` ve stropu není přípustný (neplatný strop, HTTP 500). Zda se emotikony vůbec nahrazují, určuje syntaxe `emoticon` v `allowedSyntax`, kterou strop omezit může.
 
 ## HTML politika
@@ -252,7 +253,7 @@ vlastní mechanismus nepřidává. Před nasazením si projděte:
 ## Doporučení pro nasazení
 
 1. **Definujte bezpečnostní konstanty** v `texyla-endpoint.php` (nebo vstupním skriptu) – vygenerovaný endpoint už obsahuje výchozí limit těla 163840 B. Po aktualizaci knihovny spusťte `publish`, aby JavaScript a endpoint zůstaly na stejné verzi kontraktu; upravený endpoint se nepřepíše, nová verze vznikne jako `*.new` a musíte ji sloučit.
-2. **Definujte serverový strop** v `texyla-security.json` (nebo přes `TEXYLA_CONFIG_DIR`); chcete-li vlastní mapu emotikonů, položte do téhož adresáře i `texyla-emoticons.json` (bez něj platí dodávaná nativní mapa Texy).
+2. **Definujte serverový strop** v `texyla-security.json` (nebo přes `TEXYLA_CONFIG_DIR`); chcete-li vlastní mapu emotikonů, položte do téhož adresáře i `texyla-emoticons.json` (bez něj platí dodávaná nativní mapa Texy). Po změně kteréhokoli z obou souborů v dlouho běžícím workeru workery restartujte, případně reloadněte — načtené hodnoty se cachují podle cesty souboru.
 3. **Zajistěte autentizaci a CSRF** na úrovni aplikace.
 4. **Omezte rate limiting** na úrovni webserveru nebo aplikace.
 5. **Používejte HTTPS**.

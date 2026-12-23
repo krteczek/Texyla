@@ -443,9 +443,12 @@ final class DemoProfilesTest extends TestCase
         $text = file_get_contents(__DIR__ . '/../../demo/demo.txt');
 
         self::assertIsString($text);
-        // Reasonable headroom under the 1500 B counter limit so
-        // trying things out does not trip it immediately.
-        self::assertLessThan(1400, strlen($text));
+        // The demo counter limit is 65535 B (a classic MySQL TEXT
+        // column); the demo text stays far below it.
+        self::assertLessThan(65535, strlen($text));
+        $page = file_get_contents(__DIR__ . '/../../public/texyla/index.php');
+        self::assertIsString($page);
+        self::assertStringContainsString('maxBytes: 65535', $page);
         self::assertStringContainsString(':-)', $text);
     }
 
