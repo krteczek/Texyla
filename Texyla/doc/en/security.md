@@ -229,6 +229,26 @@ There is no separate text-length limit and `TEXYLA_MAX_INPUT_LENGTH` is not used
 - **DoS/DDoS protection** — the web server/hosting must provide it.
 - **Encryption** — the web server must provide it (TLS).
 
+## CSRF and authentication — host checklist
+
+The preview endpoint is a POST endpoint like any other; Texyla adds no
+mechanism of its own to it. Before deploying, go through:
+
+- [ ] **Authentication and authorization** — expose the endpoint only to
+  users who may edit; a public preview (e.g. guest comments) is a
+  deliberate decision with a strict server ceiling.
+- [ ] **CSRF token** — verify your application's token in a request
+  header (e.g. `X-CSRF-Token`) before calling the endpoint; a custom
+  entry script instead of the generated one is meant for this.
+- [ ] **Cookie `SameSite`** — set the session cookie to `Lax` or
+  `Strict` so the browser does not send it with a cross-site POST.
+- [ ] **`Origin`/`Referer` check** — as a second layer, reject requests
+  whose `Origin` does not match your site.
+- [ ] **Rate limiting** — limit previews per user/IP in the application
+  or on the web server (e.g. nginx `limit_req` on the endpoint path);
+  the preview fires on every click, so size the limit accordingly, not
+  like a regular form.
+
 ## Deployment recommendations
 
 1. **Define the security constants** in `texyla-endpoint.php` (or the entry script) – the generated endpoint already contains the default body limit of 163840 B. After updating the library, run `publish` so that the JavaScript and the endpoint stay on the same contract version; a modified endpoint is not overwritten, the new version appears as `*.new`, and you must merge it.

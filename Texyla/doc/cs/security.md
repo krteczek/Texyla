@@ -229,6 +229,26 @@ Samostatný limit délky textu neexistuje a `TEXYLA_MAX_INPUT_LENGTH` se nepouž
 - **Ochranu proti DoS/DDoS** — musí zajistit webserver/hosting.
 - **Šifrování** — musí zajistit webserver (TLS).
 
+## CSRF a autentizace — checklist pro hostitele
+
+Endpoint náhledu je POST endpoint jako každý jiný; Texyla do něj žádný
+vlastní mechanismus nepřidává. Před nasazením si projděte:
+
+- [ ] **Autentizace a autorizace** — endpoint zpřístupněte jen uživatelům,
+  kteří smí editovat; veřejný náhled (např. komentáře hostů) je vědomé
+  rozhodnutí s přísným serverovým stropem.
+- [ ] **CSRF token** — ověřte token vaší aplikace v hlavičce požadavku
+  (např. `X-CSRF-Token`) ještě před zavoláním endpointu; vlastní vstupní
+  skript místo generovaného je k tomu určený.
+- [ ] **Cookie `SameSite`** — session cookie nastavte na `Lax` nebo
+  `Strict`, aby prohlížeč cookie u cross-site POST neposlal.
+- [ ] **Kontrola `Origin`/`Referer`** — jako druhá vrstva odmítněte
+  požadavky, jejichž `Origin` neodpovídá vašemu webu.
+- [ ] **Rate limiting** — omezte počet náhledů na uživatele/IP
+  v aplikaci nebo na webserveru (např. nginx `limit_req` na cestu
+  endpointu); náhled se volá při každém kliknutí, limit volte podle
+  toho, ne jako u běžného formuláře.
+
 ## Doporučení pro nasazení
 
 1. **Definujte bezpečnostní konstanty** v `texyla-endpoint.php` (nebo vstupním skriptu) – vygenerovaný endpoint už obsahuje výchozí limit těla 163840 B. Po aktualizaci knihovny spusťte `publish`, aby JavaScript a endpoint zůstaly na stejné verzi kontraktu; upravený endpoint se nepřepíše, nová verze vznikne jako `*.new` a musíte ji sloučit.

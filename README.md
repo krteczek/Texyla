@@ -99,6 +99,10 @@ získáte zúžením instance, nebo vědomou úpravou stropu (viz
 nastavte vědomě jinak — rozhodující je konfigurace, kterou aplikace skutečně
 renderuje uložený text, ne náhled.
 
+Endpoint je POST endpoint vaší aplikace: autentizaci, CSRF a rate
+limiting si zajistěte sami podle checklistu v
+[Bezpečnost](Texyla/doc/cs/security.md#csrf-a-autentizace--checklist-pro-hostitele).
+
 Endpoint (`public/texyla/texyla-endpoint.php`) za vás vytvoří příkaz
 `vendor/bin/texyla publish` — včetně správné cesty k Composer autoloadu
 podle toho, kam publikujete, a povinných konstant. Ručně ho psát nemusíte;
