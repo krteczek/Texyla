@@ -1,10 +1,10 @@
 # Changelog
 
 The notable changes to Texyla. The changelog was only introduced during work
-on the `develop` branch, so the Unreleased section summarizes all changes
+on the `develop` branch, so the 2.0.0 section summarizes all changes
 since the 1.0.1 release.
 
-## Unreleased
+## 2.0.0 – 2026-12-23
 
 ### Added
 - [x] The `vendor/bin/texyla publish` command: copies the JS, CSS, icons, `toolbar.json`, and a generated `texyla-endpoint.php` endpoint into `public/texyla/` (or elsewhere with `--target`) without overwriting files you have modified — a modified file stays and the new version is saved next to it as `*.new`. Supports `--theme`, `--force`, and `--check` (freshness check only, writes nothing).

@@ -1,9 +1,9 @@
 # Changelog
 
 Významné změny projektu Texyla. Changelog byl zaveden až během práce na větvi
-`develop`, proto sekce Unreleased shrnuje všechny změny od vydání 1.0.1.
+`develop`, proto sekce 2.0.0 shrnuje všechny změny od vydání 1.0.1.
 
-## Unreleased
+## 2.0.0 – 2026-12-23
 
 ### Přidáno
 - [x] Příkaz `vendor/bin/texyla publish`: zkopíruje JS, CSS, ikony, `toolbar.json` a vygenerovaný endpoint `texyla-endpoint.php` do `public/texyla/` (volitelně jinam přes `--target`), aniž by přepsal soubory upravené uživatelem — upravený soubor zůstane a nová verze se uloží vedle jako `*.new`. Podporuje `--theme`, `--force` a `--check` (jen kontrola aktuálnosti, nic nezapisuje).
