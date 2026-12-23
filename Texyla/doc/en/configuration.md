@@ -140,7 +140,8 @@ The file lives in the same external directory as `texyla-security.json` (the ser
 **Use in the application** – get the same map as the endpoint through the public API:
 
 ```php
-$texy = new Texy\Texy();
+// $texy is the application's instance, configured by its own rules
+// (for untrusted input e.g. Texy\Configurator::safeMode($texy, true);)
 $texy->config->emoticons = Texyla\Config::loadEmoticons();
 // or from a specific directory: Texyla\Config::loadEmoticons(__DIR__ . '/config')
 ```
@@ -270,7 +271,7 @@ These are different things and must not be confused:
 - The **server ceiling** (`texyla-security.json`, or `serverConfig` in the endpoint constructor) says what is admissible on this server and can only narrow the client configuration. See [Security](security.md) for details.
 - The **emoticon map** (`texyla-emoticons.json`, or `emoticons` in the endpoint constructor) is neither application configuration transferred through the textarea nor a ceiling: it is a server map shared by the endpoint and the application, one place of configuration for the preview and the rendering alike (see “Emoticons” above).
 
-The ceiling may contain only `allowedSyntax`, `config`, `htmlPolicy`, and `urlPolicy`, and from the `config` block only the original eight keys (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). The new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`) and the `htmlOutput` block cannot be enforced by the ceiling and are invalid in a ceiling file. The same applies to `emoticons`: it is neither a transferred `config` key nor a ceiling key, and the ceiling does not concern the emoticon map at all. The `urlPolicy` section of the ceiling carries scheme lists (`linkSchemes`/`imageSchemes`), not patterns; when it is missing, the shipped default schemes apply. The security boundary is the ceiling over syntax, the original part of `config`, the HTML policy, and URL schemes.
+The ceiling may contain only `allowedSyntax`, `config`, `htmlPolicy`, and `urlPolicy`, and from the `config` block only the original eight keys (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). The new `config` keys (`locales`, `headingBalancing`, `headingMoreMeansHigher`) and the `htmlOutput` block cannot be enforced by the ceiling and are invalid in a ceiling file. The same applies to `emoticons`: it is neither a transferred `config` key nor a ceiling key, and the ceiling does not concern the emoticon map at all. The `urlPolicy` section of the ceiling carries scheme lists (`linkSchemes`/`imageSchemes`), not patterns; when it is missing, the shipped default schemes apply. The security boundary is the ceiling over syntax, the original part of `config`, the HTML policy, and URL schemes; the security-relevant `htmlOutput` fields (`linkBaseUrl`/`imageBaseUrl`, generated tags) are additionally checked against the effective policies so they cannot bypass them (see [Security](security.md)).
 
 ## Sharing configuration between preview and rendering
 
@@ -279,7 +280,7 @@ For agreement within the scope of the transferable configuration, use `Config::e
 ```php
 // In the application
 $texy = new Texy\Texy();
-$texy->allowedSyntax['phrase/strong'] = true;
+Texy\Configurator::safeMode($texy, true); // for untrusted input; see Security
 // ... further settings
 
 // For the preview (through Editor::getAttributes(), or directly)

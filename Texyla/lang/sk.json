@@ -198,6 +198,7 @@
     "message.SERVER_FORCED_CONFIG": "config.{option} bola prepísaná konfiguráciou servera.",
     "message.SERVER_RESTRICTED_HTML_POLICY": "Server obmedzil HTML výstup (htmlPolicy.{option}); povolené syntaxe Texy to nemení.",
     "message.SERVER_RESTRICTED_URL_POLICY": "Server obmedzil povolené schémy URL (urlPolicy.{option}).",
+    "message.SERVER_RESTRICTED_HTML_OUTPUT": "Server obmedzil výstup HTML (htmlOutput.{option}).",
     "message.unknown-syntax": "Syntax „{syntax}“ je povolená v nastavení Texy, ale Texyla ju nepozná. Z bezpečnostných dôvodov bola ignorovaná.",
     "message.unsupported-url-policy": "Vzor urlPolicy.{option} v nastavení Texy nemožno preniesť ako zoznam schém. V náhľade nie je povolená žiadna schéma.",
     "message.INVALID_REQUEST.empty_body": "Telo požiadavky je prázdne.",

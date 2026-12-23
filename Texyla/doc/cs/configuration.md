@@ -140,7 +140,8 @@ Soubor leží ve stejném externím adresáři jako `texyla-security.json` (serv
 **Použití v aplikaci** – tutéž mapu jako endpoint získáte veřejným API:
 
 ```php
-$texy = new Texy\Texy();
+// $texy je instance aplikace nastavená podle jejích pravidel
+// (pro nedůvěryhodný vstup např. Texy\Configurator::safeMode($texy, true);)
 $texy->config->emoticons = Texyla\Config::loadEmoticons();
 // případně z konkrétního adresáře: Texyla\Config::loadEmoticons(__DIR__ . '/config')
 ```
@@ -270,7 +271,7 @@ Jsou to různé věci a nesmějí se zaměňovat:
 - **Serverový strop** (`texyla-security.json`, případně `serverConfig` v konstruktoru endpointu) říká, co je na tomto serveru přípustné, a klientskou konfiguraci může jen zúžit. Podrobnosti viz [Bezpečnost](security.md).
 - **Mapa emotikonů** (`texyla-emoticons.json`, případně `emoticons` v konstruktoru endpointu) není ani konfigurace aplikace přenášená přes textareu, ani strop: je to serverová mapa sdílená endpointem a aplikací, jedno místo k nastavení pro náhled i render (viz „Emotikony“ výše).
 
-Strop smí obsahovat jen `allowedSyntax`, `config`, `htmlPolicy` a `urlPolicy`, a z bloku `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ani blok `htmlOutput` strop vynutit nemůže a v souboru stropu jsou neplatné. Totéž platí pro `emoticons`: není to přenášený klíč `config` ani klíč stropu a strop se mapy emotikonů nijak netýká. Sekce `urlPolicy` ve stropu nenese vzory, ale seznamy schémat (`linkSchemes`/`imageSchemes`); chybí-li, platí dodávaná výchozí schémata. Bezpečnostní hranicí je strop nad syntaxí, původní částí `config`, HTML politikou a schématy URL.
+Strop smí obsahovat jen `allowedSyntax`, `config`, `htmlPolicy` a `urlPolicy`, a z bloku `config` jen původních osm klíčů (`typography`, `hyphenation`, `headingIds`, `mergeLines`, `locale`, `headingTop`, `headingIdPrefix`, `hyphenationWordLimit`). Nové klíče `config` (`locales`, `headingBalancing`, `headingMoreMeansHigher`) ani blok `htmlOutput` strop vynutit nemůže a v souboru stropu jsou neplatné. Totéž platí pro `emoticons`: není to přenášený klíč `config` ani klíč stropu a strop se mapy emotikonů nijak netýká. Sekce `urlPolicy` ve stropu nenese vzory, ale seznamy schémat (`linkSchemes`/`imageSchemes`); chybí-li, platí dodávaná výchozí schémata. Bezpečnostní hranicí je strop nad syntaxí, původní částí `config`, HTML politikou a schématy URL; bezpečnostně relevantní pole `htmlOutput` (`linkBaseUrl`/`imageBaseUrl`, generované tagy) se navíc kontrolují proti efektivním politikám, aby je neobešla (viz [Bezpečnost](security.md)).
 
 ## Sdílení konfigurace mezi náhledem a renderováním
 
@@ -279,7 +280,7 @@ Pro shodu v rozsahu přenositelné konfigurace použijte `Config::extract()` (z 
 ```php
 // V aplikaci
 $texy = new Texy\Texy();
-$texy->allowedSyntax['phrase/strong'] = true;
+Texy\Configurator::safeMode($texy, true); // pro nedůvěryhodný vstup; viz Bezpečnost
 // ... další nastavení
 
 // Pro náhled (přes Editor::getAttributes(), nebo přímo)

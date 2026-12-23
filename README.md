@@ -63,8 +63,12 @@ vlastního adresáře `public/texyla/`, takže nepřepíše nic z vaší aplikac
 require __DIR__ . '/vendor/autoload.php';
 
 $texy = new Texy\Texy();
-$texy->allowedSyntax['phrase/strong'] = true;
-$texy->allowedSyntax['phrase/em'] = true;
+// Pro text od nedůvěryhodných uživatelů zapněte Safe Mode: výchozí
+// instance Texy povoluje raw HTML včetně <script>, libovolné třídy
+// a styly i javascript: odkazy. Druhý argument true ponechá obrázky
+// a figure; bez něj je Safe Mode vypne (vhodné třeba pro komentáře).
+Texy\Configurator::safeMode($texy, true);
+// ... případné další vlastní nastavení až po Safe Mode
 
 $attributes = Texyla\editor()->getAttributes(
     $texy,
@@ -86,6 +90,14 @@ kam aplikace assety publikovala. Konfigurace tlačítek, překladů i syntaxí j
 součástí `texyla.js`; načítá se jediný soubor a ten se sám inicializuje nad
 každou `<textarea>`, které PHP připravilo atributy (`data-texyla-config`,
 `data-endpoint`, …).
+
+Dodávaný serverový strop je v náhledu ještě přísnější než Safe Mode (raw
+HTML zakazuje úplně), takže náhled může být přísnější než render v aplikaci
+a editor to ohlásí varováními `SERVER_RESTRICTED_*`; shodu bez varování
+získáte zúžením instance, nebo vědomou úpravou stropu (viz
+[Bezpečnost](Texyla/doc/cs/security.md)). Pro důvěryhodné autory si instanci
+nastavte vědomě jinak — rozhodující je konfigurace, kterou aplikace skutečně
+renderuje uložený text, ne náhled.
 
 Endpoint (`public/texyla/texyla-endpoint.php`) za vás vytvoří příkaz
 `vendor/bin/texyla publish` — včetně správné cesty k Composer autoloadu
@@ -118,8 +130,9 @@ npm run demo          # sestaví JS a spustí `php bin/texyla publish`
 php -S localhost:8000 -t public
 ```
 
-a otevřete `http://localhost:8000/texyla/`. Demo (`public/texyla/index.php`) je
-jediný soubor v `public/`, který patří do gitu. Zbytek `public/texyla/` zapisuje
+a otevřete `http://localhost:8000/texyla/`. Demo (`public/texyla/index.php`
+a jeho `demo-admin-endpoint.php` pro admin profil) jsou jediné soubory
+v `public/`, které patří do gitu. Zbytek `public/texyla/` zapisuje
 `php bin/texyla publish` stejně jako klientům a do gitu se necommituje. Při
 vývoji JavaScriptu (`npm run dev`) se publikace spustí po každém sestavení.
 

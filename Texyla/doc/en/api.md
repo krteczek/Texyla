@@ -192,7 +192,8 @@ Loads the emoticon map from the server file `texyla-emoticons.json`. The map is 
 **Use in the application** – the same map the endpoint will use for the preview:
 
 ```php
-$texy = new Texy\Texy();
+// $texy is the application's instance, configured by its own rules
+// (for untrusted input e.g. Texy\Configurator::safeMode($texy, true);)
 $texy->config->emoticons = Texyla\Config::loadEmoticons();
 ```
 

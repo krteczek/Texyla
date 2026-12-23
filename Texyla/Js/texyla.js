@@ -1514,6 +1514,7 @@
       "message.SERVER_FORCED_CONFIG": "config.{option} byla p\u0159eps\xE1na konfigurac\xED serveru.",
       "message.SERVER_RESTRICTED_HTML_POLICY": "Server omezil HTML v\xFDstup (htmlPolicy.{option}); povolen\xE9 syntaxe Texy to nem\u011Bn\xED.",
       "message.SERVER_RESTRICTED_URL_POLICY": "Server omezil povolen\xE1 sch\xE9mata URL (urlPolicy.{option}).",
+      "message.SERVER_RESTRICTED_HTML_OUTPUT": "Server omezil v\xFDstup HTML (htmlOutput.{option}).",
       "message.unknown-syntax": "Syntaxe \u201E{syntax}\u201C je povolena v nastaven\xED Texy, ale Texyla ji nezn\xE1. Z bezpe\u010Dnostn\xEDch d\u016Fvod\u016F byla ignorov\xE1na.",
       "message.unsupported-url-policy": "Vzor urlPolicy.{option} v nastaven\xED Texy nelze p\u0159en\xE9st jako seznam sch\xE9mat. V n\xE1hledu nen\xED povoleno \u017E\xE1dn\xE9 sch\xE9ma.",
       "message.INVALID_REQUEST.empty_body": "T\u011Blo po\u017Eadavku je pr\xE1zdn\xE9.",
@@ -1736,6 +1737,7 @@
       "message.SERVER_FORCED_CONFIG": "config.{option} was overridden by the server configuration.",
       "message.SERVER_RESTRICTED_HTML_POLICY": "The server restricted the HTML output (htmlPolicy.{option}); the allowed Texy syntaxes are unchanged.",
       "message.SERVER_RESTRICTED_URL_POLICY": "The server restricted the allowed URL schemes (urlPolicy.{option}).",
+      "message.SERVER_RESTRICTED_HTML_OUTPUT": "The server restricted the HTML output (htmlOutput.{option}).",
       "message.unknown-syntax": 'Syntax "{syntax}" is enabled in your Texy configuration, but Texyla does not know it. It was ignored for security reasons.',
       "message.unsupported-url-policy": "The urlPolicy.{option} pattern in your Texy configuration cannot be transferred as a scheme list. No scheme is allowed in the preview.",
       "message.INVALID_REQUEST.empty_body": "The request body is empty.",
@@ -2179,13 +2181,64 @@ ${assetsVersion ?? ""}`;
       validateSyntaxRule(item.syntaxAny, `buttons[${i}].syntaxAny`);
       if (item.type === "dialog") {
         validateDialog(item.dialog, i);
+        validateDialogTemplate(item, i);
       }
       if (item.insert !== void 0) {
         validateInsert(item.insert, i);
       }
+      validateButtonShape(item, i);
       result.push(item);
     }
     return result;
+  }
+  function validateButtonShape(item, index) {
+    const insert = isObject2(item.insert) ? item.insert : void 0;
+    if (item.type === "wrap") {
+      if (insert === void 0 || typeof insert.before !== "string" || typeof insert.after !== "string") {
+        throw new Error(
+          `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) mus\xED m\xEDt insert.before a insert.after.`
+        );
+      }
+    }
+    if (item.type === "insert") {
+      if (insert === void 0 || typeof insert.before !== "string") {
+        throw new Error(
+          `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) mus\xED m\xEDt insert.before.`
+        );
+      }
+    }
+    if (item.type === "dialog") {
+      const builtInCode = ["table", "image", "span"].includes(
+        item.id
+      );
+      if (!builtInCode && (insert === void 0 || typeof insert.template !== "string" || insert.template.trim() === "")) {
+        throw new Error(
+          `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) mus\xED m\xEDt nepr\xE1zdnou insert.template.`
+        );
+      }
+    }
+  }
+  function validateDialogTemplate(item, index) {
+    if (["table", "image", "span"].includes(item.id)) {
+      return;
+    }
+    const insert = isObject2(item.insert) ? item.insert : void 0;
+    const template = insert?.template;
+    if (typeof template !== "string") {
+      return;
+    }
+    const dialog = isObject2(item.dialog) ? item.dialog : void 0;
+    const fields = Array.isArray(dialog?.fields) ? dialog.fields : [];
+    const names = new Set(
+      fields.filter(isObject2).map((field) => field.name).filter((name) => typeof name === "string")
+    );
+    for (const match of template.matchAll(/\{([a-zA-Z0-9_-]+)\}/g)) {
+      if (!names.has(match[1])) {
+        throw new Error(
+          `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) m\xE1 v insert.template nezn\xE1m\xFD placeholder {${match[1]}}.`
+        );
+      }
+    }
   }
   function validateSyntaxRule(value, path) {
     if (value === void 0) return;
@@ -2273,18 +2326,48 @@ ${assetsVersion ?? ""}`;
       throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields mus\xED b\xFDt nepr\xE1zdn\xE9 pole.`);
     }
     const types = ["text", "url", "textarea", "number", "select", "checkbox"];
+    const seenNames = /* @__PURE__ */ new Set();
     for (const field of value.fields) {
-      if (!isObject2(field) || typeof field.name !== "string") {
+      if (!isObject2(field) || typeof field.name !== "string" || field.name === "") {
         throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields obsahuje pole bez jm\xE9na.`);
       }
+      if (seenNames.has(field.name)) {
+        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" je v dialogu dvakr\xE1t.`);
+      }
+      seenNames.add(field.name);
       if (typeof field.type !== "string" || !types.includes(field.type)) {
         throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 neplatn\xFD typ.`);
+      }
+      if (field.required !== void 0 && typeof field.required !== "boolean") {
+        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 neplatnou hodnotu required.`);
       }
       if (field.singleWord !== void 0 && typeof field.singleWord !== "boolean") {
         throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 neplatnou hodnotu singleWord.`);
       }
-      if (field.type === "select" && !Array.isArray(field.options)) {
-        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" mus\xED m\xEDt options.`);
+      for (const bound of ["min", "max"]) {
+        if (field[bound] !== void 0 && (typeof field[bound] !== "number" || !Number.isFinite(field[bound]))) {
+          throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 neplatnou hodnotu ${bound}.`);
+        }
+      }
+      if (typeof field.min === "number" && typeof field.max === "number" && field.min > field.max) {
+        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" m\xE1 min v\u011Bt\u0161\xED ne\u017E max.`);
+      }
+      if (field.type === "select" || field.options !== void 0) {
+        validateDialogOptions(field.options, field.name);
+      }
+    }
+  }
+  function validateDialogOptions(value, fieldName) {
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new Error(
+        `Texyla: toolbar.json: pole dialogu "${fieldName}" mus\xED m\xEDt nepr\xE1zdn\xE9 options.`
+      );
+    }
+    for (const option of value) {
+      if (!isObject2(option) || typeof option.value !== "string" || typeof option.labelKey !== "string" || option.labelKey === "") {
+        throw new Error(
+          `Texyla: toolbar.json: pole dialogu "${fieldName}" m\xE1 neplatnou volbu v options (value a labelKey mus\xED b\xFDt \u0159et\u011Bzce).`
+        );
       }
     }
   }
@@ -3711,13 +3794,13 @@ ${assetsVersion ?? ""}`;
   // Texyla/Js/instance.ts
   var SERVER_CAP_DOCS = {
     cs: "https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/cs/security.md#serverov%C3%BD-strop",
-    en: "https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/en/security.md#server-ceiling-optional"
+    en: "https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/en/security.md#server-ceiling"
   };
   function messageParams(message) {
     return message.syntax === void 0 ? { ...message.params } : { syntax: message.syntax, ...message.params };
   }
   var Instance = class {
-    constructor(textarea, config, options, onDestroyed) {
+    constructor(textarea, config, options, onDestroyed, onInitFailed) {
       this.errors = [];
       /**
        * Counter of language requests. Every new request (and destroy) bumps
@@ -3753,6 +3836,7 @@ ${assetsVersion ?? ""}`;
       this.options = options;
       this.lifecycle = new Lifecycle();
       this.onDestroyed = onDestroyed;
+      this.onInitFailed = onInitFailed;
       this.endpoint = textarea.getAttribute("data-endpoint");
       this.theme = normalizeThemeName(textarea.getAttribute("data-theme"));
       this.assetsBase = normalizeAssetsBase(
@@ -3786,6 +3870,7 @@ ${assetsVersion ?? ""}`;
             warning.params
           );
         }
+        getToolbarMap(this.config.toolbar);
         if (!this.hasEndpoint()) {
           this.addError(
             "MISSING_ENDPOINT",
@@ -3837,6 +3922,7 @@ ${assetsVersion ?? ""}`;
         this.finishInit();
       } catch (err) {
         console.error("Texyla: initialization failed:", err);
+        this.onInitFailed?.(this, err);
       }
     }
     /**
@@ -4041,7 +4127,12 @@ ${assetsVersion ?? ""}`;
         this.language = requested;
         this.includeInLanguageList(requested);
         if (this.lifecycle.is("initializing")) {
-          this.finishInit();
+          try {
+            this.finishInit();
+          } catch (err) {
+            this.onInitFailed?.(this, err);
+            throw err;
+          }
         } else if (this.lifecycle.is("ready")) {
           this.rebuildDom();
         }
@@ -5171,9 +5262,26 @@ ${assetsVersion ?? ""}`;
         return existing;
       }
       const config = readConfigFromTextarea(textarea);
-      const instance = new Instance(textarea, config, options, (inst) => {
-        this.removeFromRegistry(textarea, inst);
-      });
+      const instance = new Instance(
+        textarea,
+        config,
+        options,
+        (inst) => {
+          this.removeFromRegistry(textarea, inst);
+        },
+        (inst, err) => {
+          this.removeFromRegistry(textarea, inst);
+          const message = err instanceof Error ? err.message : String(err);
+          this.globalErrors.push({
+            code: "INIT_FAILED",
+            message,
+            severity: "error",
+            source: "instance",
+            timestamp: Date.now(),
+            element: textarea
+          });
+        }
+      );
       this.instancesByTextarea.set(textarea, instance);
       this.instances.push(instance);
       try {

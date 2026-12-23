@@ -132,7 +132,7 @@ describe('button-registry', () => {
           glyph: 'X',
           type: 'insert',
           enabled: true,
-          insert: { before: 'x' },
+          insert: { before: 'x', after: '' },
         },
       ],
       layout: [{ type: 'button', id: 'only' }],
@@ -140,6 +140,69 @@ describe('button-registry', () => {
 
     expect(map.buttons).toHaveLength(1);
     expect(map.layout).toEqual([{ type: 'button', id: 'only' }]);
+  });
+
+  it('mapa s neúplným tlačítkem se odmítne už při validaci', () => {
+    const base = {
+      labelKey: 'button.bold',
+      titleKey: 'button.bold.title',
+      icon: null,
+      enabled: true,
+    };
+    const layout = [{ type: 'button', id: 'x' }];
+
+    // wrap/insert without insert.before/after
+    expect(() =>
+      getToolbarMap({
+        buttons: [{ ...base, id: 'x', type: 'wrap' }],
+        layout,
+      }),
+    ).toThrow(/insert\.before/);
+    expect(() =>
+      getToolbarMap({
+        buttons: [
+          { ...base, id: 'x', type: 'insert', insert: { after: 'x' } },
+        ],
+        layout,
+      }),
+    ).toThrow(/insert\.before/);
+
+    // dialog without a template (only table/image/span build in code)
+    expect(() =>
+      getToolbarMap({
+        buttons: [
+          {
+            ...base,
+            id: 'x',
+            type: 'dialog',
+            dialog: {
+              id: 'x',
+              fields: [{ name: 'text', type: 'text' }],
+            },
+          },
+        ],
+        layout,
+      }),
+    ).toThrow(/insert\.template/);
+
+    // select options must be {value, labelKey} objects
+    expect(() =>
+      getToolbarMap({
+        buttons: [
+          {
+            ...base,
+            id: 'x',
+            type: 'dialog',
+            insert: { template: '{align}' },
+            dialog: {
+              id: 'x',
+              fields: [{ name: 'align', type: 'select', options: [null] }],
+            },
+          },
+        ],
+        layout,
+      }),
+    ).toThrow(/options/);
   });
 
   it('override mapa s neznámým odkazem se odmítne', () => {

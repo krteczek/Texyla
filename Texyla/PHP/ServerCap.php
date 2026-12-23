@@ -29,7 +29,13 @@ final class ServerCap
      * urlPolicy is intersected with the server's scheme lists; when the
      * cap has no urlPolicy section, the shipped default schemes apply
      * ({@see UrlPolicyRules::DEFAULT_LINK_SCHEMES}), so a public endpoint
-     * is covered even without its own cap file section.
+     * is covered even without its own cap file section. The htmlOutput
+     * block is not a cap section, but its security-relevant fields are
+     * checked against the effective policies: a base URL must not carry
+     * a scheme the effective urlPolicy forbids, a generated tag must be
+     * on the structural allowlist for its field, and a generated class
+     * must satisfy the cap's allowedClasses when the cap names it —
+     * otherwise htmlOutput would bypass the policies.
      *
      * @param array<string, mixed> $requested
      * @param array<string, mixed> $server
@@ -93,6 +99,8 @@ final class ServerCap
             array_key_exists('urlPolicy', $server),
             $messages,
         );
+
+        $result = self::constrainHtmlOutput($result, $server, $messages);
 
         return [
             'config' => $result,
@@ -253,6 +261,276 @@ final class ServerCap
         return $result;
     }
 
+    /** Texy's default phrase tags, restored for a restricted phrase. */
+    private const DEFAULT_PHRASE_TAGS = [
+        'strong' => 'strong',
+        'emphasis' => 'em',
+        'strong-emphasis' => 'strong',
+        'inserted' => 'ins',
+        'deleted' => 'del',
+        'superscript' => 'sup',
+        'subscript' => 'sub',
+        'span' => 'span',
+        'abbreviation' => 'abbr',
+        'quote' => 'q',
+        'code' => 'code',
+    ];
+
+    /**
+     * Checks the security-relevant htmlOutput fields against the
+     * effective htmlPolicy and urlPolicy (after the cap intersection).
+     * Texy prepends linkBaseUrl/imageBaseUrl to a URL it has already
+     * checked, emits phraseTags/figureTag/imageParagraphTag without
+     * consulting allowedTags, and emits generated classes without
+     * consulting allowedClasses, so without this step a forged client
+     * configuration could turn a relative link into a javascript: one,
+     * a strong phrase into a script element, or dress the preview in
+     * the site's own CSS classes. A restricted value is
+     * replaced by the Texy default (no base URL, the default tag) and
+     * reported like any other cap restriction.
+     *
+     * @param array<string, mixed> $requested
+     * @param array<string, mixed> $server
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     *
+     * @return array<string, mixed>
+     */
+    private static function constrainHtmlOutput(
+        array $requested,
+        array $server,
+        array &$messages,
+    ): array {
+        $htmlOutput = self::mapToArray($requested['htmlOutput'] ?? null, allowEmptyList: false);
+
+        if ($htmlOutput === null) {
+            // Absent or invalid shape: apply() reports it, nothing to check.
+            return $requested;
+        }
+
+        $restricted = false;
+
+        foreach (['linkBaseUrl' => 'linkSchemes', 'imageBaseUrl' => 'imageSchemes'] as $key => $option) {
+            $base = $htmlOutput[$key] ?? null;
+
+            if (!is_string($base) || $base === '') {
+                continue;
+            }
+
+            if (!self::baseUrlAllowed($base, self::effectiveSchemes($requested, $option))) {
+                $htmlOutput[$key] = null;
+                $restricted = true;
+                self::htmlOutputRestricted($messages, $key);
+            }
+        }
+
+        foreach ([
+            'figureTag' => ['figure', TexyConfigRules::FIGURE_TAGS],
+            'imageParagraphTag' => ['div', TexyConfigRules::IMAGE_PARAGRAPH_TAGS],
+        ] as $key => [$default, $allowlist]) {
+            $tag = $htmlOutput[$key] ?? null;
+
+            if (is_string($tag) && !in_array(strtolower($tag), $allowlist, true)) {
+                $htmlOutput[$key] = $default;
+                $restricted = true;
+                self::htmlOutputRestricted($messages, $key);
+            }
+        }
+
+        $allowedClasses = self::capAllowedClasses($server);
+
+        if ($allowedClasses !== null) {
+            foreach (['emoticonClass', 'figureClass'] as $key) {
+                $class = $htmlOutput[$key] ?? null;
+
+                if (is_string($class) && $class !== '' && !self::generatedClassAllowed($class, $allowedClasses)) {
+                    $htmlOutput[$key] = null;
+                    $restricted = true;
+                    self::htmlOutputRestricted($messages, $key);
+                }
+            }
+
+            foreach ([
+                'textAlignClasses',
+                'verticalAlignClasses',
+                'floatClasses',
+                'horizontalRuleClasses',
+            ] as $key) {
+                $map = self::mapToArray($htmlOutput[$key] ?? null);
+
+                if ($map === null) {
+                    continue;
+                }
+
+                $mapRestricted = false;
+
+                foreach ($map as $name => $class) {
+                    if (is_string($class) && $class !== '' && !self::generatedClassAllowed($class, $allowedClasses)) {
+                        $map[$name] = null;
+                        $mapRestricted = true;
+                        self::htmlOutputRestricted($messages, $key . '.' . $name);
+                    }
+                }
+
+                if ($mapRestricted) {
+                    $htmlOutput[$key] = $map;
+                    $restricted = true;
+                }
+            }
+        }
+
+        $phraseTags = self::mapToArray($htmlOutput['phraseTags'] ?? null);
+
+        if ($phraseTags !== null) {
+            foreach ($phraseTags as $phrase => $tag) {
+                if (!is_string($tag) || in_array(strtolower($tag), TexyConfigRules::PHRASE_TAGS, true)) {
+                    continue;
+                }
+
+                $phraseTags[$phrase] = self::DEFAULT_PHRASE_TAGS[$phrase] ?? 'span';
+                $restricted = true;
+                self::htmlOutputRestricted($messages, 'phraseTags.' . $phrase);
+            }
+
+            if ($restricted) {
+                $htmlOutput['phraseTags'] = $phraseTags;
+            }
+        }
+
+        // Written back only on an actual restriction, like htmlPolicy.
+        if ($restricted) {
+            $requested['htmlOutput'] = $htmlOutput;
+        }
+
+        return $requested;
+    }
+
+    /**
+     * @param array{
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     * } $messages
+     */
+    private static function htmlOutputRestricted(array &$messages, string $option): void
+    {
+        ConfigMessages::addWarning(
+            $messages,
+            'SERVER_RESTRICTED_HTML_OUTPUT',
+            sprintf(
+                'htmlOutput.%s was restricted by the server configuration.',
+                $option,
+            ),
+            ['option' => $option],
+        );
+    }
+
+    /**
+     * The scheme list apply() will end up with: the client's list after
+     * the cap intersection, or no scheme when the block or the list is
+     * absent or invalid (apply()'s safe default).
+     *
+     * @param array<string, mixed> $requested
+     *
+     * @return list<string>
+     */
+    private static function effectiveSchemes(array $requested, string $option): array
+    {
+        $urlPolicy = self::mapToArray($requested['urlPolicy'] ?? null, allowEmptyList: false);
+
+        if ($urlPolicy === null || !array_key_exists($option, $urlPolicy)) {
+            return [];
+        }
+
+        $kind = $option === 'linkSchemes' ? 'link' : 'image';
+
+        return UrlPolicyRules::validateSchemeList($urlPolicy[$option], $kind) ?? [];
+    }
+
+    /**
+     * The cap's allowedClasses, or null when the cap does not name it
+     * (then generated classes are unrestricted, the usual cap
+     * semantics). The cap governs, not the client: a forged client
+     * configuration claiming allowedClasses true must not smuggle
+     * generated classes past a cap that forbids them. The value was
+     * already validated by constrainHtmlPolicy() when present.
+     *
+     * @param array<string, mixed> $server
+     *
+     * @return array<int, string>|bool|null
+     */
+    private static function capAllowedClasses(array $server): array|bool|null
+    {
+        $htmlPolicy = self::mapToArray($server['htmlPolicy'] ?? null);
+
+        if ($htmlPolicy === null || !array_key_exists('allowedClasses', $htmlPolicy)) {
+            return null;
+        }
+
+        $allowedClasses = $htmlPolicy['allowedClasses'];
+
+        if (is_bool($allowedClasses)) {
+            return $allowedClasses;
+        }
+
+        if (!is_array($allowedClasses)) {
+            return null;
+        }
+
+        return self::stringItems($allowedClasses);
+    }
+
+    /** @param array<int, string>|bool $allowedClasses */
+    private static function generatedClassAllowed(string $class, array|bool $allowedClasses): bool
+    {
+        if ($allowedClasses === true) {
+            return true;
+        }
+
+        if (!is_array($allowedClasses)) {
+            return false;
+        }
+
+        $names = preg_split('/\s+/', trim($class));
+
+        foreach ($names === false ? [] : $names as $name) {
+            if ($name !== '' && !in_array($name, $allowedClasses, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A base URL is allowed when it is relative (Texy prepends it to a
+     * checked relative URL) or carries a scheme from the effective
+     * list; an absolute base must name its scheme, so a
+     * protocol-relative base is refused. Whitespace, control
+     * characters and backslashes are
+     * refused outright: browsers strip or reinterpret them, so
+     * "java\tscript:" or "\\host" must not slip past the scheme check.
+     *
+     * @param list<string> $schemes
+     */
+    private static function baseUrlAllowed(string $base, array $schemes): bool
+    {
+        if (preg_match('/[\x00-\x20\x7F\\\\]/', $base) === 1) {
+            return false;
+        }
+
+        if (str_starts_with($base, '//')) {
+            return false;
+        }
+
+        if (preg_match('/^([a-zA-Z][a-zA-Z0-9+.-]*):/', $base, $matches) === 1) {
+            return in_array(strtolower($matches[1]), $schemes, true);
+        }
+
+        return true;
+    }
+
     /**
      * @param array<string, mixed> $requested
      * @param array{
@@ -371,7 +649,7 @@ final class ServerCap
         // omitting the block would bypass the enforcement that applies with
         // "config": {}. An invalid shape is reported with the same error
         // that apply() would give.
-        $current = self::mapToArray($requested['config'] ?? null);
+        $current = self::mapToArray($requested['config'] ?? null, allowEmptyList: false);
 
         if (!array_key_exists('config', $requested)) {
             $current = [];
@@ -880,18 +1158,20 @@ final class ServerCap
      * A value in a place where an object/map is expected. A JSON object
      * keeps its identity from decoding (stdClass) so that it is not
      * confused with a list even with numeric keys; here it is converted to
-     * an array. An empty array `[]` is an empty map; a non-empty list or
+     * an array. An empty array `[]` is an empty map — except where the
+     * contract's main blocks are read (`$allowEmptyList = false`), where
+     * `[]` is not an object, matching ConfigApplier. A non-empty list or
      * any other type is not a map (null).
      *
      * @return array<mixed, mixed>|null
      */
-    private static function mapToArray(mixed $value): ?array
+    private static function mapToArray(mixed $value, bool $allowEmptyList = true): ?array
     {
         if ($value instanceof \stdClass) {
             return get_object_vars($value);
         }
 
-        if (is_array($value) && ($value === [] || !array_is_list($value))) {
+        if (is_array($value) && (($allowEmptyList && $value === []) || !array_is_list($value))) {
             return $value;
         }
 

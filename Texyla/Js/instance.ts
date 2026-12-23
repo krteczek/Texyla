@@ -9,6 +9,7 @@ import type {
 import { Lifecycle } from './lifecycle.js';
 import { requestPreview, EndpointClientError } from './endpoint-client.js';
 import { buildToolbar } from './toolbar.js';
+import { getToolbarMap } from './button-registry.js';
 import { DialogManager } from './dialog.js';
 import { buildAboutContent } from './about.js';
 import { buildErrorsContent } from './notices.js';
@@ -45,7 +46,7 @@ import {
  */
 const SERVER_CAP_DOCS: Record<'cs' | 'en', string> = {
   cs: 'https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/cs/security.md#serverov%C3%BD-strop',
-  en: 'https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/en/security.md#server-ceiling-optional',
+  en: 'https://github.com/krteczek/Texyla/blob/HEAD/Texyla/doc/en/security.md#server-ceiling',
 };
 
 /**
@@ -72,6 +73,9 @@ export class Instance implements TexylaEditor {
   readonly lifecycle: Lifecycle;
 
   private readonly onDestroyed: ((instance: Instance) => void) | undefined;
+  private readonly onInitFailed:
+    | ((instance: Instance, error: unknown) => void)
+    | undefined;
   private readonly errors: TexylaError[] = [];
 
   private readonly endpoint: string | null;
@@ -134,12 +138,14 @@ export class Instance implements TexylaEditor {
     config: TexylaConfigPayload,
     options: TexylaOptions,
     onDestroyed?: (instance: Instance) => void,
+    onInitFailed?: (instance: Instance, error: unknown) => void,
   ) {
     this.textarea = textarea;
     this.config = config;
     this.options = options;
     this.lifecycle = new Lifecycle();
     this.onDestroyed = onDestroyed;
+    this.onInitFailed = onInitFailed;
     this.endpoint = textarea.getAttribute('data-endpoint');
     this.theme = normalizeThemeName(textarea.getAttribute('data-theme'));
     this.assetsBase = normalizeAssetsBase(
@@ -179,6 +185,11 @@ export class Instance implements TexylaEditor {
           warning.params,
         );
       }
+
+      // Validate the toolbar map synchronously, before any asynchronous
+      // language load: an invalid map must fail init() itself, not the
+      // background build after the pack arrives.
+      getToolbarMap(this.config.toolbar);
 
       if (!this.hasEndpoint()) {
         this.addError(
@@ -245,7 +256,11 @@ export class Instance implements TexylaEditor {
     try {
       this.finishInit();
     } catch (err) {
+      // No caller is left to throw to: log it and let the library remove
+      // the failed instance from the registry and record a global error,
+      // instead of leaving a dead instance behind.
       console.error('Texyla: initialization failed:', err);
+      this.onInitFailed?.(this, err);
     }
   }
 
@@ -531,7 +546,14 @@ export class Instance implements TexylaEditor {
 
       if (this.lifecycle.is('initializing')) {
         // Still waiting for the initial pack: build now, in this language.
-        this.finishInit();
+        try {
+          this.finishInit();
+        } catch (err) {
+          // The caller gets the exception, and the registry must not
+          // keep the failed instance either.
+          this.onInitFailed?.(this, err);
+          throw err;
+        }
       } else if (this.lifecycle.is('ready')) {
         this.rebuildDom();
       }

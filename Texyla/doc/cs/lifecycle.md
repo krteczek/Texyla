@@ -70,17 +70,23 @@ Předpoklady inicializace:
 
 Skript knihovny se na stránku vkládá právě jednou. První načtení vytvoří globální objekt `window.Texyla` a automaticky zavolá `initAll()` (po `DOMContentLoaded`, případně hned, je-li dokument už načtený). **Druhé načtení skriptu vyhodí chybu** (`window.Texyla` již existuje), původní API nepřepíše a nic znovu neinicializuje; již vytvořené instance zůstávají funkční. Bez prohlížečového prostředí (`window`) načtení rovněž vyhodí chybu.
 
-### 4.1 Synchronní inicializace
+### 4.1 Inicializace a externí jazykový balíček
 
-`Texyla.init()` je synchronní.
+`Texyla.init()` nevrací `Promise` a nevyžaduje `async/await`. Konfigurace
+i mapa toolbaru se validují synchronně, takže neplatná konfigurace nebo
+mapa vyhodí výjimku přímo z `init()` a instance nevznikne.
 
-- Vrátí objekt instance až po dokončení inicializace.
-- Po návratu musí být editor připravený k použití.
-- Inicializace nevrací `Promise` a nevyžaduje `async/await`.
-- Všechny JavaScriptové části potřebné pro inicializaci musí být načteny před zavoláním metody.
-- Konfigurace a potřebné údaje musí být dostupné synchronně.
+Jediná asynchronní část inicializace je načtení externího jazykového
+balíčku (`data-lang` mimo zapečené `cs`/`en`): `init()` vrátí instanci ve
+stavu `initializing` a DOM editoru se postaví až po načtení balíčku, aby se
+toolbar neobjevil napůl přeložený; při selhání načtení se postaví anglicky.
+Teprve pak instance přejde do stavu `ready`. Kdyby sestavení DOM po načtení
+balíčku selhalo, instance se odstraní z registru a chyba se zapíše do
+`getGlobalErrors()` jako `INIT_FAILED` — mrtvá instance v registru
+nezůstane. Návratové pole `initAll()` je snímek: může obsahovat instanci
+ve stavu `initializing`, která později selže a z registru zmizí.
 
-Asynchronní zůstávají operace, které přirozeně vyžadují komunikaci se serverem, například vytváření náhledu.
+Asynchronní zůstávají i operace, které přirozeně vyžadují komunikaci se serverem, například vytváření náhledu.
 
 ### 4.2 Kontrola a příprava
 

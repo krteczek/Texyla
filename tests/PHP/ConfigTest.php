@@ -873,6 +873,26 @@ final class ConfigTest extends TestCase
         );
     }
 
+    public function testConstrainRejectsEmptyListConfigWithServerConfig(): void
+    {
+        // `[]` is not an object: the server values are still enforced,
+        // but the invalid client shape is reported, not silently repaired.
+        $result = Config::constrain(
+            ['config' => []],
+            ['config' => ['typography' => true]],
+        );
+
+        self::assertSame(
+            ['config' => ['typography' => true]],
+            $result['config'],
+        );
+        self::assertCount(1, $result['messages']['error']);
+        self::assertSame(
+            'INVALID_TEXY_CONFIG',
+            $result['messages']['error'][0]['code'],
+        );
+    }
+
     public function testConstrainDoesNotAddKeyClientOmitted(): void
     {
         $result = Config::constrain(
@@ -1183,4 +1203,183 @@ final class ConfigTest extends TestCase
         $messages = Config::apply(new Texy(), $result['config']);
         self::assertSame([], $messages['error']);
     }
+    public function testConstrainRestrictsHtmlOutputBaseUrlScheme(): void
+    {
+        $result = Config::constrain(
+            [
+                'urlPolicy' => [
+                    'linkSchemes' => ['https'],
+                    'imageSchemes' => ['https'],
+                ],
+                'htmlOutput' => [
+                    'linkBaseUrl' => 'javascript:alert(1)//',
+                    'imageBaseUrl' => 'data:text/html;base64,x',
+                ],
+            ],
+            Config::loadServerConfig(),
+        );
+
+        self::assertSame(
+            ['linkBaseUrl' => null, 'imageBaseUrl' => null],
+            $result['config']['htmlOutput'],
+        );
+        self::assertSame(
+            ['SERVER_RESTRICTED_HTML_OUTPUT', 'SERVER_RESTRICTED_HTML_OUTPUT'],
+            array_column($result['messages']['warning'], 'code'),
+        );
+
+        $texy = new Texy();
+        Config::apply($texy, $result['config']);
+        self::assertNull($texy->htmlOutput->linkBaseUrl);
+        self::assertNull($texy->htmlOutput->imageBaseUrl);
+    }
+
+    public function testConstrainKeepsAllowedHtmlOutputBaseUrls(): void
+    {
+        $htmlOutput = [
+            'linkBaseUrl' => 'https://example.com/',
+            'imageBaseUrl' => '/images/',
+        ];
+        $result = Config::constrain(
+            [
+                'urlPolicy' => [
+                    'linkSchemes' => ['https'],
+                    'imageSchemes' => ['https'],
+                ],
+                'htmlOutput' => $htmlOutput,
+            ],
+            Config::loadServerConfig(),
+        );
+
+        self::assertSame($htmlOutput, $result['config']['htmlOutput']);
+        self::assertSame([], $result['messages']['warning']);
+    }
+
+    public function testConstrainRestrictsActiveHtmlOutputTags(): void
+    {
+        $result = Config::constrain(
+            [
+                'htmlPolicy' => ['allowedTags' => false],
+                'htmlOutput' => [
+                    'phraseTags' => ['strong' => 'script', 'emphasis' => 'b'],
+                    'figureTag' => 'style',
+                    'imageParagraphTag' => 'iframe',
+                ],
+            ],
+            Config::loadServerConfig(),
+        );
+
+        self::assertSame(
+            [
+                'phraseTags' => ['strong' => 'strong', 'emphasis' => 'b'],
+                'figureTag' => 'figure',
+                'imageParagraphTag' => 'div',
+            ],
+            $result['config']['htmlOutput'],
+        );
+        self::assertCount(3, $result['messages']['warning']);
+
+        $texy = new Texy();
+        $texy->allowedSyntax = ['phrase/strong' => true];
+        Config::apply($texy, $result['config']);
+        $texy->allowedSyntax = ['phrase/strong' => true];
+        self::assertStringContainsString(
+            '<strong>alert(1)</strong>',
+            $texy->toHtml('**alert(1)**'),
+        );
+    }
+
+    public function testConstrainHtmlOutputTagAllowlistIsAbsolute(): void
+    {
+        // Even a cap and client that both allow script as raw HTML do
+        // not make it a generated tag; benign tags pass.
+        $result = Config::constrain(
+            [
+                'htmlPolicy' => ['allowedTags' => ['script' => []]],
+                'htmlOutput' => [
+                    'phraseTags' => ['strong' => 'script', 'code' => 'kbd'],
+                    'figureTag' => 'aside',
+                    'imageParagraphTag' => 'section',
+                ],
+            ],
+            ['htmlPolicy' => ['allowedTags' => ['script' => []]]],
+        );
+
+        self::assertSame(
+            [
+                'phraseTags' => ['strong' => 'strong', 'code' => 'kbd'],
+                'figureTag' => 'aside',
+                'imageParagraphTag' => 'section',
+            ],
+            $result['config']['htmlOutput'],
+        );
+        self::assertCount(1, $result['messages']['warning']);
+    }
+
+    public function testConstrainRestrictsGeneratedClassesByCap(): void
+    {
+        $htmlOutput = [
+            'emoticonClass' => 'smajlik',
+            'figureClass' => 'obrazek',
+            'textAlignClasses' => ['left' => 'vlevo'],
+        ];
+
+        // The shipped cap forbids classes: generated ones are removed.
+        $result = Config::constrain(
+            ['htmlOutput' => $htmlOutput],
+            Config::loadServerConfig(),
+        );
+        self::assertSame(
+            [
+                'emoticonClass' => null,
+                'figureClass' => null,
+                'textAlignClasses' => ['left' => null],
+            ],
+            $result['config']['htmlOutput'],
+        );
+        self::assertCount(3, $result['messages']['warning']);
+
+        // A cap that allows classes (the demo admin ceiling) keeps them,
+        // and a cap that does not name allowedClasses does not restrict.
+        foreach ([
+            ['htmlPolicy' => ['allowedClasses' => true]],
+            [],
+        ] as $cap) {
+            $result = Config::constrain(['htmlOutput' => $htmlOutput], $cap);
+            self::assertSame($htmlOutput, $result['config']['htmlOutput']);
+            self::assertSame([], $result['messages']['warning']);
+        }
+
+        // A list cap keeps only the listed classes.
+        $result = Config::constrain(
+            ['htmlOutput' => $htmlOutput],
+            ['htmlPolicy' => ['allowedClasses' => ['smajlik']]],
+        );
+        self::assertSame(
+            [
+                'emoticonClass' => 'smajlik',
+                'figureClass' => null,
+                'textAlignClasses' => ['left' => null],
+            ],
+            $result['config']['htmlOutput'],
+        );
+    }
+
+    public function testConstrainRestrictsProtocolRelativeBaseUrl(): void
+    {
+        $result = Config::constrain(
+            [
+                'urlPolicy' => ['linkSchemes' => ['http', 'https']],
+                'htmlOutput' => ['linkBaseUrl' => '//evil.example/'],
+            ],
+            Config::loadServerConfig(),
+        );
+
+        self::assertSame(
+            ['linkBaseUrl' => null],
+            $result['config']['htmlOutput'],
+        );
+        self::assertCount(1, $result['messages']['warning']);
+    }
+
 }

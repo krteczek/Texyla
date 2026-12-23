@@ -70,17 +70,26 @@ Initialization prerequisites:
 
 The library script is included on the page exactly once. The first load creates the global `window.Texyla` object and automatically calls `initAll()` (after `DOMContentLoaded`, or immediately if the document has already loaded). **Loading the script a second time throws an error** (`window.Texyla` already exists), does not overwrite the original API, and does not initialize anything again; already created instances remain functional. Without a browser environment (`window`), loading likewise throws an error.
 
-### 4.1 Synchronous initialization
+### 4.1 Initialization and external language packs
 
-`Texyla.init()` is synchronous.
+`Texyla.init()` does not return a `Promise` and does not require
+`async/await`. The configuration and the toolbar map are validated
+synchronously, so an invalid configuration or map throws directly from
+`init()` and no instance is created.
 
-- It returns the instance object only after initialization has completed.
-- After it returns, the editor must be ready for use.
-- Initialization does not return a `Promise` and does not require `async/await`.
-- All JavaScript parts needed for initialization must be loaded before the method is called.
-- The configuration and the required data must be available synchronously.
+The only asynchronous part of initialization is loading an external
+language pack (`data-lang` other than the baked-in `cs`/`en`): `init()`
+returns the instance in the `initializing` state and the editor DOM is
+built only after the pack has loaded, so the toolbar never appears
+half-translated; if loading fails, it is built in English. Only then does
+the instance move to the `ready` state. If building the DOM after the pack
+load were to fail, the instance is removed from the registry and the error
+is recorded in `getGlobalErrors()` as `INIT_FAILED` — no dead instance is
+left in the registry. The array returned by `initAll()` is a snapshot: it
+may contain an `initializing` instance that later fails and leaves the
+registry.
 
-Operations that naturally require communication with the server, such as generating the preview, remain asynchronous.
+Operations that naturally require communication with the server, such as generating the preview, remain asynchronous as well.
 
 ### 4.2 Validation and preparation
 

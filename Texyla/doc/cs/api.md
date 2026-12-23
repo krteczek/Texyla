@@ -192,7 +192,8 @@ Načte mapu emotikonů ze serverového souboru `texyla-emoticons.json`. Mapa nen
 **Použití v aplikaci** – tutéž mapu, jakou použije endpoint pro náhled:
 
 ```php
-$texy = new Texy\Texy();
+// $texy je instance aplikace nastavená podle jejích pravidel
+// (pro nedůvěryhodný vstup např. Texy\Configurator::safeMode($texy, true);)
 $texy->config->emoticons = Texyla\Config::loadEmoticons();
 ```
 

@@ -115,4 +115,28 @@ final class TexyConfigRules
 
     /** Shape of an HTML tag name (including custom elements with a hyphen). */
     public const TAG_NAME_PATTERN = '/^[a-zA-Z][a-zA-Z0-9-]*$/';
+
+    /**
+     * Generated tags the endpoint accepts in htmlOutput, per field. An
+     * absolute structural ceiling like the url-schemes registry: a
+     * forged client configuration must not turn a phrase into a script,
+     * form or custom element, whatever the policies say. Benign
+     * presentation tags a host plausibly configures are listed; the
+     * rest falls back to the Texy default with a warning.
+     *
+     * @var list<string>
+     */
+    public const PHRASE_TAGS = [
+        'strong', 'em', 'b', 'i', 'ins', 'del', 'sup', 'sub', 'span',
+        'abbr', 'q', 'code', 'kbd', 'samp', 'mark', 'small', 'cite',
+        'dfn', 'var', 's', 'u',
+    ];
+
+    /** @var list<string> */
+    public const FIGURE_TAGS = ['figure', 'div', 'section', 'aside', 'article'];
+
+    /** @var list<string> */
+    public const IMAGE_PARAGRAPH_TAGS = [
+        'div', 'section', 'aside', 'article', 'figure', 'p',
+    ];
 }

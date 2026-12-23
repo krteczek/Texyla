@@ -240,15 +240,103 @@ function validateButtons(value: unknown): ButtonDefinition[] {
 
     if (item.type === 'dialog') {
       validateDialog(item.dialog, i);
+      validateDialogTemplate(item, i);
     }
     if (item.insert !== undefined) {
       validateInsert(item.insert, i);
     }
+    validateButtonShape(item, i);
 
     result.push(item as unknown as ButtonDefinition);
   }
 
   return result;
+}
+
+/**
+ * The parts a button needs to work at click time, checked at init so a
+ * broken map fails there instead of on the first click. The table, image
+ * and span dialogs are built in code and need no template.
+ */
+function validateButtonShape(
+  item: Record<string, unknown>,
+  index: number,
+): void {
+  const insert = isObject(item.insert) ? item.insert : undefined;
+
+  if (item.type === 'wrap') {
+    if (
+      insert === undefined ||
+      typeof insert.before !== 'string' ||
+      typeof insert.after !== 'string'
+    ) {
+      throw new Error(
+        `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) musí mít insert.before a insert.after.`,
+      );
+    }
+  }
+
+  if (item.type === 'insert') {
+    if (insert === undefined || typeof insert.before !== 'string') {
+      throw new Error(
+        `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) musí mít insert.before.`,
+      );
+    }
+  }
+
+  if (item.type === 'dialog') {
+    const builtInCode = ['table', 'image', 'span'].includes(
+      item.id as string,
+    );
+
+    if (
+      !builtInCode &&
+      (insert === undefined ||
+        typeof insert.template !== 'string' ||
+        insert.template.trim() === '')
+    ) {
+      throw new Error(
+        `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) musí mít neprázdnou insert.template.`,
+      );
+    }
+  }
+}
+
+/**
+ * Every {placeholder} in a dialog template must name a dialog field;
+ * an unknown one would silently render as empty text on submit.
+ */
+function validateDialogTemplate(
+  item: Record<string, unknown>,
+  index: number,
+): void {
+  if (['table', 'image', 'span'].includes(item.id as string)) {
+    return;
+  }
+
+  const insert = isObject(item.insert) ? item.insert : undefined;
+  const template = insert?.template;
+
+  if (typeof template !== 'string') {
+    return; // validateButtonShape reports the missing template.
+  }
+
+  const dialog = isObject(item.dialog) ? item.dialog : undefined;
+  const fields = Array.isArray(dialog?.fields) ? dialog.fields : [];
+  const names = new Set(
+    fields
+      .filter(isObject)
+      .map((field) => field.name)
+      .filter((name): name is string => typeof name === 'string'),
+  );
+
+  for (const match of template.matchAll(/\{([a-zA-Z0-9_-]+)\}/g)) {
+    if (!names.has(match[1]!)) {
+      throw new Error(
+        `Texyla: toolbar.json: buttons[${index}] (${String(item.id)}) má v insert.template neznámý placeholder {${match[1]}}.`,
+      );
+    }
+  }
 }
 
 function validateSyntaxRule(value: unknown, path: string): void {
@@ -366,21 +454,70 @@ function validateDialog(value: unknown, index: number): void {
 
   const types = ['text', 'url', 'textarea', 'number', 'select', 'checkbox'];
 
+  const seenNames = new Set<string>();
+
   for (const field of value.fields) {
-    if (!isObject(field) || typeof field.name !== 'string') {
+    if (!isObject(field) || typeof field.name !== 'string' || field.name === '') {
       throw new Error(`Texyla: toolbar.json: buttons[${index}].dialog.fields obsahuje pole bez jména.`);
     }
 
+    if (seenNames.has(field.name)) {
+      throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" je v dialogu dvakrát.`);
+    }
+    seenNames.add(field.name);
+
     if (typeof field.type !== 'string' || !types.includes(field.type)) {
       throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má neplatný typ.`);
+    }
+
+    if (field.required !== undefined && typeof field.required !== 'boolean') {
+      throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má neplatnou hodnotu required.`);
     }
 
     if (field.singleWord !== undefined && typeof field.singleWord !== 'boolean') {
       throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má neplatnou hodnotu singleWord.`);
     }
 
-    if (field.type === 'select' && !Array.isArray(field.options)) {
-      throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" musí mít options.`);
+    for (const bound of ['min', 'max'] as const) {
+      if (
+        field[bound] !== undefined &&
+        (typeof field[bound] !== 'number' || !Number.isFinite(field[bound]))
+      ) {
+        throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má neplatnou hodnotu ${bound}.`);
+      }
+    }
+
+    if (
+      typeof field.min === 'number' &&
+      typeof field.max === 'number' &&
+      field.min > field.max
+    ) {
+      throw new Error(`Texyla: toolbar.json: pole dialogu "${field.name}" má min větší než max.`);
+    }
+
+    if (field.type === 'select' || field.options !== undefined) {
+      validateDialogOptions(field.options, field.name);
+    }
+  }
+}
+
+function validateDialogOptions(value: unknown, fieldName: string): void {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(
+      `Texyla: toolbar.json: pole dialogu "${fieldName}" musí mít neprázdné options.`,
+    );
+  }
+
+  for (const option of value) {
+    if (
+      !isObject(option) ||
+      typeof option.value !== 'string' ||
+      typeof option.labelKey !== 'string' ||
+      option.labelKey === ''
+    ) {
+      throw new Error(
+        `Texyla: toolbar.json: pole dialogu "${fieldName}" má neplatnou volbu v options (value a labelKey musí být řetězce).`,
+      );
     }
   }
 }

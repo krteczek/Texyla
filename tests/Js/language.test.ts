@@ -341,6 +341,31 @@ describe('jazyk editoru', () => {
     editor.destroy();
   });
 
+  it('externí jazyk + neplatný toolbar shodí init synchronně', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({ 'data-lang': 'de' });
+    ta.setAttribute(
+      'data-texyla-toolbar',
+      JSON.stringify({
+        buttons: [
+          {
+            id: 'x',
+            labelKey: 'button.bold',
+            titleKey: 'button.bold.title',
+            icon: null,
+            type: 'wrap',
+            enabled: true,
+          },
+        ],
+        layout: [{ type: 'button', id: 'x' }],
+      }),
+    );
+
+    expect(() => Texyla.init(ta)).toThrow(/insert\.before/);
+    expect(Texyla.getInstance(ta)).toBeNull();
+    expect(Texyla.getInstances()).toHaveLength(0);
+  });
+
   it('neplatný kód v data-lang spadne rovnou na en bez fetche', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(

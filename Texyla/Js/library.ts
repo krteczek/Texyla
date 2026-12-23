@@ -25,9 +25,28 @@ export class Library {
     const config: TexylaConfigPayload = readConfigFromTextarea(textarea);
 
     // Callback for registry cleanup — called from instance.destroy().
-    const instance = new Instance(textarea, config, options, (inst) => {
-      this.removeFromRegistry(textarea, inst);
-    });
+    const instance = new Instance(
+      textarea,
+      config,
+      options,
+      (inst) => {
+        this.removeFromRegistry(textarea, inst);
+      },
+      (inst, err) => {
+        // Asynchronous init failure (external language pack): the same
+        // cleanup and global error as a synchronous initAll() failure.
+        this.removeFromRegistry(textarea, inst);
+        const message = err instanceof Error ? err.message : String(err);
+        this.globalErrors.push({
+          code: 'INIT_FAILED',
+          message,
+          severity: 'error',
+          source: 'instance',
+          timestamp: Date.now(),
+          element: textarea,
+        });
+      },
+    );
 
     this.instancesByTextarea.set(textarea, instance);
     this.instances.push(instance);
