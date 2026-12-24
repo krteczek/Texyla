@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 /**
- * Testy validace konfigurace z data-texyla-config.
+ * Tests for validation of the configuration from data-texyla-config.
  */
 
 let dom: JSDOM;
@@ -21,11 +21,36 @@ const VALID_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic',
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -199,4 +224,394 @@ describe('readConfigFromTextarea', () => {
     const cfg = readConfigFromTextarea(makeTextarea(raw));
     expect(cfg.htmlPolicy.allowedTags).toEqual({});
   });
+});
+describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
+  it('urlPolicy a htmlOutput se načtou', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      urlPolicy: { linkSchemes: ['http', 'https'], imageSchemes: [] },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.urlPolicy.linkSchemes).toEqual(['http', 'https']);
+    expect(cfg.urlPolicy.imageSchemes).toEqual([]);
+    expect(cfg.htmlOutput.figureTag).toBe('figure');
+    expect(cfg.config.headingBalancing).toBe('dynamic');
+  });
+
+  it('urlPolicy: prázdný seznam znamená žádné schéma, duplicity se deduplikují', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      urlPolicy: { linkSchemes: [], imageSchemes: ['https', 'http', 'https'] },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.urlPolicy.linkSchemes).toEqual([]);
+    expect(cfg.urlPolicy.imageSchemes).toEqual(['http', 'https']);
+  });
+
+  it('urlPolicy: schéma mimo registr → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      urlPolicy: { linkSchemes: ['javascript', 'https'], imageSchemes: [] },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /urlPolicy\.linkSchemes/,
+    );
+  });
+
+  it('urlPolicy: vzor místo seznamu → throw', () => {
+    for (const linkSchemes of ['~(https?:)+$~A', '~https?:~A', null, 42]) {
+      const raw = JSON.stringify({
+        ...VALID_CONFIG,
+        urlPolicy: { linkSchemes, imageSchemes: [] },
+      });
+      expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+        /urlPolicy\.linkSchemes/,
+      );
+    }
+  });
+
+  it('urlPolicy: tel pro obrázky není v registru → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      urlPolicy: { linkSchemes: ['tel'], imageSchemes: ['tel'] },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /urlPolicy\.imageSchemes/,
+    );
+  });
+
+  it('warnings: unsupported-url-policy se načte', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      warnings: [
+        {
+          code: 'unsupported-url-policy',
+          message: 'server text',
+          option: 'linkSchemes',
+          params: { option: 'linkSchemes' },
+        },
+      ],
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.warnings).toEqual([
+      {
+        code: 'unsupported-url-policy',
+        message: 'server text',
+        option: 'linkSchemes',
+        params: { option: 'linkSchemes' },
+      },
+    ]);
+  });
+
+  it('urlPolicy chybí → throw', () => {
+    const { urlPolicy: _ignored, ...rest } = VALID_CONFIG;
+    expect(() =>
+      readConfigFromTextarea(makeTextarea(JSON.stringify(rest))),
+    ).toThrow(/urlPolicy/);
+  });
+
+  it('htmlOutput chybí → throw', () => {
+    const { htmlOutput: _ignored, ...rest } = VALID_CONFIG;
+    expect(() =>
+      readConfigFromTextarea(makeTextarea(JSON.stringify(rest))),
+    ).toThrow(/htmlOutput/);
+  });
+
+  it('neplatný název značky v htmlOutput → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, figureTag: 'div><script' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /figureTag/,
+    );
+  });
+
+  it('neplatné headingBalancing → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingBalancing: 'sideways' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /headingBalancing/,
+    );
+  });
+
+  it('neplatný tvar locales → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        locales: { cs: { quotes: ['„', '“'] } },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /locales/,
+    );
+  });
+
+  it('prázdné mapy jako [] projdou', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, phraseTags: [] },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.htmlOutput.phraseTags).toEqual({});
+  });
+  it('headingTop mimo 1–6 → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingTop: 9 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/headingTop/);
+  });
+
+  it('locale mimo mapu locales → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, locale: 'xx' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/locale/);
+  });
+
+  it('záporné hyphenationWordLimit a baseIndent → throw (jako PHP)', () => {
+    const raw1 = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw1)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const raw2 = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw2)))
+      .toThrow(/baseIndent/);
+  });
+
+  it('baseIndent nad 100 → throw, 100 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 101 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/baseIndent/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 100 },
+    });
+    expect(readConfigFromTextarea(makeTextarea(atMax)).htmlOutput.baseIndent)
+      .toBe(100);
+  });
+
+  it('hyphenationWordLimit nad 65535 → throw, 65535 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65536 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65535 },
+    });
+    expect(
+      readConfigFromTextarea(makeTextarea(atMax)).config.hyphenationWordLimit,
+    ).toBe(65535);
+  });
+
+  it('lineWrap nad bezpečným celým číslem → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: {
+        ...VALID_CONFIG.htmlOutput,
+        lineWrap: Number.MAX_SAFE_INTEGER + 1,
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/lineWrap/);
+  });
+
+  it('objekt s číselným klíčem není seznam → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedClasses: { 0: 'notice' },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedClasses/);
+  });
+
+  it('emoticons v configu se ignoruje (mapa je serverová)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, emoticons: { ':-)': '★' } },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.config).not.toHaveProperty('emoticons');
+  });
+
+  it('neplatný název značky v htmlOutput → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, figureTag: 'div><script' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /figureTag/,
+    );
+  });
+
+  it('neplatné headingBalancing → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingBalancing: 'sideways' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /headingBalancing/,
+    );
+  });
+
+  it('neplatný tvar locales → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        locales: { cs: { quotes: ['„', '“'] } },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw))).toThrow(
+      /locales/,
+    );
+  });
+
+  it('prázdné mapy jako [] projdou', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, phraseTags: [] },
+    });
+    const cfg = readConfigFromTextarea(makeTextarea(raw));
+    expect(cfg.htmlOutput.phraseTags).toEqual({});
+  });
+  it('headingTop mimo 1–6 → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingTop: 9 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/headingTop/);
+  });
+
+  it('locale mimo mapu locales → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, locale: 'xx' },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/locale/);
+  });
+
+  it('záporné hyphenationWordLimit a baseIndent → throw (jako PHP)', () => {
+    const raw1 = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw1)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const raw2 = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: -1 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw2)))
+      .toThrow(/baseIndent/);
+  });
+
+  it('baseIndent nad 100 → throw, 100 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 101 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/baseIndent/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: { ...VALID_CONFIG.htmlOutput, baseIndent: 100 },
+    });
+    expect(readConfigFromTextarea(makeTextarea(atMax)).htmlOutput.baseIndent)
+      .toBe(100);
+  });
+
+  it('hyphenationWordLimit nad 65535 → throw, 65535 projde (jako PHP)', () => {
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65536 },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/hyphenationWordLimit/);
+
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, hyphenationWordLimit: 65535 },
+    });
+    expect(
+      readConfigFromTextarea(makeTextarea(atMax)).config.hyphenationWordLimit,
+    ).toBe(65535);
+  });
+
+  it('lineWrap nad bezpečným celým číslem → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: {
+        ...VALID_CONFIG.htmlOutput,
+        lineWrap: Number.MAX_SAFE_INTEGER + 1,
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/lineWrap/);
+  });
+
+  it('objekt s číselným klíčem není seznam → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedClasses: { 0: 'notice' },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedClasses/);
+  });
+
+  it('neplatný název značky v allowedTags → throw (jako PHP)', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedTags: { 'div><script': true },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedTags/);
+  });
+
+  it('atributy allowedTags jako mapa místo seznamu → throw', () => {
+    const raw = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedTags: { a: { href: 'x' } },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(raw)))
+      .toThrow(/allowedTags/);
+  });
+
 });

@@ -3,12 +3,12 @@ import validSyntaxKeys from '../config/valid-syntax-keys.json';
 let cached: string[] | null = null;
 
 /**
- * Načte registr platných syntaxí Texy 4.
+ * Loads the registry of valid Texy 4 syntaxes.
  *
- * Zdroj: Texyla/config/valid-syntax-keys.json — jediný zdroj pravdy
- * pro PHP i TS. Obsahuje všechny nativní syntaxe Texy 4.
+ * Source: Texyla/config/valid-syntax-keys.json — the single source of truth
+ * for both PHP and TS. It contains all native Texy 4 syntaxes.
  *
- * @throws Error při neplatné struktuře JSON
+ * @throws Error on an invalid JSON structure
  */
 export function getValidSyntaxKeys(): string[] {
   if (cached !== null) {
@@ -32,7 +32,7 @@ export function getValidSyntaxKeys(): string[] {
   return result;
 }
 
-/** Pro testy — reset cache. */
+/** For tests — cache reset. */
 export function resetValidSyntaxKeysCache(): void {
   cached = null;
 }

@@ -4,32 +4,30 @@ declare(strict_types=1);
 
 namespace Texyla;
 
-use stdClass;
 use Texy\Texy;
 use Texyla\Http\PhpInputStream;
+use Texyla\Http\PhpRequestContext;
 use Texyla\Http\PhpResponseEmitter;
 use Texyla\Http\RequestBodyReader;
+use Texyla\Http\RequestContext;
 use Texyla\Http\ResponseEmitter;
-
-if (!defined('TEXYLA_ENTRY')) {
-    http_response_code(403);
-    exit;
-}
 
 final class Endpoint
 {
-    private const CONTRACT_VERSION = 1;
+    private const CONTRACT_VERSION = 2;
 
     /**
-     * @param array<string, mixed>|null $serverConfig Serverový strop ve
-     *        stejném tvaru jako konfigurace instance. Null znamená
-     *        "použij výchozí strop z Texyla/config/texyla-security.json";
-     *        prázdné pole znamená "žádný strop".
+     * @param array<string, mixed>|null $serverConfig Server cap; null = load
+     *     from texyla-security.json.
+     * @param array<string, string>|null $emoticons Emoticon map; null = load
+     *     from texyla-emoticons.json.
      */
     public function __construct(
         private readonly RequestBodyReader $input = new PhpInputStream(),
         private readonly ResponseEmitter $output = new PhpResponseEmitter(),
-        private readonly ?array $serverConfig = null,
+        private readonly RequestContext $context = new PhpRequestContext(),
+        private ?array $serverConfig = null,
+        private ?array $emoticons = null,
     ) {
     }
 
@@ -38,8 +36,8 @@ final class Endpoint
         $securityConfig = null;
 
         /** @var array{
-         *     error: list<array{code: string, message: string}>,
-         *     warning: list<array{code: string, message: string}>
+         *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+         *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
          * } $messages
          */
         $messages = [
@@ -50,43 +48,37 @@ final class Endpoint
         try {
             $securityConfig = SecurityConfiguration::fromConstants();
 
-            $raw = $this->input->read();
+            // 1. Method check.
+            if ($this->context->getMethod() !== 'POST') {
+                $this->emitError(405, 'METHOD_NOT_ALLOWED', 'Only POST is allowed.', $messages);
+                return;
+            }
+
+            // 2. Content-Type check.
+            $contentTypes = Config::loadEndpointContentType();
+            if ($this->context->getContentType() !== $contentTypes['request']) {
+                $this->emitError(415, 'UNSUPPORTED_MEDIA_TYPE', sprintf('Content-Type must be "%s".', $contentTypes['request']), $messages);
+                return;
+            }
+
+            // 3. Reading the input (bounded).
+            $raw = $this->input->read($securityConfig->getMaxRequestSize());
 
             if (strlen($raw) > $securityConfig->getMaxRequestSize()) {
-                $this->emitError(
-                    413,
-                    'REQUEST_TOO_LARGE',
-                    'Request body exceeds the allowed size.',
-                    $messages,
-                );
+                $this->emitError(413, 'REQUEST_TOO_LARGE', 'Request body exceeds the allowed size.', $messages);
                 return;
             }
 
+            // 4. Parsing the request. There is no separate text length limit:
+            // step 3 guards the size of the whole body.
             $request = $this->parseRequest($raw);
 
-            if (
-                $this->getCharacterLength($request->text)
-                > $securityConfig->getMaxInputLength()
-            ) {
-                $this->emitError(
-                    413,
-                    'INPUT_TOO_LARGE',
-                    'Input text exceeds the allowed length.',
-                    $messages,
-                );
-                return;
-            }
-
-            // Text z bílých znaků nemá co renderovat – konfiguraci
-            // nemá smysl validovat ani stropovat.
-            if (trim($request->text) === '') {
-                $this->emitSuccess('', $messages);
-                return;
-            }
-
+            // 5. Rendering (with an explicit serverConfig).
             $html = $this->renderWithMessages(
                 $request->text,
-                $this->constrainConfig($request->texyConfig, $messages),
+                $request->texyConfig,
+                $this->getServerConfig(),
+                $this->getEmoticons(),
                 $messages,
             );
 
@@ -96,286 +88,164 @@ final class Endpoint
                 $this->logInternalMessage($e, $securityConfig);
             }
 
-            $this->emitError(
-                400,
-                $e->errorCode,
-                $e->getMessage(),
-                $messages,
-            );
+            $this->emitError(400, $e->errorCode, $e->getMessage(), $messages, $e->params);
         } catch (\Throwable $e) {
             $this->logError($e, $securityConfig);
 
-            $this->emitError(
-                500,
-                'INTERNAL_ERROR',
-                'An internal error occurred.',
-                $messages,
-            );
+            $this->emitError(500, 'INTERNAL_ERROR', 'An internal error occurred.', $messages);
         }
     }
 
     /**
-     * Vyrenderuje text přes Texy 4 s danou konfigurací.
+     * Renders text through Texy 4 with the given configuration.
      *
      * @param array<string, mixed> $texyConfig
+     * @param array<string, mixed>|null $serverConfig
+     * @param array<string, string>|null $emoticons
      */
-    public function render(string $text, array $texyConfig): string
-    {
-        $messages = [
-            'error' => [],
-            'warning' => [],
-        ];
-
+    public function render(
+        string $text,
+        array $texyConfig,
+        ?array $serverConfig = null,
+        ?array $emoticons = null,
+    ): string {
+        $messages = ['error' => [], 'warning' => []];
         return $this->renderWithMessages(
             $text,
             $texyConfig,
+            $serverConfig ?? $this->getServerConfig(),
+            $emoticons ?? $this->getEmoticons(),
             $messages,
         );
     }
 
     /**
-     * Aplikuje serverový strop na klientskou konfiguraci.
-     *
-     * Strop může jen zúžit, nikdy rozšířit. Co omezil, ohlásí jako
-     * varování, aby klient věděl, že náhled neodpovídá jeho požadavku.
-     *
      * @param array<string, mixed> $texyConfig
+     * @param array<string, mixed>|null $serverConfig
+     * @param array<string, string> $emoticons
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
-     * } $messages
-     *
-     * @return array<string, mixed>
-     */
-    private function constrainConfig(
-        array $texyConfig,
-        array &$messages,
-    ): array {
-        $serverConfig = $this->serverConfig ?? Config::loadServerConfig();
-
-        if ($serverConfig === []) {
-            return $texyConfig;
-        }
-
-        $constrained = Config::constrain(
-            $texyConfig,
-            $serverConfig,
-        );
-
-        $messages['error'] = array_merge(
-            $messages['error'],
-            $constrained['messages']['error'],
-        );
-        $messages['warning'] = array_merge(
-            $messages['warning'],
-            $constrained['messages']['warning'],
-        );
-
-        return $constrained['config'];
-    }
-
-    /**
-     * Vyrenderuje text a předá zprávy o konfiguraci volajícímu.
-     *
-     * @param array<string, mixed> $texyConfig
-     * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private function renderWithMessages(
         string $text,
         array $texyConfig,
+        ?array $serverConfig,
+        array $emoticons,
         array &$messages,
     ): string {
-        if ($text === '') {
+        if (trim($text) === '') {
             return '';
         }
 
         $texy = new Texy();
 
-        $applyMessages = Config::apply($texy, $texyConfig);
+        // The cap is always applied. An empty cap [] means no cap for
+        // allowedSyntax/config/htmlPolicy, but urlPolicy still gets the
+        // shipped default schemes: a missing urlPolicy section must not
+        // leave a public endpoint without a scheme ceiling.
+        if ($serverConfig !== null) {
+            $constrained = Config::constrain($texyConfig, $serverConfig);
+            $texyConfig = $constrained['config'];
+            $messages = $constrained['messages'];
+        }
 
-        // Zprávy se sčítají – nesmí přepsat varování serverového stropu.
-        $messages['error'] = array_merge(
-            $messages['error'],
-            $applyMessages['error'],
-        );
-        $messages['warning'] = array_merge(
-            $messages['warning'],
-            $applyMessages['warning'],
-        );
+        $applied = Config::apply($texy, $texyConfig);
+
+        // The emoticon map is server-side, not client-side: it is set only
+        // after the client configuration is applied, and the client cannot
+        // change it.
+        $texy->config->emoticons = $emoticons;
+
+        foreach ($applied['error'] as $error) {
+            $messages['error'][] = $error;
+        }
+        foreach ($applied['warning'] as $warning) {
+            $messages['warning'][] = $warning;
+        }
 
         try {
             return $texy->toHtml($text);
         } catch (\Texy\InvalidInputException $e) {
-            throw new EndpointException(
-                'TEXY_INVALID_INPUT',
-                'Invalid input text.',
-                $e->getMessage(),
-            );
+            throw new EndpointException('TEXY_INVALID_INPUT', 'Invalid input text.', $e->getMessage());
         } catch (\Texy\Exception $e) {
-            throw new EndpointException(
-                'TEXY_ERROR',
-                'Text processing failed.',
-                $e->getMessage(),
-            );
+            throw new EndpointException('TEXY_ERROR', 'Text processing failed.', $e->getMessage());
         }
     }
 
-    private function getCharacterLength(string $text): int
+    private function logError(\Throwable $error, ?SecurityConfiguration $securityConfig): void
     {
-        $length = preg_match_all('/./us', $text);
-
-        if ($length === false) {
-            throw new \RuntimeException(
-                'Unable to determine input text length.',
-            );
-        }
-
-        return $length;
-    }
-
-    private function logError(
-        \Throwable $error,
-        ?SecurityConfiguration $securityConfig,
-    ): void {
         if ($securityConfig !== null && !$securityConfig->shouldLogErrors()) {
             return;
         }
-
-        error_log(
-            '[TEXYLA][ERROR] '
-            . $error::class
-            . ': '
-            . $error->getMessage(),
-        );
+        error_log('[TEXYLA][ERROR] ' . $error::class . ': ' . $error->getMessage());
     }
 
-    private function logInternalMessage(
-        EndpointException $e,
-        ?SecurityConfiguration $securityConfig,
-    ): void {
+    private function logInternalMessage(EndpointException $e, ?SecurityConfiguration $securityConfig): void
+    {
         if ($securityConfig !== null && !$securityConfig->shouldLogErrors()) {
             return;
         }
-
-        error_log(
-            '[TEXYLA][ERROR] '
-            . $e->errorCode
-            . ' (internal): '
-            . $e->getInternalMessage(),
-        );
+        error_log('[TEXYLA][ERROR] ' . $e->errorCode . ' (internal): ' . $e->getInternalMessage());
     }
 
     private function parseRequest(string $raw): EndpointRequest
     {
         if ($raw === '') {
-            throw new EndpointException(
-                'INVALID_REQUEST',
-                'Empty request body.',
-            );
+            throw new EndpointException('INVALID_REQUEST', 'Empty request body.', params: ['reason' => 'empty_body']);
         }
 
         try {
-            $data = json_decode(
-                $raw,
-                flags: JSON_THROW_ON_ERROR,
-            );
+            // Without associative decoding: a JSON array must not merge with
+            // an object ("[]" is not "{}"); the contract requires an object.
+            $decoded = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
-            throw new EndpointException(
-                'INVALID_JSON',
-                'Invalid JSON.',
-            );
+            throw new EndpointException('INVALID_JSON', 'Invalid JSON.');
         }
 
-        if (!$data instanceof stdClass) {
-            throw new EndpointException(
-                'INVALID_REQUEST',
-                'Request must be a JSON object.',
-            );
+        if (!$decoded instanceof \stdClass) {
+            throw new EndpointException('INVALID_REQUEST', 'Request must be a JSON object.', params: ['reason' => 'not_object']);
         }
 
-        $version = $data->version ?? null;
+        $data = get_object_vars($decoded);
 
+        $version = $data['version'] ?? null;
         if ($version !== self::CONTRACT_VERSION) {
-            throw new EndpointException(
-                'UNSUPPORTED_VERSION',
-                'Unsupported contract version.',
-            );
+            throw new EndpointException('UNSUPPORTED_VERSION', 'Unsupported contract version.');
         }
 
-        if (!property_exists($data, 'text')) {
+        if (!array_key_exists('text', $data)) {
             $text = '';
-        } elseif (is_string($data->text)) {
-            $text = $data->text;
+        } elseif (is_string($data['text'])) {
+            $text = $data['text'];
         } else {
-            throw new EndpointException(
-                'INVALID_REQUEST',
-                'Field "text" must be a string.',
-            );
+            throw new EndpointException('INVALID_REQUEST', 'Field "text" must be a string.', params: ['reason' => 'text_not_string']);
         }
 
-        $texyConfigRaw = $data->texyConfig ?? null;
-
-        if (!$texyConfigRaw instanceof stdClass) {
-            throw new EndpointException(
-                'INVALID_REQUEST',
-                'Field "texyConfig" must be an object.',
-            );
+        $texyConfigRaw = $data['texyConfig'] ?? null;
+        if (!$texyConfigRaw instanceof \stdClass) {
+            throw new EndpointException('INVALID_REQUEST', 'Field "texyConfig" must be an object.', params: ['reason' => 'texy_config_not_object']);
         }
 
-        return new EndpointRequest(
-            $text,
-            $this->convertJsonObjectToArray($texyConfigRaw),
-        );
-    }
+        // The root is an object by definition ("texyConfig": {} is an empty
+        // configuration); nested objects keep their object/list identity
+        // for structural validation.
+        /** @var array<string, mixed> $texyConfig */
+        $texyConfig = ConfigLoader::objectToArray(get_object_vars($texyConfigRaw));
 
-/**
- * Převede JSON objekt na asociativní pole.
- *
- * Vnořené objekty se převedou také.
- * JSON pole zůstávají PHP poli.
- *
- * @return array<string, mixed>
- */
-private function convertJsonObjectToArray(stdClass $object): array
-{
-    /** @var array<string, mixed> $result */
-    $result = get_object_vars($object);
-
-    foreach ($result as $key => $value) {
-        $result[$key] = $this->convertJsonValue($value);
-    }
-
-    return $result;
-}
-
-    private function convertJsonValue(mixed $value): mixed
-    {
-        if ($value instanceof stdClass) {
-            return $this->convertJsonObjectToArray($value);
-        }
-
-        if (is_array($value)) {
-            foreach ($value as $key => $item) {
-                $value[$key] = $this->convertJsonValue($item);
-            }
-        }
-
-        return $value;
+        return new EndpointRequest($text, $texyConfig);
     }
 
     /**
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
      */
     private function emitSuccess(string $html, array $messages): void
     {
         $status = $messages['error'] === [] ? 200 : 422;
-
         $this->emit($status, [
             'version' => self::CONTRACT_VERSION,
             'success' => true,
@@ -386,21 +256,20 @@ private function convertJsonObjectToArray(stdClass $object): array
 
     /**
      * @param array{
-     *     error: list<array{code: string, message: string}>,
-     *     warning: list<array{code: string, message: string}>
+     *     error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *     warning: list<array{code: string, message: string, params?: array<string, int|string>}>
      * } $messages
+     * @param array<string, int|string> $params
      */
-    private function emitError(
-        int $status,
-        string $code,
-        string $message,
-        array $messages,
-    ): void {
-        $messages['error'][] = [
-            'code' => $code,
-            'message' => $message,
-        ];
+    private function emitError(int $status, string $code, string $message, array $messages, array $params = []): void
+    {
+        $entry = ['code' => $code, 'message' => $message];
 
+        if ($params !== []) {
+            $entry['params'] = $params;
+        }
+
+        $messages['error'][] = $entry;
         $this->emit($status, [
             'version' => self::CONTRACT_VERSION,
             'success' => false,
@@ -414,17 +283,40 @@ private function convertJsonObjectToArray(stdClass $object): array
      */
     private function emit(int $status, array $data): void
     {
-        $json = json_encode(
-            $data,
-            JSON_THROW_ON_ERROR
-                | JSON_UNESCAPED_SLASHES
-                | JSON_UNESCAPED_UNICODE,
-        );
-
+        $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $contentTypes = Config::loadEndpointContentType();
         $this->output->emit(
             $status,
-            ['Content-Type' => 'application/json; charset=utf-8'],
+            [
+                'Content-Type' => $contentTypes['response'],
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'no-store',
+            ],
             $json,
         );
     }
+
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getServerConfig(): array
+    {
+        if ($this->serverConfig === null) {
+            $this->serverConfig = Config::loadServerConfig();
+        }
+        return $this->serverConfig;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getEmoticons(): array
+    {
+        if ($this->emoticons === null) {
+            $this->emoticons = Config::loadEmoticons();
+        }
+        return $this->emoticons;
+    }
+
 }

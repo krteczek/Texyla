@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
-/** Testy stavových prvků toolbaru: chyby a dialog „O Texyle“. */
+/** Tests for the toolbar status elements: errors and the "About Texyla" dialog. */
 
 let dom: JSDOM;
 let window: Window;
@@ -19,11 +19,36 @@ const BASE_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic',
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -41,13 +66,18 @@ beforeEach(() => {
   vi.resetModules();
 });
 
-function makeTextarea(warnings: typeof BASE_CONFIG.warnings): HTMLTextAreaElement {
+function makeTextarea(
+  warnings: typeof BASE_CONFIG.warnings,
+  theme: string = 'classic',
+): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
+  ta.setAttribute('data-lang', 'cs');
   ta.setAttribute(
     'data-texyla-config',
     JSON.stringify({ ...BASE_CONFIG, warnings }),
   );
   ta.setAttribute('data-endpoint', 'http://localhost/endpoint');
+  ta.setAttribute('data-theme', theme);
   document.body.appendChild(ta);
   return ta;
 }
@@ -95,7 +125,7 @@ describe('tlačítko chyb', () => {
     editor.destroy();
   });
 
-  it('klik otevře seznam chyb', async () => {
+  it('klik otevře seznam chyb s přeloženým varováním', async () => {
     const Texyla = await loadLibrary();
     const ta = makeTextarea([
       { code: 'unknown-syntax', message: 'Neznámá syntaxe.', syntax: 'x' },
@@ -108,7 +138,76 @@ describe('tlačítko chyb', () => {
 
     expect(items.length).toBe(1);
     expect(items[0]!.textContent).toContain('unknown-syntax');
-    expect(items[0]!.textContent).toContain('Neznámá syntaxe.');
+    // The warning is translated by code and the syntax name is filled in.
+    expect(items[0]!.textContent).toContain('Syntaxe „x“ je povolena');
+
+    editor.destroy();
+  });
+
+  it('u varování serverového stropu nabídne odkaz na dokumentaci', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea([]));
+
+    editor.addError(
+      'SERVER_RESTRICTED_HTML_POLICY',
+      'Server omezil HTML výstup.',
+      'warning',
+      'endpoint',
+      undefined,
+      { option: 'allowedTags' },
+    );
+    errorsButton().click();
+
+    const link = document.querySelector('.texyla-errors__help a');
+
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toBe('Jak funguje serverový strop');
+    expect(link?.getAttribute('href')).toContain('doc/cs/security.md');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener');
+
+    editor.destroy();
+  });
+
+  it.each(['classic', 'light', 'modern'])(
+    'téma %s používá místo znaku ⚠ SVG trojúhelník',
+    async (theme) => {
+      const Texyla = await loadLibrary();
+      const editor = Texyla.init(makeTextarea([], theme));
+
+      const icon = errorsButton().querySelector('img.texyla-toolbar__icon');
+
+      expect(icon).not.toBeNull();
+      expect(icon?.getAttribute('src')).toContain('icons-svg/Error.svg');
+
+      editor.destroy();
+    },
+  );
+
+  it('u běžné chyby se odkaz na dokumentaci nezobrazí', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea([]));
+
+    editor.addError('custom-code', 'Vlastní zpráva.');
+    errorsButton().click();
+
+    expect(document.querySelector('.texyla-errors__help')).toBeNull();
+
+    editor.destroy();
+  });
+
+  it('kód bez překladu zobrazí původní text zprávy', async () => {
+    const Texyla = await loadLibrary();
+    const editor = Texyla.init(makeTextarea([]));
+
+    editor.addError('custom-code', 'Vlastní zpráva.');
+    errorsButton().click();
+
+    const items = document.querySelectorAll('.texyla-errors__item');
+
+    expect(items.length).toBe(1);
+    expect(items[0]!.textContent).toContain('custom-code');
+    expect(items[0]!.textContent).toContain('Vlastní zpráva.');
 
     editor.destroy();
   });

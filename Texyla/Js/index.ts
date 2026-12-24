@@ -3,8 +3,8 @@ import { VERSION } from './version.js';
 import type { TexylaEditor, TexylaError, TexylaOptions } from './types.js';
 
 /**
- * Tady vzniká jediný globální objekt window.Texyla.
- * Pokud už existuje, knihovna ho NESMÍ přepsat.
+ * This is where the single global window.Texyla object is created.
+ * If it already exists, the library MUST NOT overwrite it.
  */
 
 interface TexylaGlobal {
@@ -15,9 +15,9 @@ interface TexylaGlobal {
   getInstances(): ReadonlyArray<TexylaEditor>;
   destroy(textarea: HTMLTextAreaElement): void;
   destroyAll(): void;
-  /** Vrátí globální chyby knihovny (např. z initAll). */
+  /** Returns the library's global errors (e.g. from initAll). */
   getGlobalErrors(): ReadonlyArray<TexylaError>;
-  /** Vymaže globální chyby knihovny. */
+  /** Clears the library's global errors. */
   clearGlobalErrors(): void;
 }
 
@@ -54,7 +54,7 @@ function install(): void {
 
   window.Texyla = api;
 
-  // V index.ts, na konci install()
+  // In index.ts, at the end of install()
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       window.Texyla?.initAll();

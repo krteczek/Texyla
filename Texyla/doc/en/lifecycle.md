@@ -28,8 +28,8 @@ The lifecycle must support multiple independent editors on a single page.
 2. Each instance has its own state and configuration.
 3. An instance must not affect other instances.
 4. Initialization must not create duplicate DOM elements or event listeners.
-5. Termination must release the resources created by the given instance.
-6. After termination, it must be possible to initialize the same textarea again.
+5. Termination must release the resources created by the given instance; the exception is the shared theme stylesheet `<link>`, which remains on the page (see 9.1).
+6. After termination, it must be possible to initialize the same textarea again, provided it is back in the DOM and meets the initialization prerequisites (see section 4 and 9.1).
 7. A failure of one instance must not automatically terminate the other instances.
 8. The internal lifecycle state is not part of the public API.
 
@@ -53,20 +53,43 @@ The states are internal. The surrounding application must not change them direct
 Public method:
 
 ```javascript
-const editor = Texyla.init(textarea, options);
+const editor = Texyla.init(textarea);
+// Equivalent, with no additional effect:
+// const editor = Texyla.init(textarea, options);
 ```
 
-### 4.1 Synchronous initialization
+The second parameter, `options`, has the type `TexylaOptions`, which is currently an **empty interface**: it has no recognized properties, and an object passed in has no effect on initialization. The editor is configured through the `data-*` attributes on the textarea (in particular `data-texyla-config`), not through `options`. The same applies to `options` in `initAll()` (see section 5).
 
-`Texyla.init()` is synchronous.
+Initialization prerequisites:
 
-- It returns the instance object only after initialization has completed.
-- After it returns, the editor must be ready for use.
-- Initialization does not return a `Promise` and does not require `async/await`.
-- All JavaScript parts needed for initialization must be loaded before the method is called.
-- The configuration and the required data must be available synchronously.
+- The first parameter must be an `HTMLTextAreaElement`; `null` or another type throws a `TypeError`.
+- The textarea must have a parent element (`parentNode` must not be `null`), because the editor wrapper is inserted before it. A detached textarea without a parent ends initialization with an exception; the surrounding application must insert it into the DOM first.
+- The `data-texyla-config` attribute is required and must contain a valid configuration according to the contract (a JSON object with the `allowedSyntax`, `warnings`, `config`, `htmlPolicy`, `urlPolicy`, and `htmlOutput` blocks). A missing attribute, invalid JSON, or an invalid structure throws an exception; no default configuration is silently substituted. If the `data-texyla-toolbar` attribute is present, it must likewise contain valid JSON and a valid toolbar map.
+- The `data-endpoint` attribute, by contrast, may be missing (its value is then `null`) and may also be empty: initialization proceeds, the instance reports a `MISSING_ENDPOINT` warning, and only the preview will not work.
+- The other attributes (`data-theme`, `data-assets-base`, `data-assets-version`, `data-lang`, `data-lang-switch`, etc.) are read when the instance is created; changing them later does not affect the running instance (see 4.3).
 
-Operations that naturally require communication with the server, such as generating the preview, remain asynchronous.
+The library script is included on the page exactly once. The first load creates the global `window.Texyla` object and automatically calls `initAll()` (after `DOMContentLoaded`, or immediately if the document has already loaded). **Loading the script a second time throws an error** (`window.Texyla` already exists), does not overwrite the original API, and does not initialize anything again; already created instances remain functional. Without a browser environment (`window`), loading likewise throws an error.
+
+### 4.1 Initialization and external language packs
+
+`Texyla.init()` does not return a `Promise` and does not require
+`async/await`. The configuration and the toolbar map are validated
+synchronously, so an invalid configuration or map throws directly from
+`init()` and no instance is created.
+
+The only asynchronous part of initialization is loading an external
+language pack (`data-lang` other than the baked-in `cs`/`en`): `init()`
+returns the instance in the `initializing` state and the editor DOM is
+built only after the pack has loaded, so the toolbar never appears
+half-translated; if loading fails, it is built in English. Only then does
+the instance move to the `ready` state. If building the DOM after the pack
+load were to fail, the instance is removed from the registry and the error
+is recorded in `getGlobalErrors()` as `INIT_FAILED` — no dead instance is
+left in the registry. The array returned by `initAll()` is a snapshot: it
+may contain an `initializing` instance that later fails and leaves the
+registry.
+
+Operations that naturally require communication with the server, such as generating the preview, remain asynchronous as well.
 
 ### 4.2 Validation and preparation
 
@@ -96,7 +119,7 @@ It must not:
 - register duplicate listeners,
 - automatically change the configuration of the existing instance.
 
-Calling `init()` repeatedly is not a way to change the configuration of an already existing editor.
+A repeated call also ignores any textarea attributes changed in the meantime (`data-texyla-config`, `data-endpoint`, `data-theme`, `data-lang`, etc.) and any `options` passed in: the configuration is not re-read or revalidated, so it returns the existing instance even if the `data-texyla-config` attribute has meanwhile been removed or corrupted. Calling `init()` repeatedly is therefore not a way to change the configuration of an already existing editor; changed attributes take effect only after `destroy()` and a new initialization.
 
 ### 4.4 Initialization failure
 
@@ -116,7 +139,9 @@ Exceptions are used for genuinely erroneous states, not as a common way of contr
 
 ## 5. Initializing multiple editors
 
-The `Texyla.initAll(root, options)` method initializes the matching editors within the given DOM root.
+The `Texyla.initAll(root, options)` method initializes the matching editors within the given DOM root; without the `root` parameter, the whole document is searched. The `options` parameter is empty and has no effect, just as in `init()` (see section 4).
+
+`initAll()` searches only the root's descendants (`textarea[data-texyla-config]` inside `root`). **If the root itself is a textarea, it is not initialized**; the surrounding application must initialize it separately by calling `Texyla.init(root)`, or pass its parent.
 
 A failure while initializing one textarea must not stop the processing of other textareas.
 
@@ -130,7 +155,7 @@ The following applies:
 
 The developer must be able to determine which textarea failed and why.
 
-`initAll()` returns the array of created instances and stores errors in `getGlobalErrors()`; each error carries the textarea it concerns in the `element` field.
+`initAll()` returns an array of instances for the successfully processed textareas — **both newly created and already existing ones** (a repeated initialization returns the existing instance, see 4.3), so the return value is not a list of only new editors. Failed textareas are not in the array; their errors are stored in `getGlobalErrors()` (each carries the textarea it concerns in the `element` field) and are also logged to the console.
 
 ## 6. Dynamically added editors
 
@@ -166,22 +191,27 @@ A single uniform rule applies to all programmatic content changes:
 Example of changing the value directly through the textarea:
 
 ```javascript
-textarea.value = 'Nový obsah';
+textarea.value = 'New content';
 editor.refreshPreview();
 ```
 
 Example of changing the value through the instance's public API:
 
 ```javascript
-editor.setValue('Nový obsah');
+editor.setValue('New content');
 editor.refreshPreview();
 ```
 
 The `setValue(text)` method therefore sets the editor's content, but does not itself trigger a preview update.
 
-The `refreshPreview()` method is an explicit request to generate a new preview.
+The `refreshPreview()` method is an explicit request to generate a new preview. It does not change whether the preview is shown; in edit mode it loads the preview into the hidden panel, and subsequently switching to the preview sends the request again.
 
-Normal typing by the user in the editor follows the standard automatic preview update mechanism. This rule concerns programmatic content changes made by the surrounding application or through the public API.
+**Normal typing by the user in the editor does not automatically update the preview either**, and does not send any request to the server. A preview request is sent only:
+
+- when switching from editing to the preview with the preview button, or
+- when `editor.refreshPreview()` is called explicitly.
+
+Returning from the preview to editing cancels any in-flight request; switching to the preview again sends a new request with the current content. While the preview is shown, the textarea and the toolbar are hidden, so typing in the editor is not possible.
 
 ## 8. Asynchronous operations
 
@@ -199,6 +229,15 @@ For example, `AbortController` can be used to cancel requests.
 
 Each instance manages its requests independently.
 
+### 8.1 Switching the language (`setLanguage`)
+
+`editor.setLanguage(language)` switches the editor's interface language; the value is trimmed and lowercased.
+
+- **An unknown language is silently ignored**: the method ends without an exception or warning, and neither the language nor the DOM changes. Switching to the already set language is likewise without effect.
+- Switching to a different known language rebuilds the toolbar, dialogs, and preview. The textarea content is preserved.
+- The rebuild **cancels any in-flight preview request and ends preview mode**: the editor returns to edit mode, the shown preview is discarded, and a new one is not loaded automatically. The preview must be requested again by switching to it or by calling `refreshPreview()`.
+- If the rebuild fails, the instance's DOM is cleaned up, but **the original rebuild error never reaches the caller**: it is masked by an invalid state-transition error (`ready → failed`), or by an error from the cleanup itself. The language has already been switched by then (`getLanguage()` returns the new language), and the instance remains in the registry, so a repeated `init()` on the same textarea returns this non-functional instance instead of retrying. The remedy is `editor.destroy()` followed by a new initialization.
+
 ## 9. Terminating an instance
 
 Termination can be triggered by:
@@ -215,7 +254,9 @@ Texyla.destroy(textarea);
 
 Termination must be idempotent.
 
-The first call performs the complete termination of the instance. Every subsequent call on an already terminated instance ends safely without an exception, warning, or side effects.
+The first call performs the complete termination of the instance. Every subsequent call on an already terminated instance ends safely without an exception, warning, or side effects. The same applies to `Texyla.destroy(textarea)` when no instance exists for the textarea: it is a silent no-op.
+
+The first termination can, however, throw an exception: if cleaning up the DOM fails, the instance still transitions to the `destroyed` state and removes itself from the registry, and only then is the cleanup error passed to the caller. Further `destroy()` calls then end silently.
 
 On the first termination, the instance must:
 
@@ -224,7 +265,7 @@ On the first termination, the instance must:
 3. terminate or cancel any in-flight asynchronous operations where possible,
 4. remove its own event listeners,
 5. remove its own DOM elements,
-6. restore the original state of the textarea,
+6. return the textarea from the wrapper according to the rules in 9.1,
 7. release its own resources,
 8. remove itself from the registry of active instances,
 9. transition to the `destroyed` state.
@@ -233,29 +274,36 @@ Terminating one instance must not affect the other editors.
 
 ### 9.1 Restoring the original textarea
 
-After termination, the textarea must be returned to its original state.
+After termination, the toolbar, dialogs, preview, and wrapper are removed and the textarea is taken out of the wrapper. Restoring the original state has, however, these exact boundaries:
 
-This means:
+- Only the `data-texyla` marker is removed, and only if Texyla added it itself. A marker that was already on the textarea before initialization (e.g. from PHP) remains.
+- The `hidden` property is restored only if the preview was shown at the moment of `destroy()`: it is set to the value captured when the instance was created, overwriting even a change the surrounding application made in the meantime. If the preview was not shown, `destroy()` does not touch `hidden`.
+- Other attributes, classes, and styles of the textarea are not restored. Texyla does not change the textarea's classes or styles, so changes made by the surrounding application (including `data-texyla-config` and other `data-*` attributes) remain after termination.
+- The theme stylesheet `<link>` that Texyla inserted into the document head is not removed; it is shared and deduplicated among instances and remains even after `destroyAll()`.
+- The current text content of the textarea, its DOM element, and its identity are preserved.
+- The textarea's position: if the textarea is inside the wrapper and the wrapper has a parent, the textarea is inserted before the wrapper, that is, where the wrapper currently is — if the surrounding application moved the wrapper, the textarea returns to its new location, not necessarily the original one.
+- **If the surrounding application removed the wrapper from the document**, the textarea is merely taken out of it and remains detached outside the document; it is not returned to its original place. Before initializing it again, the surrounding application must reinsert it into the DOM itself (see the prerequisites in section 4). If the surrounding application moved the textarea itself out of the wrapper, `destroy()` does not move it anywhere.
 
-- remove the toolbar and all elements created by Texyla,
-- remove its own dialogs and preview,
-- restore the original textarea attributes,
-- restore the original CSS styles and classes that Texyla changed,
-- preserve the current text content of the textarea,
-- preserve the original DOM element and its identity,
-- preserve changes made by the surrounding application that Texyla itself did not make.
+After the restoration, it must be possible to initialize the same textarea again, provided it is inserted in the DOM and has a valid configuration.
 
-While restoring the original state, Texyla must not overwrite changes that the surrounding application made in the meantime and that are not its own.
+### 9.2 Methods after termination
 
-After the restoration, it must be possible to initialize the same textarea again.
+A reference to a terminated instance can still be held; its methods behave as follows:
+
+- `destroy()` is a silent no-op (see section 9).
+- `refreshPreview()` is a silent no-op: it sends no request and reports no error.
+- `getValue()`, `setValue(text)`, `focus()`, and `getElement()` keep working directly with the textarea.
+- `getErrors()`, `clearErrors()`, and `addError(...)` keep working with the instance's retained error list, only without any UI.
+- `getLanguage()` returns the last set language. `setLanguage()` with a known language changes only the stored language value, without rebuilding the DOM and without an error; an unknown language is silently ignored as usual.
+- `Texyla.getInstance(textarea)` returns `null` after termination, and a new `Texyla.init(textarea)` creates a new instance that re-reads the textarea's attributes.
 
 ## 10. Terminating multiple instances
 
 The `Texyla.destroyAll()` method attempts to terminate all active instances.
 
-A failure while terminating one instance must not prevent an attempt to terminate the other instances.
+A failure while terminating one instance must not prevent an attempt to terminate the other instances. `destroyAll()` catches such an error, logs it to the console (`console.error`), and continues with the next instance; it does not itself throw because of one instance's error, and it does not store the errors in `getGlobalErrors()`.
 
-Each instance is terminated independently.
+Each instance is terminated independently. The shared theme `<link>` remains even after `destroyAll()` (see 9.1).
 
 ## 11. Isolation of errors and asynchronous operations
 
@@ -273,10 +321,10 @@ A late asynchronous response must not change the DOM of a terminated instance or
 
 ## 12. Status of open points
 
-1. `initAll()` returns an array of created instances; errors from the bulk initialization are collected by `getGlobalErrors()` and cleared by `clearGlobalErrors()`.
+1. `initAll()` returns an array of instances for the successfully processed textareas, including already existing ones; errors from the bulk initialization are collected by `getGlobalErrors()` and cleared by `clearGlobalErrors()`.
 2. The `INIT_FAILED` error carries a reference to the specific textarea in the `element` field.
-3. Repeated `init()` after a failed initialization retries the initialization; the failed instance is removed from the registry.
-4. `destroy()` returns the textarea to its original position and removes only the `data-texyla` attribute that it added itself; it does not change the textarea's classes or styles.
+3. Repeated `init()` after a failed initialization retries the initialization; the failed instance is removed from the registry. The exception is a failed rebuild during `setLanguage()`, after which the instance remains in the registry (see 8.1).
+4. `destroy()` removes only the `data-texyla` marker that it added itself and restores `hidden` only when the preview is shown; it does not change the textarea's classes, styles, or other attributes, leaves the theme `<link>` on the page, and, if the wrapper was removed by the surrounding application, leaves the textarea detached outside the document (see 9.1).
 
 ---
 

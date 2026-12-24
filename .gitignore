@@ -11,6 +11,9 @@ yarn-error.log*
 # PHPStan
 /var/
 
+# PHP CS Fixer
+.php-cs-fixer.cache
+
 # IDE
 /.idea/
 /.vscode/
@@ -22,8 +25,10 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
-# Build
-/public/assets/texyla.js.map
+# Build (generuje se příkazem npm run build)
+/public/texyla/*
+!/public/texyla/index.php
+!/public/texyla/demo-admin-endpoint.php
 
 # Local
 .env

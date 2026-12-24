@@ -1,0 +1,24 @@
+{
+  "description": "Společná fixtura integračního testu lokalizované zprávy: PHP endpoint musí pro request+serverConfig vrátit expectedMessage a editor ji musí zobrazit jako expectedDisplay.",
+  "request": {
+    "version": 2,
+    "text": "**tucne**",
+    "texyConfig": {
+      "allowedSyntax": ["phrase/strong", "phrase/em"]
+    }
+  },
+  "serverConfig": {
+    "allowedSyntax": ["phrase/em"]
+  },
+  "expectedMessage": {
+    "code": "SERVER_RESTRICTED_SYNTAX",
+    "message": "Syntax \"phrase/strong\" is not allowed by the server configuration.",
+    "params": {
+      "syntax": "phrase/strong"
+    }
+  },
+  "expectedDisplay": {
+    "cs": "Syntaxe „phrase/strong“ není povolena konfigurací serveru.",
+    "en": "Syntax \"phrase/strong\" is not allowed by the server configuration."
+  }
+}

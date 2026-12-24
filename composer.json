@@ -8,10 +8,14 @@
         "texy/texy": "^4.0"
     },
     "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.0",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^11.0"
     },
+    "bin": [
+        "bin/texyla"
+    ],
     "autoload": {
         "psr-4": {
             "Texyla\\": "Texyla/PHP/"
@@ -26,9 +30,12 @@
         }
     },
     "scripts": {
+        "demo": "@php bin/texyla publish",
+        "cs": "@php vendor/bin/php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "@php vendor/bin/php-cs-fixer fix",
         "stan": "@php vendor/bin/phpstan analyse",
         "test": "@php vendor/bin/phpunit",
-        "check": ["@stan", "@test"]
+        "check": ["@cs", "@stan", "@test"]
     },
     "config": {
         "sort-packages": true,

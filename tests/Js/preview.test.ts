@@ -17,11 +17,36 @@ const VALID_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic',
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -42,6 +67,7 @@ beforeEach(() => {
 function makeTextarea(endpoint: string | null, config: object = VALID_CONFIG): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
   ta.setAttribute('data-texyla-config', JSON.stringify(config));
+  ta.setAttribute('data-lang', 'cs');
   if (endpoint !== null) {
     ta.setAttribute('data-endpoint', endpoint);
   }
@@ -59,7 +85,7 @@ function previewResponse(html: string | null) {
     ok: true,
     status: 200,
     json: async () => ({
-      version: 1,
+      version: 2,
       success: true,
       html,
       messages: { error: [], warning: [] },
@@ -262,7 +288,7 @@ describe('náhled – zobrazení', () => {
       ok: true,
       status: 400,
       json: async () => ({
-        version: 1,
+        version: 2,
         success: false,
         html: null,
         messages: {
@@ -303,6 +329,134 @@ describe('náhled – zobrazení', () => {
 
     expect(document.querySelector('.texyla-preview')).toBeNull();
     expect(document.body.contains(ta)).toBe(true);
+    expect(ta.hidden).toBe(false);
     expect(ta.value).toBe('');
+  });
+
+  it('po destroy při náhledu obnoví původně skrytou textareu', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn()
+      .mockResolvedValue(previewResponse('<p>náhled</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    ta.hidden = true;
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.hidden).toBe(true);
+
+    editor.destroy();
+
+    expect(document.body.contains(ta)).toBe(true);
+    expect(ta.hidden).toBe(true);
+  });
+});
+
+describe('náhled – načítání a zprávy', () => {
+  it('během načítání jde tlačítkem zpět do editoru a požadavek se zruší', async () => {
+    const Texyla = await loadLibrary();
+    let fetchSignal: AbortSignal | undefined;
+
+    globalThis.fetch = vi.fn(
+      (_url: string, init: { signal: AbortSignal }) => {
+        fetchSignal = init.signal;
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+      },
+    ) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    Texyla.init(ta);
+    ta.value = 'text';
+
+    clickPreviewButton();
+
+    const button = document.querySelector('.texyla-preview-btn') as HTMLButtonElement;
+    expect(ta.hidden).toBe(true);
+    expect(button.disabled).toBe(false);
+
+    button.click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(fetchSignal?.aborted).toBe(true);
+    expect(ta.hidden).toBe(false);
+    const panel = document.querySelector('.texyla-preview') as HTMLElement;
+    expect(panel.hidden).toBe(true);
+  });
+
+  it('opakovaný náhled neduplikuje stejné zprávy endpointu', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: 2,
+        success: true,
+        html: '<p>hello</p>',
+        messages: {
+          error: [],
+          warning: [{ code: 'UNKNOWN_SYNTAX', message: 'x', params: { syntax: 'a/b' } }],
+        },
+      }),
+    }) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+
+    editor.refreshPreview();
+    await new Promise((r) => setTimeout(r, 10));
+    editor.refreshPreview();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const warnings = editor.getErrors()
+      .filter((e: any) => e.code === 'UNKNOWN_SYNTAX');
+    expect(warnings.length).toBe(1);
+  });
+});
+
+describe('integrační tok lokalizované zprávy', () => {
+  it('zpráva z endpointu (fixtura) se zobrazí lokalizovaně cs i en', async () => {
+    const fixture = (await import('../fixtures/localized-message-flow.json')).default;
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: 2,
+        success: true,
+        html: '<p>tucne</p>',
+        messages: { error: [], warning: [fixture.expectedMessage] },
+      }),
+    }) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+    editor.setValue(fixture.request.text);
+    editor.refreshPreview();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const errorsButton = document.querySelector(
+      '[data-action="errors"]',
+    ) as HTMLButtonElement;
+    expect(errorsButton.hidden).toBe(false);
+
+    errorsButton.click();
+    let items = document.querySelectorAll('.texyla-errors__item');
+    expect(items.length).toBe(1);
+    expect(items[0]!.textContent).toContain(fixture.expectedDisplay.cs);
+
+    // Close the dialog and switch the language; the same message is shown in English.
+    (document.querySelector('.texyla-dialog__button--submit') as HTMLButtonElement).click();
+    editor.setLanguage('en');
+    (document.querySelector('[data-action="errors"]') as HTMLButtonElement).click();
+    items = document.querySelectorAll('.texyla-errors__item');
+    expect(items.length).toBe(1);
+    expect(items[0]!.textContent).toContain(fixture.expectedDisplay.en);
+
+    editor.destroy();
   });
 });

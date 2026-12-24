@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+// Texyla AJAX endpoint (created by the `vendor/bin/texyla publish` command).
+//
+// You may edit this file. A later `publish` will not overwrite it if you
+// have changed it; it saves the new version alongside as
+// texyla-endpoint.php.new.
+
+// Request body size limit in bytes (160 KiB). Both the text and the
+// configuration must fit into it; adjust it to the installation's needs.
+// The constants can also be defined beforehand in the application's entry
+// script; predefined values are not overwritten.
+if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
+    define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+}
+if (!defined('TEXYLA_LOG_ERRORS')) {
+    define('TEXYLA_LOG_ERRORS', false);
+}
+
+require {{AUTOLOAD}};
+
+// The server cap — what is permissible on this server — is looked up as
+// follows:
+//
+//   1. {TEXYLA_CONFIG_DIR}/texyla-security.json   application directory (constant below)
+//   2. Texyla/config/texyla-security.json         file shipped with the library
+//
+// If the file does not exist in the application directory, the shipped one
+// is used. If it exists and is broken, the endpoint returns HTTP 500 — the
+// policy must never silently change into a different one.
+//
+// define('TEXYLA_CONFIG_DIR', __DIR__ . '/../../config');
+//
+// For this particular endpoint, the cap can be overridden or disabled:
+//
+//   (new Texyla\Endpoint(serverConfig: []))->handle();             // no cap
+//   (new Texyla\Endpoint(serverConfig: $customCap))->handle();    // custom cap
+
+(new Texyla\Endpoint())->handle();

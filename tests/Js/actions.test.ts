@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 /**
- * Testy provádění akcí (wrap, insert, dialog).
+ * Tests for performing actions (wrap, insert, dialog).
  */
 
 let dom: JSDOM;
@@ -40,8 +40,6 @@ function makeButton(overrides: Partial<ButtonDefinition>): ButtonDefinition {
     labelKey: 'test',
     titleKey: 'test',
     icon: null,
-    group: 'format',
-    menu: null,
     type: 'wrap',
     enabled: true,
     ...overrides,
@@ -95,7 +93,7 @@ describe('executeAction', () => {
       const ta = makeTextarea('hello', 0, 5);
       const button = makeButton({
         type: 'wrap',
-        insert: { before: '**' }, // chybí after
+        insert: { before: '**' }, // after is missing
       });
 
       expect(() => executeAction(makeContext(ta, button))).toThrow(/before\/after/);
@@ -128,6 +126,75 @@ describe('executeAction', () => {
   });
 
   describe('dialog', () => {
+    it('odkaz: mezera za slovem zůstane za syntaxí odkazu', async () => {
+      const text = 'unde omnis iste';
+      const start = text.indexOf('omnis');
+      const ta = makeTextarea(text, start, start + 'omnis '.length);
+      const button = makeButton({
+        id: 'link',
+        type: 'dialog',
+        insert: { template: '"{text}":{url}' },
+        dialog: {
+          id: 'link',
+          fields: [
+            { name: 'text', type: 'text' as const },
+            { name: 'url', type: 'url' as const },
+          ],
+        },
+      });
+      let initial: Record<string, string> | undefined;
+      const context = {
+        ...makeContext(ta, button),
+        dialogs: {
+          open: async (options: { initial: Record<string, string> }) => {
+            initial = options.initial;
+            return { text: 'omnis', url: 'https://example.com' };
+          },
+        } as unknown as DialogManager,
+      };
+
+      executeAction(context);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // The dialog is prefilled without the trailing space, and the space
+      // ends up after the link syntax, not inside the link text.
+      expect(initial?.text).toBe('omnis');
+      expect(ta.value).toBe('unde "omnis":https://example.com iste');
+    });
+
+    it('obrázek: mezery kolem výběru se neztratí', async () => {
+      const ta = makeTextarea('unde omnis iste', 4, 11);
+      const button = makeButton({
+        id: 'image',
+        type: 'dialog',
+        dialog: {
+          id: 'image',
+          fields: [
+            { name: 'url', type: 'url' as const },
+            { name: 'alt', type: 'text' as const },
+            { name: 'align', type: 'select' as const },
+          ],
+        },
+      });
+      const context = {
+        ...makeContext(ta, button),
+        dialogs: {
+          open: async () => ({
+            url: 'https://example.com/i.png',
+            alt: '',
+            align: '',
+          }),
+        } as unknown as DialogManager,
+      };
+
+      executeAction(context);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(ta.value).toBe('unde [* https://example.com/i.png *] iste');
+    });
+
     it('tlačítko bez definice dialogu ohlásí chybu', () => {
       const ta = makeTextarea('hello', 0, 5);
       const button = makeButton({ type: 'dialog' });
@@ -140,6 +207,68 @@ describe('executeAction', () => {
         'DIALOG_INVALID',
         expect.any(String),
       );
+      expect(ta.value).toBe('hello');
+    });
+  });
+
+  describe('readonly / disabled', () => {
+    it('readonly textarea wrap ani insert neupraví', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.readOnly = true;
+      let count = 0;
+      ta.addEventListener('input', () => count++);
+
+      executeAction(makeContext(ta, makeButton({
+        type: 'wrap',
+        insert: { before: '**', after: '**', placeholder: 'text' },
+      })));
+      executeAction(makeContext(ta, makeButton({
+        type: 'insert',
+        insert: { before: '!' },
+      })));
+
+      expect(ta.value).toBe('hello');
+      expect(count).toBe(0);
+    });
+
+    it('disabled textarea (i přes fieldset) se neupraví', () => {
+      const fieldset = document.createElement('fieldset');
+      fieldset.disabled = true;
+      document.body.appendChild(fieldset);
+      const ta = document.createElement('textarea');
+      ta.value = 'hello';
+      fieldset.appendChild(ta);
+      ta.selectionStart = 0;
+      ta.selectionEnd = 5;
+
+      executeAction(makeContext(ta, makeButton({
+        type: 'wrap',
+        insert: { before: '**', after: '**', placeholder: 'text' },
+      })));
+
+      expect(ta.value).toBe('hello');
+    });
+
+    it('pro readonly textareu se dialog ani neotevře', () => {
+      const ta = makeTextarea('hello', 0, 5);
+      ta.readOnly = true;
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const context = {
+        ...makeContext(ta, makeButton({
+          type: 'dialog',
+          dialog: {
+            id: 'test',
+            fields: [{ name: 'text', type: 'text' as const }],
+          },
+        })),
+        dialogs: new DialogManager(container),
+      };
+
+      executeAction(context);
+
+      expect(context.dialogs.isOpen()).toBe(false);
+      expect(container.querySelector('.texyla-dialog')).toBeNull();
       expect(ta.value).toBe('hello');
     });
   });

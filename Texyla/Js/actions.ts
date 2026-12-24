@@ -2,12 +2,16 @@ import type { ButtonDefinition } from './button-registry.js';
 import {
   getSelection,
   insertAtCursor,
-  replaceSelection,
+  isTextareaEditable,
+  replaceRange,
+  replaceSelectionPreservingEdgeWhitespace,
+  splitEdgeWhitespace,
   wrapSelection,
 } from './selection.js';
 import type { DialogManager } from './dialog.js';
 import {
   buildDialogInsertion,
+  dialogWrapsSelection,
   initialDialogValues,
   isBlockDialog,
 } from './dialog-forms.js';
@@ -21,13 +25,21 @@ export interface ActionContext {
 }
 
 /**
- * Provede akci tlačítka.
+ * Performs a button action.
  *
- * Dialogy se otevírají asynchronně; chyby se hlásí přes onError,
- * aby neskončily jako neodchycená výjimka.
+ * Dialogs open asynchronously; errors are reported via onError
+ * so they do not end up as an unhandled exception.
  */
 export function executeAction(context: ActionContext): void {
   const { textarea, button } = context;
+
+  // A readonly/disabled textarea is not edited via the toolbar, and
+  // opening a dialog to insert into it makes no sense either.
+  // (The host's setValue() is unaffected – it bypasses actions.) If
+  // the state changed mid-dialog, the replaceRange guard stops it.
+  if (!isTextareaEditable(textarea)) {
+    return;
+  }
 
   switch (button.type) {
     case 'wrap':
@@ -88,6 +100,18 @@ async function openDialog(context: ActionContext): Promise<void> {
   }
 
   const selection = getSelection(textarea);
+  const block = isBlockDialog(button);
+  const wrapsSelection = dialogWrapsSelection(button);
+
+  // Inline dialogs that wrap the selection (link, acronym, span, ...) get
+  // only its core: whitespace at the edges – e.g. the space a double click
+  // selects after a word – stays outside the inserted syntax instead of
+  // ending up inside the link text. Block dialogs keep the selection as is,
+  // because leading whitespace can be significant content there.
+  const initialSelection =
+    wrapsSelection && !block
+      ? { ...selection, text: splitEdgeWhitespace(selection.text).core }
+      : selection;
 
   let values: Record<string, string> | null;
 
@@ -99,12 +123,15 @@ async function openDialog(context: ActionContext): Promise<void> {
         button.id,
       fields: definition.fields,
       labels: {
-        submit: translations['dialog.submit'] ?? 'Vložit',
-        cancel: translations['dialog.cancel'] ?? 'Zrušit',
-        required: translations['dialog.required'] ?? 'Vyplňte povinná pole.',
+        submit: translations['dialog.submit'] ?? 'Insert',
+        cancel: translations['dialog.cancel'] ?? 'Cancel',
+        required: translations['dialog.required'] ?? 'Fill in the required fields.',
+        singleWord:
+          translations['dialog.singleWord'] ??
+          'The simple link takes a single word only; for multi-word text use the wiki or Markdown link.',
       },
       translate: (key) => translations[key] ?? null,
-      initial: initialDialogValues(button, selection),
+      initial: initialDialogValues(button, initialSelection),
     });
   } catch (err) {
     onError(
@@ -128,22 +155,25 @@ async function openDialog(context: ActionContext): Promise<void> {
     return;
   }
 
-  const replacesSelection = definition.fields.some(
-    (field) => field.name === 'text',
-  );
-
-  if (isBlockDialog(button)) {
-    insertBlock(textarea, insertion, replacesSelection);
-  } else if (replacesSelection) {
-    replaceSelection(textarea, insertion);
+  if (block) {
+    insertBlock(textarea, insertion, wrapsSelection);
+  } else if (wrapsSelection || button.id === 'image') {
+    // The image dialog does not wrap the selection, but its syntax is
+    // inline too: replacing a selection must not swallow the spaces
+    // around it. Other non-wrapping dialogs keep the plain insertion.
+    replaceSelectionPreservingEdgeWhitespace(textarea, insertion);
   } else {
     insertAtCursor(textarea, insertion);
   }
 }
 
 /**
- * Vloží text jako samostatný blok. Když dialog obaluje existující text,
- * nahradí výběr; jinak vloží na kurzor a výběr nechá být.
+ * Inserts text as a standalone block. When the dialog wraps existing text,
+ * it replaces the selection; otherwise inserts at the cursor. The block is
+ * always followed by a blank line and the caret lands on it, so the next
+ * insertion (e.g. an image after a table) goes below the block instead of
+ * into its last line. Up to two newlines already following the block are
+ * consumed and re-added as that blank line, so no extra empty lines pile up.
  */
 function insertBlock(
   textarea: HTMLTextAreaElement,
@@ -157,14 +187,19 @@ function insertBlock(
   const before = value.slice(0, start);
   const after = value.slice(end);
 
-  const prefix = before === '' || before.endsWith('\n') ? '' : '\n\n';
-  const suffix = after === '' || after.startsWith('\n') ? '' : '\n';
+  const prefix =
+    before === '' || before.endsWith('\n\n')
+      ? ''
+      : before.endsWith('\n')
+        ? '\n'
+        : '\n\n';
+  const consumed = after.startsWith('\n\n') ? 2 : after.startsWith('\n') ? 1 : 0;
 
-  const inserted = prefix + text + suffix;
+  const inserted = prefix + text + '\n\n';
 
-  textarea.value = before + inserted + after;
+  const insertedLength = replaceRange(textarea, start, end + consumed, inserted);
 
-  const caret = start + inserted.length;
+  const caret = start + insertedLength;
   textarea.selectionStart = caret;
   textarea.selectionEnd = caret;
   textarea.focus();

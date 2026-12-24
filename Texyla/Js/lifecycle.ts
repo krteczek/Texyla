@@ -1,21 +1,21 @@
 import type { LifecycleState } from './types.js';
 
 /**
- * Povolené přechody mezi stavy.
- * TS díky tomu nedovolí neplatný přechod — jako enum v PHP 8.
+ * Allowed transitions between states.
+ * Thanks to this, TS does not allow an invalid transition — like an enum in PHP 8.
  */
 const ALLOWED_TRANSITIONS: Record<LifecycleState, readonly LifecycleState[]> = {
-  created:      ['initializing', 'failed'],
-  initializing: ['ready', 'failed'],
+  created:      ['initializing', 'failed', 'destroying'],
+  initializing: ['ready', 'failed', 'destroying'], // destroy while waiting for a language pack
   ready:        ['destroying'],
   destroying:   ['destroyed'],
   destroyed:    [],
-  failed:       ['initializing', 'destroying'] // destroy i po chybě inicializace
+  failed:       ['initializing', 'destroying'] // destroy even after an initialization error
 };
 
 /**
- * Drží aktuální stav instance a hlídá platné přechody.
- * Interní — nikdy se nedostane do veřejného API.
+ * Holds the instance's current state and guards valid transitions.
+ * Internal — it never reaches the public API.
  */
 export class Lifecycle {
   private _state: LifecycleState = 'created';
@@ -28,7 +28,7 @@ export class Lifecycle {
     return this._state === state;
   }
 
-  /** Provede přechod, nebo vyhodí chybu. */
+  /** Performs the transition, or throws an error. */
   transitionTo(next: LifecycleState): void {
     const allowed = ALLOWED_TRANSITIONS[this._state];
     if (!allowed.includes(next)) {

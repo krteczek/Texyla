@@ -1,7 +1,7 @@
 import type { TexylaError } from './types.js';
 
 /**
- * Obsah dialogu se seznamem chyb a varování instance.
+ * Content of the dialog listing the instance's errors and warnings.
  */
 
 export interface NoticesStrings {
@@ -10,9 +10,16 @@ export interface NoticesStrings {
   warning: string;
 }
 
+/** Optional documentation link below the error list. */
+export interface NoticesHelp {
+  label: string;
+  href: string;
+}
+
 export function buildErrorsContent(
   errors: ReadonlyArray<TexylaError>,
   strings: NoticesStrings,
+  help?: NoticesHelp,
 ): HTMLElement {
   const root = document.createElement('div');
   root.className = 'texyla-errors';
@@ -59,6 +66,20 @@ export function buildErrorsContent(
   }
 
   root.appendChild(list);
+
+  if (help !== undefined) {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'texyla-errors__help';
+
+    const link = document.createElement('a');
+    link.href = help.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = help.label;
+
+    paragraph.appendChild(link);
+    root.appendChild(paragraph);
+  }
 
   return root;
 }

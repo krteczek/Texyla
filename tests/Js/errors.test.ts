@@ -17,11 +17,36 @@ const VALID_CONFIG = {
     headingIds: true,
     headingIdPrefix: '',
     mergeLines: true,
+    headingBalancing: 'dynamic',
+    headingMoreMeansHigher: true,
+    locales: { cs: { quotes: ['„', '“', '‚', '‘'] } },
   },
   htmlPolicy: {
     allowedTags: false,
     allowedClasses: false,
     allowedStyles: false,
+  },
+  urlPolicy: { linkSchemes: [], imageSchemes: [] },
+  htmlOutput: {
+    indent: true,
+    preserveSpaces: ['pre', 'code'],
+    baseIndent: 0,
+    lineWrap: 80,
+    textAlignClasses: { left: null, right: null, center: null, justify: null },
+    verticalAlignClasses: { top: null, middle: null, bottom: null },
+    floatClasses: { left: null, right: null },
+    obfuscateEmail: true,
+    imageParagraphTag: 'div',
+    shortenUrls: true,
+    emoticonClass: null,
+    figureTag: 'figure',
+    figureClass: null,
+    horizontalRuleClasses: { '-': null, '*': null },
+    passHtmlComments: true,
+    imageBaseUrl: null,
+    linkNoFollow: false,
+    linkBaseUrl: null,
+    phraseTags: { strong: 'strong', emphasis: 'em', code: 'code' },
   },
 };
 
@@ -119,12 +144,12 @@ describe('chyby a varování', () => {
     it('initAll uloží chybu do globálního seznamu', async () => {
         const Texyla = await loadLibrary();
 
-        // Neplatná textarea — má data-texyla-config, ale neplatný JSON.
+        // Invalid textarea — it has data-texyla-config but invalid JSON.
         const bad = document.createElement('textarea');
         bad.setAttribute('data-texyla-config', '{not json');
         document.body.appendChild(bad);
 
-        // Platná textarea.
+        // Valid textarea.
         const good = makeTextarea();
 
         Texyla.initAll(document);

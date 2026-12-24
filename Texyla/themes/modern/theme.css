@@ -1,9 +1,9 @@
 /**
  * Texyla Modern
  *
- * Čisté téma bez obrázků. Tlačítka kreslí znaky z button-map.json,
- * takže téma nepotřebuje žádné assety. Respektuje světlý i tmavý
- * režim podle nastavení systému.
+ * Modern theme with Tabler Icons (MIT); buttons without an icon
+ * draw characters from toolbar.json. Respects both light and dark
+ * mode according to the system setting.
  */
 
 .texyla-theme-modern {
@@ -112,6 +112,15 @@
     border-color: var(--texyla-border-strong);
 }
 
+.texyla-theme-modern .texyla-toolbar__btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.texyla-theme-modern .texyla-toolbar__btn:disabled:hover {
+    background: var(--texyla-bg);
+}
+
 .texyla-theme-modern .texyla-toolbar__btn:focus-visible {
     outline: 2px solid var(--texyla-accent);
     outline-offset: 1px;
@@ -122,14 +131,22 @@
     padding: 0 8px;
 }
 
-/* Znaky místo ikon */
+/* Tabler Icons; characters as fallback */
 
 .texyla-theme-modern .texyla-toolbar__icon {
-    display: none;
+    display: block;
+    width: 18px;
+    height: 18px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .texyla-theme-modern .texyla-toolbar__icon {
+        filter: invert(1);
+    }
 }
 
 .texyla-theme-modern .texyla-toolbar__glyph {
-    display: inline-block;
+    display: none;
     font-size: 14px;
     line-height: 1;
     font-variant-emoji: text;
@@ -140,7 +157,16 @@
     letter-spacing: -0.5px;
 }
 
-/* Oddělovač skupin */
+/* If a theme icon fails to load, let the character show. */
+.texyla-theme-modern .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__icon {
+    display: none;
+}
+
+.texyla-theme-modern .texyla-toolbar__btn[data-no-icon] .texyla-toolbar__glyph {
+    display: inline-block;
+}
+
+/* Group separator */
 
 .texyla-theme-modern .texyla-toolbar__separator {
     width: 1px;
@@ -178,8 +204,20 @@
 }
 
 /* =========================================================
-   Náhled
+   Preview
    ========================================================= */
+
+.texyla-theme-modern .texyla-byte-counter {
+    margin: 4px 2px 0;
+    color: var(--texyla-muted);
+    font-size: 12px;
+    text-align: right;
+}
+
+.texyla-theme-modern .texyla-byte-counter--over {
+    color: #d32f2f;
+    font-weight: 600;
+}
 
 .texyla-theme-modern .texyla-preview-btn {
     display: inline-block;
@@ -232,7 +270,7 @@
     font-style: italic;
 }
 
-/* Zdrojové HTML náhledu */
+/* Preview source HTML */
 
 .texyla-theme-modern .texyla-preview-source-details {
     margin-top: 10px;
@@ -261,7 +299,7 @@
 }
 
 /* =========================================================
-   Chyby a upozornění
+   Errors and warnings
    ========================================================= */
 
 .texyla-theme-modern .texyla-error {
@@ -296,7 +334,7 @@
 }
 
 /* =========================================================
-   Skrytí prvků
+   Hiding elements
    ========================================================= */
 
 .texyla-theme-modern [hidden] {
@@ -304,7 +342,7 @@
 }
 
 /* =========================================================
-   Dialogy
+   Dialogs
    ========================================================= */
 
 .texyla-theme-modern .texyla-dialog-overlay {
@@ -368,7 +406,18 @@
     box-shadow: 0 0 0 3px var(--texyla-danger-bg);
 }
 
+.texyla-theme-modern .texyla-dialog__field--checkbox {
+    display: flex;
+    align-items: center;
+}
+
+.texyla-theme-modern .texyla-dialog__field--checkbox .texyla-dialog__label {
+    margin-bottom: 0;
+}
+
 .texyla-theme-modern .texyla-dialog__field input[type="checkbox"] {
+    width: auto;
+    flex: none;
     margin: 0 6px 0 0;
     accent-color: var(--texyla-accent);
 }
@@ -411,12 +460,40 @@
 }
 
 /* =========================================================
-   Menu v toolbaru
+   Toolbar menu
    ========================================================= */
 
+.texyla-theme-modern .texyla-toolbar__submenu,
 .texyla-theme-modern .texyla-toolbar__menu {
     position: relative;
     display: inline-flex;
+}
+
+.texyla-theme-modern .texyla-toolbar__label {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 7px;
+    color: var(--texyla-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.texyla-theme-modern .texyla-toolbar__btn--submenu {
+    width: auto;
+    min-width: 24px;
+    padding: 0 4px;
+}
+
+.texyla-theme-modern .texyla-toolbar__submenu-arrow {
+    font-size: 10px;
+    line-height: 1;
+}
+
+.texyla-theme-modern .texyla-toolbar__menu-icon {
+    display: block;
+    width: 16px;
+    height: 16px;
 }
 
 .texyla-theme-modern .texyla-toolbar__btn--menu {
@@ -478,7 +555,7 @@
 }
 
 /* =========================================================
-   Stavové prvky (chyby, o aplikaci)
+   Status elements (errors, about)
    ========================================================= */
 
 .texyla-theme-modern .texyla-toolbar__system {
@@ -524,7 +601,7 @@
 }
 
 /* =========================================================
-   Obsah dialogů: o aplikaci a seznam chyb
+   Dialog contents: about and error list
    ========================================================= */
 
 .texyla-theme-modern .texyla-about__head {
@@ -628,4 +705,16 @@
 .texyla-theme-modern .texyla-errors__empty {
     margin: 0;
     color: var(--texyla-muted);
+}
+
+.texyla-theme-modern .texyla-errors__help {
+    margin: 10px 0 0;
+}
+
+/* Flag in the language button – a subtle border so the white part does not blend in. */
+.texyla-theme-modern .texyla-toolbar__flag {
+    width: 16px;
+    height: 11px;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    border-radius: 1px;
 }

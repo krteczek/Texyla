@@ -14,13 +14,21 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: zip
+          extensions: zip, intl
           coverage: none
       - run: composer install --prefer-dist --no-progress
+      - if: matrix.os == 'ubuntu-latest'
+        name: Příkaz texyla publish (zápis a kontrola)
+        run: |
+          php bin/texyla publish --target=var/publish-check
+          php bin/texyla publish --target=var/publish-check --check
+      - if: matrix.os == 'ubuntu-latest'
+        name: Formátování kódu
+        run: composer cs
       - run: composer stan
       - run: composer test
       - if: matrix.os == 'ubuntu-latest'
@@ -38,17 +46,17 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - if: matrix.os == 'ubuntu-latest'
-        run: npm run build
+      - run: npm run build
       - if: matrix.os == 'ubuntu-latest'
         name: Balíček odpovídá zdrojům
-        run: git diff --exit-code -- Texyla/Js public
-      - name: Veřejné assety jsou kompletní
-        run: npm run check:assets
+        run: git diff --exit-code -- Texyla/Js
+      - name: Docroot neobsahuje nic mimo public/texyla
+        run: npm run check:docroot
+

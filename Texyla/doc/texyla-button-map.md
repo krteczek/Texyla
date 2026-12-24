@@ -5,7 +5,12 @@ Je to pracovní technická dokumentace k mapování syntaxe Texy 4 na funkce edi
 **Stav dokumentu:** pracovní technická specifikace
 **Projekt:** Texyla
 **Cílová platforma:** PHP 8.4+, Texy 4
-**Zdroj pravdy pro kód:** `krteczek/Texyla`, větev `main`
+**Zdroj pravdy pro kód:** `krteczek/Texyla`, větev `develop`
+
+> **Aktualizace po Fázi 1:** aktuální mapa tlačítek a layoutu je
+> `Texyla/config/toolbar.json`. Podnabídky už nejsou pojmenovaná menu
+> s vlastním triggerem, ale položky `submenu` v uspořádaném `layout`.
+> Text níže je historický záznam auditu, ne popis současné implementace.
 
 ---
 
@@ -170,7 +175,7 @@ Samotná existence `buttons-map.js` neznamená, že ji editor skutečně použí
 
 **Je nutné sjednotit mechanismus tak, aby vykreslování toolbaru vycházelo z jedné deklarativní mapy akcí a skutečné konfigurace Texy.**
 
-Před implementací je nutné znovu ověřit aktuální načítání JavaScriptových souborů v `public/index.php`.
+Před implementací je nutné znovu ověřit aktuální načítání JavaScriptových souborů v `public/texyla/index.php`.
 
 ## 5. Pravidla vyhodnocování syntaxe
 
@@ -533,19 +538,19 @@ Funkčnost editoru, akce, toolbar, dialogy a syntaktické chování jsou společ
 - Oddělovače 5 × 24 px.
 - Logo Texyla 60 × 24 px.
 
-### Default
+### Light
 
-Samostatné starší téma. Není automaticky totožné s novým tématem Classic.
+Světlé téma (přejmenované bývalé `default`) s Tabler SVG ikonami (MIT)
+a vlajkami; tlačítka bez ikony kreslí glyph.
 
 ### Modern
 
-Budoucí téma s modernějším vzhledem, většími tlačítky a případně UTF-8 symboly místo bitmapových ikon.
+Moderní vzhled s Tabler SVG ikonami (MIT) a vlajkami, světlý i tmavý
+režim; v tmavém režimu se ikony invertují. Tlačítka bez ikony kreslí glyph.
 
 ### classic1
 
-Záložní kopie pro uživatele.
-
-**Do `classic1` se nesmí zasahovat.**
+Odstraněn; zůstávají motivy `classic` (výchozí), `light` a `modern`.
 
 ### Společné prvky
 
@@ -600,7 +605,7 @@ Před finální implementací je nutné ověřit syntaxi proti skutečně použ�
 - Přesné šablony pro všechny dialogy.
 - Chování modifikátorů při vkládání.
 - Přesné mapování ikon na akce.
-- Aktuální načítání všech souborů mapy v `public/index.php`.
+- Aktuální načítání všech souborů mapy v `public/texyla/index.php`.
 - Přesná verze Texy instalovaná v prostředí.
 
 ### Zatím nerozhodnuto

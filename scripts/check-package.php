@@ -3,21 +3,21 @@
 declare(strict_types=1);
 
 /**
- * Zkontroluje obsah Composer distribučního archivu.
+ * Checks the contents of the Composer distribution archive.
  *
- * Porovná skutečný ZIP vytvořený příkazem `composer archive` s tím,
- * co má balíček obsahovat: runtime soubory knihovny + uživatelskou
- * dokumentaci. Vývojové zázemí (demo, testy, build nástroje) v něm
- * nesmí být.
+ * Compares the actual ZIP created by the `composer archive` command with
+ * what the package is supposed to contain: the library's runtime files
+ * plus user documentation. Development material (demo, tests, build
+ * tools) must not be in it.
  *
- * Použití:
- *   php scripts/check-package.php            # najde ZIP ve var/package
- *   php scripts/check-package.php cesta.zip  # konkrétní archiv
+ * Usage:
+ *   php scripts/check-package.php            # finds the ZIP in var/package
+ *   php scripts/check-package.php path.zip   # a specific archive
  */
 
 $root = dirname(__DIR__);
 
-/** Rekurzivně vypíše soubory v adresáři jako cesty relativní ke kořeni repa. */
+/** Recursively lists files in a directory as paths relative to the repo root. */
 function scanFiles(string $directory, string $prefix): array
 {
     $result = [];
@@ -40,21 +40,30 @@ function scanFiles(string $directory, string $prefix): array
     return $result;
 }
 
-/** Vrátí očekávané soubory balíčku. */
+/** Returns the expected package files. */
 function expectedFiles(string $root): array
 {
     $expected = [
+        'bin/texyla',
         'composer.json',
         'LICENSE',
+        'NOTICE',
         'README.md',
         'Texyla/Js/texyla.js',
         'Texyla/texyla.png',
+        'Texyla/config/toolbar.json',
+        'Texyla/config/required-icons.json',
         'Texyla/config/texyla-security.json',
+        'Texyla/config/texyla-emoticons.json',
         'Texyla/config/valid-syntax-keys.json',
+        'Texyla/config/url-schemes.json',
+        'Texyla/config/endpoint-content-type.json',
         'Texyla/doc/README.md',
+        'CHANGELOG.cs.md',
+        'CHANGELOG.en.md',
     ];
 
-    foreach (['Texyla/PHP', 'Texyla/themes', 'Texyla/doc/cs', 'Texyla/doc/en'] as $directory) {
+    foreach (['Texyla/PHP', 'Texyla/stubs', 'Texyla/themes', 'Texyla/lang', 'Texyla/doc/cs', 'Texyla/doc/en'] as $directory) {
         $expected = array_merge($expected, scanFiles($root . '/' . $directory, $directory));
     }
 
@@ -70,7 +79,7 @@ if ($argument !== null) {
 }
 
 if (count($archives) !== 1) {
-    fwrite(STDERR, "Očekávám právě jeden ZIP ve var/package, nalezeno: " . count($archives) . "\n");
+    fwrite(STDERR, 'Očekávám právě jeden ZIP ve var/package, nalezeno: ' . count($archives) . "\n");
     fwrite(STDERR, "Spusť nejdřív: composer archive --format=zip --dir=var/package\n");
     exit(1);
 }
@@ -94,8 +103,8 @@ $actual = [];
 for ($i = 0; $i < $zip->numFiles; $i++) {
     $name = str_replace('\\', '/', (string) $zip->getNameIndex($i));
 
-    // Adresářové položky (včetně jedné s absolutní cestou, kterou
-    // Composer na Windows přidává) do seznamu souborů nepatří.
+    // Directory entries (including the one with an absolute path that
+    // Composer adds on Windows) do not belong in the file list.
     if (str_ends_with($name, '/')) {
         continue;
     }

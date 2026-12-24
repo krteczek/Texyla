@@ -1,30 +1,31 @@
 import type { DialogFieldDefinition } from './button-registry.js';
 
 /**
- * Společný mechanismus dialogů.
+ * The shared dialog mechanism.
  *
- * Dialog sám o sobě nic neví o Texy – dostane popis polí a vrátí vyplněné
- * hodnoty. Skládání syntaxe je věc volajícího (viz dialog-forms.ts).
+ * A dialog itself knows nothing about Texy – it receives a field description and returns the
+ * filled-in values. Building the syntax is the caller's job (see dialog-forms.ts).
  */
 
 export interface DialogLabels {
   submit: string;
   cancel: string;
   required: string;
+  singleWord: string;
 }
 
 export interface DialogRequest {
   title: string;
   fields: DialogFieldDefinition[];
   labels: DialogLabels;
-  /** Překlad podle klíče; null = klíč neexistuje. */
+  /** Translation by key; null = the key does not exist. */
   translate: (key: string) => string | null;
   initial?: Record<string, string>;
 }
 
 export type DialogResult = Record<string, string> | null;
 
-/** Dialog, který jen zobrazí připravený obsah (o aplikaci, seznam chyb). */
+/** A dialog that only shows prepared content (about the app, a list of errors). */
 export interface ContentDialogRequest {
   title: string;
   content: HTMLElement;
@@ -48,8 +49,8 @@ export class DialogManager {
   }
 
   /**
-   * Otevře dialog a vrátí vyplněné hodnoty, nebo null při zrušení.
-   * Otevřený dialog se vždy nejdřív zavře.
+   * Opens a dialog and returns the filled-in values, or null on cancellation.
+   * An already open dialog is always closed first.
    */
   open(request: DialogRequest): Promise<DialogResult> {
     this.close();
@@ -62,13 +63,13 @@ export class DialogManager {
     });
   }
 
-  /** Zavře otevřený dialog bez výsledku. */
+  /** Closes the open dialog without a result. */
   close(): void {
     this.current?.finish(null);
   }
 
   /**
-   * Otevře dialog s připraveným obsahem a jediným tlačítkem pro zavření.
+   * Opens a dialog with prepared content and a single close button.
    */
   openContent(request: ContentDialogRequest): Promise<void> {
     this.close();
@@ -112,12 +113,26 @@ export class DialogManager {
       dialog.appendChild(footer);
       overlay.appendChild(dialog);
 
+      let detachKeys = (): void => {};
+      let finished = false;
+
       const finish = (): void => {
-        if (!overlay.isConnected) {
+        // Cleanup must always run, even if the host has meanwhile detached
+        // the wrapper with the dialog from the document (destroy after detaching) –
+        // otherwise the key listener on the document would swallow Tab and Escape
+        // forever and the promise would never resolve. Idempotence is therefore
+        // guarded by a flag, not by isConnected.
+        if (finished) {
           return;
         }
+        finished = true;
 
+        detachKeys();
         overlay.remove();
+
+        if (this.current?.element === overlay) {
+          this.current = null;
+        }
 
         if (restoreFocus !== null && restoreFocus.isConnected) {
           restoreFocus.focus();
@@ -134,12 +149,7 @@ export class DialogManager {
         }
       });
 
-      overlay.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          finish();
-        }
-      });
+      detachKeys = this.attachDialogKeys(dialog, finish);
 
       this.current = { element: overlay, finish: () => finish() };
       this.container.appendChild(overlay);
@@ -211,12 +221,23 @@ export class DialogManager {
     dialog.appendChild(form);
     overlay.appendChild(dialog);
 
+    let detachKeys = (): void => {};
+    let finished = false;
+
     const finish = (result: DialogResult): void => {
-      if (!overlay.isConnected) {
+      // See openContent: cleanup always, even after the host detaches the wrapper;
+      // idempotence is guarded by a flag, not by isConnected.
+      if (finished) {
         return;
       }
+      finished = true;
 
+      detachKeys();
       overlay.remove();
+
+      if (this.current?.element === overlay) {
+        this.current = null;
+      }
 
       if (restoreFocus !== null && restoreFocus.isConnected) {
         restoreFocus.focus();
@@ -229,12 +250,12 @@ export class DialogManager {
       event.preventDefault();
 
       const values = this.collect(request.fields, controls);
-      const missing = this.validate(request.fields, controls);
+      const invalid = this.validate(request.fields, controls, request.labels);
 
-      if (missing) {
-        error.textContent = request.labels.required;
+      if (invalid) {
+        error.textContent = invalid.message;
         error.hidden = false;
-        missing.focus();
+        invalid.control.focus();
         return;
       }
 
@@ -247,12 +268,7 @@ export class DialogManager {
       }
     });
 
-    overlay.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        finish(null);
-      }
-    });
+    detachKeys = this.attachDialogKeys(dialog, () => finish(null));
 
     return {
       overlay,
@@ -267,13 +283,65 @@ export class DialogManager {
     };
   }
 
+  /**
+   * Modal dialog keys: Escape closes and Tab cycles only inside the
+   * dialog (focus trap), as aria-modal promises. The listener is on the
+   * document so that it works even if focus escapes outside meanwhile.
+   * Returns a function to detach the listener on close.
+   */
+  private attachDialogKeys(dialog: HTMLElement, escape: () => void): () => void {
+    const onKeydown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        escape();
+        return;
+      }
+
+      if (event.key !== 'Tab') {
+        return;
+      }
+
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), ' +
+            'select:not([disabled]), textarea:not([disabled]), ' +
+            '[tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.tabIndex >= 0 && !element.hidden);
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeydown, true);
+
+    return () => document.removeEventListener('keydown', onKeydown, true);
+  }
+
   private buildField(
     field: DialogFieldDefinition,
     request: DialogRequest,
     controls: Map<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ): HTMLElement {
     const wrapper = document.createElement('div');
-    wrapper.className = 'texyla-dialog__field';
+    wrapper.className =
+      field.type === 'checkbox'
+        ? 'texyla-dialog__field texyla-dialog__field--checkbox'
+        : 'texyla-dialog__field';
 
     const controlId = `texyla-dialog-field-${dialogCounter}-${field.name}`;
     const labelText =
@@ -396,6 +464,10 @@ export class DialogManager {
 
       if (field.type === 'checkbox') {
         values[field.name] = (control as HTMLInputElement).checked ? '1' : '';
+      } else if (field.singleWord === true) {
+        // Edge whitespace is not part of the word; without trimming it would
+        // end up inside the syntax and break it (e.g. "word :[url]").
+        values[field.name] = control.value.trim();
       } else {
         values[field.name] = control.value;
       }
@@ -404,11 +476,12 @@ export class DialogManager {
     return values;
   }
 
-  /** Vrátí první neplatný ovládací prvek, nebo null. */
+  /** Returns the first invalid control with its error message, or null. */
   private validate(
     fields: DialogFieldDefinition[],
     controls: Map<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ): HTMLElement | null {
+    labels: DialogLabels,
+  ): { control: HTMLElement; message: string } | null {
     for (const field of fields) {
       const control = controls.get(field.name);
 
@@ -420,15 +493,27 @@ export class DialogManager {
 
       if (field.required === true && field.type !== 'checkbox' && control.value.trim() === '') {
         control.setAttribute('aria-invalid', 'true');
-        return control;
+        return { control, message: labels.required };
+      }
+
+      // A single-word field (quicklink text) must not contain inner
+      // whitespace: Texy would link only the last word and silently leave
+      // the rest as plain text. Edge whitespace is fine, collect() trims it.
+      if (field.singleWord === true && /\s/.test(control.value.trim())) {
+        control.setAttribute('aria-invalid', 'true');
+        return { control, message: labels.singleWord };
       }
 
       if (field.type === 'number' && control.value.trim() !== '') {
         const value = Number(control.value);
 
-        if (Number.isNaN(value) || (field.min !== undefined && value < field.min)) {
+        if (
+          Number.isNaN(value)
+          || (field.min !== undefined && value < field.min)
+          || (field.max !== undefined && value > field.max)
+        ) {
           control.setAttribute('aria-invalid', 'true');
-          return control;
+          return { control, message: labels.required };
         }
       }
     }

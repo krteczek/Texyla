@@ -159,10 +159,10 @@ Téma ovlivňuje pouze vzhled editoru. Nesmí měnit jeho funkčnost.
 Plánovaná témata:
 
 - **Classic** – výchozí téma distribuované s Texylou.
-- **Default** – stávající samostatné téma, nikoli automaticky přejmenované Classic.
-- **Modern** – budoucí modernější vzhled.
+- **Light** – světlé téma s Tabler SVG ikonami (MIT), volitelné.
+- **Modern** – moderní vzhled s Tabler SVG ikonami (MIT), světlý i tmavý režim, volitelné.
 
-`classic1` je záložní kopie a nesmí se měnit.
+Motivy `classic1` a `default` byly odstraněny (`default` se přejmenoval na `light`); zůstávají `classic` (výchozí), `light` a `modern`.
 
 Všechna témata používají společnou funkčnost, ale mohou mít vlastní podobu toolbaru, ikon, dropdownů a dialogů.
 
@@ -262,7 +262,7 @@ Finální rozdělení vznikne až po dokončení návrhu chování a datových r
 Všechny body z dřívější verze specifikace jsou rozhodnuté:
 
 1. Distribuční formát: jeden IIFE bundle `Texyla/Js/texyla.js`.
-2. Definice tlačítek: `Texyla/config/button-map.json`.
+2. Definice tlačítek a layoutu: `Texyla/config/toolbar.json`.
 3. Mapa syntaxí: `Texyla/config/valid-syntax-keys.json`.
 4. Dialogy: `dialog.fields` a `insert.template`, viz `doc/cs/editor.md`.
 5. Chyby a hromadná inicializace: `getErrors()` a `getGlobalErrors()`.

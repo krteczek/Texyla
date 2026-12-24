@@ -1,22 +1,22 @@
 /**
- * Téma instance: cesty k assetům a načtení CSS tématu.
+ * Instance theme: asset paths and loading the theme CSS.
  *
- * Téma ovlivňuje pouze vzhled, nikdy funkčnost. Veškerá rozhodnutí
- * o tom, které téma se použije, dělá PHP část (atribut data-theme);
- * JavaScript je pouze aplikuje.
+ * The theme affects only appearance, never functionality. All decisions
+ * about which theme is used are made by the PHP side (the data-theme attribute);
+ * JavaScript only applies it.
  */
 
-const DEFAULT_THEME = 'default';
+const DEFAULT_THEME = 'classic';
 const DEFAULT_ASSETS_BASE = 'texyla';
 
 /**
- * Povolný název tématu: písmena, číslice, pomlčka a podtržítko.
- * Název jde do cesty k souboru, proto se cokoli jiného odmítne
- * a použije se výchozí téma.
+ * Allowed theme name: letters, digits, hyphen and underscore.
+ * The name goes into a file path, so anything else is rejected
+ * and the default theme is used.
  */
 const THEME_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i;
 
-/** Vrátí bezpečný název tématu. */
+/** Returns a safe theme name. */
 export function normalizeThemeName(theme: string | null): string {
   if (theme === null || !THEME_NAME_PATTERN.test(theme)) {
     return DEFAULT_THEME;
@@ -26,8 +26,8 @@ export function normalizeThemeName(theme: string | null): string {
 }
 
 /**
- * Vrátí základní cestu k assetům bez koncového lomítka.
- * Prázdná hodnota nebo null znamená výchozí cestu.
+ * Returns the base asset path without a trailing slash.
+ * An empty value or null means the default path.
  */
 export function normalizeAssetsBase(base: string | null): string {
   const value = (base ?? '').trim();
@@ -39,7 +39,7 @@ export function normalizeAssetsBase(base: string | null): string {
   return value.replace(/\/+$/, '');
 }
 
-/** Cesta k CSS souboru tématu. */
+/** Path to the theme CSS file. */
 export function themeStylesheetHref(
   assetsBase: string,
   theme: string,
@@ -48,17 +48,22 @@ export function themeStylesheetHref(
   return withVersion(`${assetsBase}/themes/${theme}/theme.css`, version);
 }
 
-/** Cesta k ikoně tlačítka daného tématu. */
+/**
+ * Path to a button icon of the given theme.
+ *
+ * `icon` is a path relative to the theme root, so a theme can have
+ * icons in `icons/`, `icons-svg/` or another folder.
+ */
 export function iconUrl(
   assetsBase: string,
   theme: string,
   icon: string,
   version: string | null = null,
 ): string {
-  return withVersion(`${assetsBase}/themes/${theme}/icons/${icon}`, version);
+  return withVersion(`${assetsBase}/themes/${theme}/${icon}`, version);
 }
 
-/** Cesta k obecnému assetu knihovny (logo, dokumentace). */
+/** Path to a general library asset (logo, documentation). */
 export function assetUrl(
   assetsBase: string,
   path: string,
@@ -71,11 +76,11 @@ export function assetUrl(
 }
 
 /**
- * Připojí verzi assetu jako query parametr.
+ * Appends the asset version as a query parameter.
  *
- * Verze se bere z atributu data-assets-version; v aplikaci se obvykle
- * nastavuje na čas změny souboru, aby prohlížeč po úpravě tématu
- * nesáhl po zastaralé kopii z cache.
+ * The version is taken from the data-assets-version attribute; in an application it is
+ * usually set to the file modification time so that after a theme change the browser
+ * does not reach for a stale copy from the cache.
  */
 function withVersion(url: string, version: string | null): string {
   if (version === null || version === '') {
@@ -85,17 +90,17 @@ function withVersion(url: string, version: string | null): string {
   return `${url}?v=${encodeURIComponent(version)}`;
 }
 
-/** Třídy obalového elementu instance. */
+/** Classes of the instance wrapper element. */
 export function wrapperClassName(theme: string): string {
   return `texyla-wrap texyla-theme-${theme}`;
 }
 
 /**
- * Zajistí, že je CSS tématu na stránce načtené právě jednou.
+ * Ensures the theme CSS is loaded on the page exactly once.
  *
- * Styly se vkládají jako <link>, takže je prohlížeč může cachovat
- * a stránka může mít téma vložené i staticky v HTML – v tom případě
- * se nic nevkládá.
+ * Styles are inserted as a <link>, so the browser can cache them
+ * and the page may also have the theme included statically in HTML – in that case
+ * nothing is inserted.
  */
 export function ensureThemeStylesheet(
   assetsBase: string,
@@ -124,7 +129,7 @@ export function ensureThemeStylesheet(
   head.appendChild(link);
 }
 
-/** Převede href na absolutní URL, aby šlo porovnávat různé zápisy. */
+/** Converts an href to an absolute URL so different notations can be compared. */
 function absoluteUrl(href: string): string {
   try {
     return new URL(href, document.baseURI).href;

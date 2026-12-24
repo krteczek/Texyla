@@ -1,42 +1,35 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import * as esbuild from 'esbuild';
 
 const watch = process.argv.includes('--watch');
 
-/** Veřejná kopie assetů, kterou servíruje demo z docrootu `public/`. */
-const PUBLIC_ASSETS = 'public/assets';
-
 /**
- * Zkopíruje assety knihovny do `public/assets`.
- *
- * Zdroj pravdy zůstává v `Texyla/`; kopie se nikdy needituje ručně.
- * Ve vývojovém režimu (`--watch`) se kopíruje i source mapa, produkční
- * kopie ji neobsahuje a nemá ani odkaz `sourceMappingURL`.
+ * Public files (JS, themes, endpoint) are not copied into `public/texyla/`
+ * by the build, but by the `php bin/texyla publish` command – the same one
+ * clients use. In development mode (`--watch`) it runs after every build.
  */
-async function copyPublicAssets({ dev }) {
-  await rm(PUBLIC_ASSETS, { recursive: true, force: true });
-  await mkdir(PUBLIC_ASSETS, { recursive: true });
+function publishDemo() {
+  return new Promise((resolve) => {
+    execFile('php', ['bin/texyla', 'publish'], (error, stdout, stderr) => {
+      if (error) {
+        console.warn(
+          `⚠️  Publikace dema se nepovedla (je PHP v PATH?): ${stderr || error.message}`
+        );
+      } else {
+        console.log(stdout.trim().split('\n').at(-1));
+      }
 
-  const bundle = await readFile('Texyla/Js/texyla.js', 'utf8');
-  const publicBundle = dev
-    ? bundle
-    : bundle.replace(/\n\/\/# sourceMappingURL=[^\n]*\n?$/, '\n');
-
-  await writeFile(`${PUBLIC_ASSETS}/texyla.js`, publicBundle);
-
-  if (dev) {
-    await cp('Texyla/Js/texyla.js.map', `${PUBLIC_ASSETS}/texyla.js.map`);
-  }
-
-  await cp('Texyla/themes', `${PUBLIC_ASSETS}/themes`, { recursive: true });
-  await cp('Texyla/texyla.png', `${PUBLIC_ASSETS}/texyla.png`);
+      resolve();
+    });
+  });
 }
 
 /**
- * Source mapa vkládá zdroje doslova (`sourcesContent`), takže by se do ní
- * dostaly konce řádků z pracovního stromu – na Windows CRLF, na CI LF.
- * Stejný commit by pak vyrobil jinou mapu a CI by hlásilo rozdíl.
- * Plugin proto soubory načítá sám a esbuildu je předá s LF.
+ * The source map embeds sources verbatim (`sourcesContent`), so the line endings
+ * from the working tree would end up in it – CRLF on Windows, LF on CI. The same
+ * commit would then produce a different map and CI would report a difference. The
+ * plugin therefore loads the files itself and passes them to esbuild with LF.
  */
 const normalizeLineEndings = {
   name: 'normalize-line-endings',
@@ -53,27 +46,27 @@ const options = {
   entryPoints: ['Texyla/Js/index.ts'],
   bundle: true,
   format: 'iife',
-  // Bez globalName: IIFE se jen spustí a nezanechá žádnou globální
-  // proměnnou. Jediným globálem knihovny je window.Texyla.
+  // Without globalName: the IIFE only runs and leaves no global
+  // variable behind. The library's only global is window.Texyla.
   outfile: 'Texyla/Js/texyla.js',
   target: 'es2020',
   sourcemap: true,
   plugins: [normalizeLineEndings],
   minify: false,
   banner: {
-    // Statický banner – build musí být reprodukovatelný, aby CI poznalo
-    // rozdíl mezi zdroji a commitnutým balíčkem.
-    js: '/* Texyla – generováno z Texyla/Js/*.ts, neupravujte ručně. */'
+    // Static banner – the build must be reproducible so that CI can
+    // detect a difference between the sources and the committed bundle.
+    js: '/* Texyla – generated from Texyla/Js/*.ts, do not edit manually. */'
   }
 };
 
 if (watch) {
-  const copyOnEnd = {
-    name: 'copy-public-assets',
+  const publishOnEnd = {
+    name: 'publish-demo',
     setup(build) {
       build.onEnd(async (result) => {
         if (result.errors.length === 0) {
-          await copyPublicAssets({ dev: true });
+          await publishDemo();
         }
       });
     }
@@ -81,12 +74,11 @@ if (watch) {
 
   const ctx = await esbuild.context({
     ...options,
-    plugins: [...options.plugins, copyOnEnd]
+    plugins: [...options.plugins, publishOnEnd]
   });
   await ctx.watch();
   console.log('👀 Sleduji změny… (Ctrl+C pro ukončení)');
 } else {
   await esbuild.build(options);
-  await copyPublicAssets({ dev: false });
-  console.log('✅ Build hotov: Texyla/Js/texyla.js + public/assets/');
+  console.log('✅ Build hotov: Texyla/Js/texyla.js (demo: php bin/texyla publish)');
 }

@@ -21,7 +21,15 @@ PHP/JavaScript editor a náhled pro formátovací jazyk [Texy! 4](https://texy.d
 composer require texyla/texyla
 ```
 
-(V budoucnu – balíček zatím není na Packagistu.)
+Balíček je dostupný na [Packagistu](https://packagist.org/packages/texyla/texyla).
+
+Veřejné soubory (JS, CSS, ikony) a endpoint zkopíruje do `public/texyla/` příkaz:
+
+```bash
+vendor/bin/texyla publish
+```
+
+Podrobnosti: [Publikace do veřejného adresáře](Texyla/doc/cs/publish.md).
 
 ## Struktura projektu
 
@@ -29,9 +37,7 @@ composer require texyla/texyla
 texyla/
 ├── Texyla/       knihovna: PHP, JavaScript, konfigurace, témata
 ├── public/       jediný veřejný webroot
-│   ├── index.php     demo
-│   ├── endpoint.php  AJAX endpoint
-│   └── assets/       generované veřejné assety
+│   └── texyla/       demo (index.php) a soubory z `php bin/texyla publish`
 ├── demo/         podpůrné soubory dema (mimo webroot)
 ├── tests/
 └── vendor/
@@ -48,23 +54,27 @@ Demo, testy ani vývojové nástroje do něj nepatří. Ověří to
 ## Rychlý start
 
 Knihovna se neinstaluje do webrootu. Do veřejného docrootu patří jen její
-statické assety (`texyla.js`, `themes/`, `texyla.png`) a HTTP endpoint, který
-dodá hostitelská aplikace.
+statické assety (`texyla.js`, `themes/`, `texyla.png`) a HTTP endpoint
+(`texyla-endpoint.php`). Oba zapíše příkaz `vendor/bin/texyla publish` do
+vlastního adresáře `public/texyla/`, takže nepřepíše nic z vaší aplikace.
 
 ```php
 <?php
-define('TEXYLA_ENTRY', true);
 require __DIR__ . '/vendor/autoload.php';
 
 $texy = new Texy\Texy();
-$texy->allowedSyntax['phrase/strong'] = true;
-$texy->allowedSyntax['phrase/em'] = true;
+// Pro text od nedůvěryhodných uživatelů zapněte Safe Mode: výchozí
+// instance Texy povoluje raw HTML včetně <script>, libovolné třídy
+// a styly i javascript: odkazy. Druhý argument true ponechá obrázky
+// a figure; bez něj je Safe Mode vypne (vhodné třeba pro komentáře).
+Texy\Configurator::safeMode($texy, true);
+// ... případné další vlastní nastavení až po Safe Mode
 
 $attributes = Texyla\editor()->getAttributes(
     $texy,
-    'texyla-endpoint.php',  // URL endpointu
-    'default',              // téma
-    'assets',               // veřejná URL cesta k assetům
+    '/texyla/texyla-endpoint.php',  // URL endpointu
+    'classic',                      // téma
+    '/texyla',                      // veřejná URL cesta k assetům
 );
 ?>
 
@@ -72,7 +82,7 @@ $attributes = Texyla\editor()->getAttributes(
     <?= $attr ?>="<?= $value ?>"
 <?php endforeach ?>></textarea>
 
-<script src="assets/texyla.js"></script>
+<script src="/texyla/texyla.js"></script>
 ```
 
 `$assetsBaseUrl` je **URL cesta, ne cesta na disku** – musí odpovídat tomu,
@@ -81,12 +91,35 @@ součástí `texyla.js`; načítá se jediný soubor a ten se sám inicializuje 
 každou `<textarea>`, které PHP připravilo atributy (`data-texyla-config`,
 `data-endpoint`, …).
 
-Endpoint (`texyla-endpoint.php`):
+Dodávaný serverový strop je v náhledu ještě přísnější než Safe Mode (raw
+HTML zakazuje úplně), takže náhled může být přísnější než render v aplikaci
+a editor to ohlásí varováními `SERVER_RESTRICTED_*`; shodu bez varování
+získáte zúžením instance, nebo vědomou úpravou stropu (viz
+[Bezpečnost](Texyla/doc/cs/security.md)). Pro důvěryhodné autory si instanci
+nastavte vědomě jinak — rozhodující je konfigurace, kterou aplikace skutečně
+renderuje uložený text, ne náhled.
+
+Endpoint je POST endpoint vaší aplikace: autentizaci, CSRF a rate
+limiting si zajistěte sami podle checklistu v
+[Bezpečnost](Texyla/doc/cs/security.md#csrf-a-autentizace--checklist-pro-hostitele).
+
+Endpoint (`public/texyla/texyla-endpoint.php`) za vás vytvoří příkaz
+`vendor/bin/texyla publish` — včetně správné cesty k Composer autoloadu
+podle toho, kam publikujete, a povinných konstant. Ručně ho psát nemusíte;
+následující ukázka je jen pro pochopení, případně pro ruční vytvoření
+endpointu v `public/texyla/` (odtud cesta `/../../vendor/autoload.php`
+k `vendor/` v kořenu aplikace; při jiném umístění ji upravte):
 
 ```php
 <?php
-define('TEXYLA_ENTRY', true);
-require __DIR__ . '/vendor/autoload.php';
+
+declare(strict_types=1);
+
+define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+define('TEXYLA_LOG_ERRORS', false);
+
+require __DIR__ . '/../../vendor/autoload.php';
+
 (new Texyla\Endpoint())->handle();
 ```
 
@@ -95,13 +128,17 @@ require __DIR__ . '/vendor/autoload.php';
 `public/` je document root. Demo spustíte například takto:
 
 ```bash
+composer install
 npm install
-npm run build
+npm run demo          # sestaví JS a spustí `php bin/texyla publish`
 php -S localhost:8000 -t public
 ```
 
-a otevřete `http://localhost:8000/`. Build generuje `public/assets/` z knihovny
-v `Texyla/`; zdroj pravdy zůstává v knihovně.
+a otevřete `http://localhost:8000/texyla/`. Demo (`public/texyla/index.php`
+a jeho `demo-admin-endpoint.php` pro admin profil) jsou jediné soubory
+v `public/`, které patří do gitu. Zbytek `public/texyla/` zapisuje
+`php bin/texyla publish` stejně jako klientům a do gitu se necommituje. Při
+vývoji JavaScriptu (`npm run dev`) se publikace spustí po každém sestavení.
 
 ## Vývoj
 
@@ -110,6 +147,7 @@ npm run typecheck
 npm test
 npm run build
 
+composer cs        # kontrola formátování (PSR-12); opraví ho composer cs:fix
 composer stan
 composer test
 
@@ -127,4 +165,5 @@ Viz [Texyla/doc/](Texyla/doc/):
 
 ## Licence
 
-MIT
+MIT. Podrobnosti a atribuce třetích stran (Texy, původní Texyla, Silk ikony)
+jsou v [LICENSE](LICENSE) a [NOTICE](NOTICE).

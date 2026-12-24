@@ -12,8 +12,8 @@ final class StringRequestBodyReader implements RequestBodyReader
     {
     }
 
-    public function read(): string
+    public function read(int $maxBytes): string
     {
-        return $this->body;
+        return substr($this->body, 0, $maxBytes + 1);
     }
 }
