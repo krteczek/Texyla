@@ -162,7 +162,9 @@ describe('tlačítko chyb', () => {
 
     expect(link).not.toBeNull();
     expect(link?.textContent).toBe('Jak funguje serverový strop');
-    expect(link?.getAttribute('href')).toContain('doc/cs/security.md');
+    expect(link?.getAttribute('href')).toBe(
+      'https://texyla.krteczek.cz/dokumentace/security.html#serverovy-strop',
+    );
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener');
 
@@ -228,6 +230,11 @@ describe('dialog o aplikaci', () => {
 
     const links = document.querySelectorAll('.texyla-about__links a');
     expect(links.length).toBe(5);
+    for (const link of links) {
+      expect(link.getAttribute('href')).toMatch(
+        /^https:\/\/texyla\.krteczek\.cz\/(dokumentace|en\/docs)\/[a-z-]+\.html$/,
+      );
+    }
 
     const website = document.querySelector(
       '.texyla-about__website a',

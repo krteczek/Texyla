@@ -3,6 +3,11 @@
 Významné změny projektu Texyla. Changelog byl zaveden až během práce na větvi
 `develop`, proto sekce 2.0.0 shrnuje všechny změny od vydání 1.0.1.
 
+## Nevydáno
+
+### Opraveno
+- Odkazy na dokumentaci v dialogu O Texyle míří na živou dokumentaci texyla.krteczek.cz podle jazyka editoru, ne relativně do `doc/cs/*.md`, které v publikovaném balíčku nejsou a vracely 404. Stejně tak odkaz na serverový strop u varování.
+
 ## 2.0.0 – 2026-12-23
 
 ### Přidáno

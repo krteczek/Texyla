@@ -4,6 +4,11 @@ The notable changes to Texyla. The changelog was only introduced during work
 on the `develop` branch, so the 2.0.0 section summarizes all changes
 since the 1.0.1 release.
 
+## Unreleased
+
+### Fixed
+- Documentation links in the About Texyla dialog now point to the live documentation at texyla.krteczek.cz in the editor language, not relatively into `doc/cs/*.md`, which is not part of the published package and returned 404. The server-ceiling help link follows suit.
+
 ## 2.0.0 – 2026-12-23
 
 ### Added
