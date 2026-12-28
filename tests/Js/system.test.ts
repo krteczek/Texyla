@@ -69,9 +69,10 @@ beforeEach(() => {
 function makeTextarea(
   warnings: typeof BASE_CONFIG.warnings,
   theme: string = 'classic',
+  lang: string = 'cs',
 ): HTMLTextAreaElement {
   const ta = document.createElement('textarea');
-  ta.setAttribute('data-lang', 'cs');
+  ta.setAttribute('data-lang', lang);
   ta.setAttribute(
     'data-texyla-config',
     JSON.stringify({ ...BASE_CONFIG, warnings }),
@@ -216,31 +217,65 @@ describe('tlačítko chyb', () => {
 });
 
 describe('dialog o aplikaci', () => {
-  it('tlačítko s logem otevře dialog s odkazy', async () => {
+  it.each([
+    ['cs', 'https://texyla.krteczek.cz/dokumentace/'],
+    ['en', 'https://texyla.krteczek.cz/en/docs/'],
+  ])(
+    'tlačítko s logem otevře dialog s odkazy v jazyce %s',
+    async (lang, base) => {
+      const Texyla = await loadLibrary();
+      const ta = makeTextarea([], 'classic', lang);
+      const editor = Texyla.init(ta);
+
+      expect(aboutButton()).not.toBeNull();
+      expect(
+        aboutButton().querySelector('.texyla-toolbar__logo'),
+      ).not.toBeNull();
+
+      aboutButton().click();
+
+      expect(document.querySelector('.texyla-about')).not.toBeNull();
+
+      const links = document.querySelectorAll('.texyla-about__links a');
+      expect(
+        [...links].map((link) => link.getAttribute('href')),
+      ).toEqual([
+        `${base}editor.html`,
+        `${base}api.html`,
+        `${base}configuration.html`,
+        `${base}json-contract.html`,
+        `${base}security.html`,
+      ]);
+
+      const website = document.querySelector(
+        '.texyla-about__website a',
+      ) as HTMLAnchorElement;
+
+      expect(website.getAttribute('href')).toBe('https://texyla.krteczek.cz');
+
+      editor.destroy();
+    },
+  );
+
+  it('anglický editor odkazuje na anglický serverový strop', async () => {
     const Texyla = await loadLibrary();
-    const ta = makeTextarea([]);
-    const editor = Texyla.init(ta);
+    const editor = Texyla.init(makeTextarea([], 'classic', 'en'));
 
-    expect(aboutButton()).not.toBeNull();
-    expect(aboutButton().querySelector('.texyla-toolbar__logo')).not.toBeNull();
+    editor.addError(
+      'SERVER_RESTRICTED_HTML_POLICY',
+      'Server omezil HTML výstup.',
+      'warning',
+      'endpoint',
+      undefined,
+      { option: 'allowedTags' },
+    );
+    errorsButton().click();
 
-    aboutButton().click();
+    const link = document.querySelector('.texyla-errors__help a');
 
-    expect(document.querySelector('.texyla-about')).not.toBeNull();
-
-    const links = document.querySelectorAll('.texyla-about__links a');
-    expect(links.length).toBe(5);
-    for (const link of links) {
-      expect(link.getAttribute('href')).toMatch(
-        /^https:\/\/texyla\.krteczek\.cz\/(dokumentace|en\/docs)\/[a-z-]+\.html$/,
-      );
-    }
-
-    const website = document.querySelector(
-      '.texyla-about__website a',
-    ) as HTMLAnchorElement;
-
-    expect(website.getAttribute('href')).toBe('https://texyla.krteczek.cz');
+    expect(link?.getAttribute('href')).toBe(
+      'https://texyla.krteczek.cz/en/docs/security.html#server-ceiling',
+    );
 
     editor.destroy();
   });

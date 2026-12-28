@@ -7,6 +7,7 @@ since the 1.0.1 release.
 ## Unreleased
 
 ### Fixed
+- The 256 KiB cap on language packs and the index now applies while downloading: the response is read in chunks, the bytes actually received are counted, and the download is cancelled once the cap is exceeded, instead of loading the whole response into memory first.
 - Documentation links in the About Texyla dialog now point to the live documentation at texyla.krteczek.cz in the editor language, not relatively into `doc/cs/*.md`, which is not part of the published package and returned 404. The server-ceiling help link follows suit.
 
 ## 2.0.0 – 2026-12-23

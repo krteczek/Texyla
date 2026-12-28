@@ -6,6 +6,7 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 ## Nevydáno
 
 ### Opraveno
+- Limit 256 KiB pro jazykové balíčky a index se nově uplatňuje už během stahování: odpověď se čte po částech, počítají se skutečně přijaté bajty a po překročení limitu se stahování zruší, místo aby se celá odpověď nejdřív načetla do paměti.
 - Odkazy na dokumentaci v dialogu O Texyle míří na živou dokumentaci texyla.krteczek.cz podle jazyka editoru, ne relativně do `doc/cs/*.md`, které v publikovaném balíčku nejsou a vracely 404. Stejně tak odkaz na serverový strop u varování.
 
 ## 2.0.0 – 2026-12-23

@@ -334,6 +334,61 @@ async function fetchLanguageIndex(
 }
 
 /**
+ * Reads a response body up to MAX_PACK_BYTES, counting the bytes as they
+ * arrive so an oversized body is refused without first downloading it
+ * whole into memory. `Content-Length` is only a preliminary check — it
+ * may be missing or lie — so the streamed count is what decides.
+ * Returns the decoded text, or null when the cap is exceeded.
+ */
+async function readBodyWithCap(
+  response: Response,
+  controller: AbortController,
+): Promise<string | null> {
+  const declared = Number(response.headers.get('content-length'));
+
+  if (Number.isFinite(declared) && declared > MAX_PACK_BYTES) {
+    controller.abort();
+    return null;
+  }
+
+  if (response.body === null) {
+    const text = await response.text();
+
+    return new TextEncoder().encode(text).length > MAX_PACK_BYTES
+      ? null
+      : text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = '';
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        break;
+      }
+
+      total += value.byteLength;
+
+      if (total > MAX_PACK_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return text + decoder.decode();
+}
+
+/**
  * Fetches a JSON document with a timeout and a size cap.
  * Returns the parsed value, or null (with a warning) on any failure.
  */
@@ -353,9 +408,9 @@ async function fetchJson(url: string, what: string): Promise<unknown> {
       return null;
     }
 
-    const text = await response.text();
+    const text = await readBodyWithCap(response, controller);
 
-    if (new TextEncoder().encode(text).length > MAX_PACK_BYTES) {
+    if (text === null) {
       console.warn(
         `Texyla: ${what} (${url}) is larger than ${MAX_PACK_BYTES} bytes; ignoring it.`,
       );

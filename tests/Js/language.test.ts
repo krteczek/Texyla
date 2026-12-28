@@ -664,6 +664,47 @@ describe('jazykové balíčky: modul language', () => {
     }
   });
 
+  it('příliš velká odpověď se přestane stahovat po překročení limitu', async () => {
+    const lang = await loadLanguageModule();
+    let pulls = 0;
+    let cancelled = false;
+    const chunk = new Uint8Array(64 * 1024).fill(120); // 'x'
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    fetchHandler = async () => new Response(body);
+
+    expect(await lang.loadLanguagePack('de', 'assets')).toBeNull();
+    expect(cancelled).toBe(true);
+    // 4 chunks fill the 256 KiB cap, the 5th crosses it; the endless
+    // stream must not be drained beyond that.
+    expect(pulls).toBeLessThanOrEqual(6);
+  });
+
+  it('deklarovaná příliš velká odpověď se vůbec nečte', async () => {
+    const lang = await loadLanguageModule();
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(new Uint8Array([120]));
+      },
+    });
+    fetchHandler = async () =>
+      new Response(body, {
+        headers: { 'content-length': String(256 * 1024 + 1) },
+      });
+
+    expect(await lang.loadLanguagePack('de', 'assets')).toBeNull();
+    expect(pulls).toBeLessThanOrEqual(1);
+  });
+
   it('neplatné položky balíčku se zahodí, zbytek platí', async () => {
     const lang = await loadLanguageModule();
     serveFiles({
