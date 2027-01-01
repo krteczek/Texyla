@@ -1092,6 +1092,21 @@ final class ServerCap
                 );
             }
 
+            if (
+                $key === 'headingIdPrefix'
+                && strlen($value) > TexyConfigRules::MAX_HEADING_ID_PREFIX_BYTES
+            ) {
+                // The cap value is enforced into the client config and
+                // then applied, so it must satisfy the same structural
+                // length limit as a client value.
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        'Server config "config.headingIdPrefix" must be at most %d bytes.',
+                        TexyConfigRules::MAX_HEADING_ID_PREFIX_BYTES,
+                    ),
+                );
+            }
+
             if ($key === 'locale') {
                 $locales = (new Texy())->config->locales;
 

@@ -292,6 +292,27 @@ final class ConfigApplier
                     continue;
                 }
 
+                if (
+                    $key === 'headingIdPrefix'
+                    && strlen($optionValue) > TexyConfigRules::MAX_HEADING_ID_PREFIX_BYTES
+                ) {
+                    ConfigMessages::addError(
+                        $messages,
+                        'INVALID_TEXY_CONFIG_VALUE',
+                        sprintf(
+                            'config.headingIdPrefix must be at most %d bytes.',
+                            TexyConfigRules::MAX_HEADING_ID_PREFIX_BYTES,
+                        ),
+                        [
+                            'reason' => 'length',
+                            'option' => 'headingIdPrefix',
+                            'max' => TexyConfigRules::MAX_HEADING_ID_PREFIX_BYTES,
+                        ],
+                    );
+
+                    continue;
+                }
+
                 if ($key === 'locale' && !array_key_exists($optionValue, $texy->config->locales)) {
                     ConfigMessages::addError(
                         $messages,
@@ -673,7 +694,11 @@ final class ConfigApplier
             }
 
             if ($key === 'imageParagraphTag' || $key === 'figureTag') {
-                if (!is_string($optionValue) || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $optionValue) !== 1) {
+                if (
+                    !is_string($optionValue)
+                    || strlen($optionValue) > TexyConfigRules::MAX_TAG_NAME_BYTES
+                    || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $optionValue) !== 1
+                ) {
                     self::htmlOutputError($messages, $key, 'tag', sprintf('htmlOutput.%s must be an HTML tag name.', $key));
                     continue;
                 }
@@ -690,6 +715,23 @@ final class ConfigApplier
             ], true)) {
                 if ($optionValue !== null && !is_string($optionValue)) {
                     self::htmlOutputError($messages, $key, 'nullable_string', sprintf('htmlOutput.%s must be a string or null.', $key));
+                    continue;
+                }
+
+                // Repeated into the output (base URL in front of every
+                // relative link/image, class on every generated
+                // element), so the length is capped like baseIndent.
+                $maxBytes = in_array($key, ['imageBaseUrl', 'linkBaseUrl'], true)
+                    ? TexyConfigRules::MAX_BASE_URL_BYTES
+                    : TexyConfigRules::MAX_CLASS_BYTES;
+
+                if (is_string($optionValue) && strlen($optionValue) > $maxBytes) {
+                    ConfigMessages::addError(
+                        $messages,
+                        'INVALID_HTML_OUTPUT_VALUE',
+                        sprintf('htmlOutput.%s must be at most %d bytes.', $key, $maxBytes),
+                        ['reason' => 'length', 'option' => $key, 'max' => $maxBytes],
+                    );
                     continue;
                 }
 
@@ -796,7 +838,7 @@ final class ConfigApplier
         $result = [];
 
         foreach ($value as $item) {
-            if (!is_string($item) || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $item) !== 1) {
+            if (!is_string($item) || strlen($item) > TexyConfigRules::MAX_TAG_NAME_BYTES || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $item) !== 1) {
                 self::htmlOutputError($messages, $option, 'tag', sprintf('htmlOutput.%s must contain only HTML tag names.', $option));
 
                 return null;
@@ -860,7 +902,7 @@ final class ConfigApplier
                 continue;
             }
 
-            if (!is_string($tag) || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1) {
+            if (!is_string($tag) || strlen($tag) > TexyConfigRules::MAX_TAG_NAME_BYTES || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1) {
                 self::htmlOutputError(
                     $messages,
                     'phraseTags',
@@ -950,6 +992,30 @@ final class ConfigApplier
                 return null;
             }
 
+            // Class values are repeated into the output; cap their
+            // length (and the key's, which warnings echo back).
+            if (
+                strlen($mapKey) > TexyConfigRules::MAX_CLASS_BYTES
+                || (is_string($mapValue) && strlen($mapValue) > TexyConfigRules::MAX_CLASS_BYTES)
+            ) {
+                ConfigMessages::addError(
+                    $messages,
+                    $errorCode,
+                    sprintf(
+                        '%s values must be at most %d bytes.',
+                        $path,
+                        TexyConfigRules::MAX_CLASS_BYTES,
+                    ),
+                    [
+                        'reason' => 'length',
+                        'option' => $option,
+                        'max' => TexyConfigRules::MAX_CLASS_BYTES,
+                    ],
+                );
+
+                return null;
+            }
+
             $result[$mapKey] = $mapValue;
         }
 
@@ -983,6 +1049,12 @@ final class ConfigApplier
             return null;
         }
 
+        if (count($value) > TexyConfigRules::MAX_LOCALES) {
+            self::localesError($messages);
+
+            return null;
+        }
+
         $result = [];
 
         foreach ($value as $locale => $definition) {
@@ -991,7 +1063,11 @@ final class ConfigApplier
             $locale = (string) $locale;
             $definition = self::mapToArray($definition);
 
-            if ($locale === '' || $definition === null) {
+            if (
+                $locale === ''
+                || strlen($locale) > TexyConfigRules::MAX_LOCALE_NAME_BYTES
+                || $definition === null
+            ) {
                 self::localesError($messages);
 
                 return null;
@@ -1025,7 +1101,13 @@ final class ConfigApplier
             $quoteList = [];
 
             foreach ($quotes as $quote) {
-                if (!is_string($quote)) {
+                // Quotes replace every quote pair in the output, so
+                // their length is capped like the other repeated
+                // configuration strings.
+                if (
+                    !is_string($quote)
+                    || strlen($quote) > TexyConfigRules::MAX_QUOTE_BYTES
+                ) {
                     self::localesError($messages);
 
                     return null;
@@ -1037,7 +1119,10 @@ final class ConfigApplier
             $entry = ['quotes' => $quoteList];
 
             if (array_key_exists('oneLetterWords', $definition)) {
-                if (!is_string($definition['oneLetterWords'])) {
+                if (
+                    !is_string($definition['oneLetterWords'])
+                    || strlen($definition['oneLetterWords']) > TexyConfigRules::MAX_ONE_LETTER_WORDS_BYTES
+                ) {
                     self::localesError($messages);
 
                     return null;

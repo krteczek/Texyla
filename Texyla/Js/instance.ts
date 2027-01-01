@@ -29,6 +29,7 @@ import {
   parseLanguageList,
   resolveLanguage,
 } from './language.js';
+import type { LanguageSource } from './language.js';
 import {
   assetUrl,
   ensureThemeStylesheet,
@@ -159,7 +160,7 @@ export class Instance implements TexylaEditor {
     this.assetsVersion = textarea.getAttribute('data-assets-version');
     this.initialLanguage = resolveLanguage(textarea.getAttribute('data-lang'));
     // Until an external pack is loaded the editor speaks the default.
-    this.language = isLanguageReady(this.initialLanguage)
+    this.language = isLanguageReady(this.initialLanguage, this.languageSource())
       ? this.initialLanguage
       : DEFAULT_LANGUAGE;
     const languageList = parseLanguageList(
@@ -173,6 +174,11 @@ export class Instance implements TexylaEditor {
       textarea.getAttribute('data-texyla-max-bytes'),
     );
     this.originalHidden = textarea.hidden;
+  }
+
+  /** This instance's language-pack source (its own assets base + version). */
+  private languageSource(): LanguageSource {
+    return { assetsBase: this.assetsBase, assetsVersion: this.assetsVersion };
   }
 
   init(): void {
@@ -212,7 +218,7 @@ export class Instance implements TexylaEditor {
 
     this.loadLanguageIndexInBackground();
 
-    if (isLanguageReady(this.initialLanguage)) {
+    if (isLanguageReady(this.initialLanguage, this.languageSource())) {
       this.language = this.initialLanguage;
       this.finishInit();
       return;
@@ -382,6 +388,7 @@ export class Instance implements TexylaEditor {
         this.addError(code, message, 'error', 'instance');
       },
       this.language,
+      this.languageSource(),
     );
 
     wrapper.insertBefore(built.element, this.textarea);
@@ -534,14 +541,14 @@ export class Instance implements TexylaEditor {
     if (this.lifecycle.is('created')) {
       // Not initialized yet: remember the wish for init().
       this.initialLanguage = requested;
-      this.language = isLanguageReady(requested)
+      this.language = isLanguageReady(requested, this.languageSource())
         ? requested
         : DEFAULT_LANGUAGE;
       this.includeInLanguageList(requested);
       return;
     }
 
-    if (isLanguageReady(requested)) {
+    if (isLanguageReady(requested, this.languageSource())) {
       if (this.lifecycle.is('ready') && requested === this.language) {
         return; // Already speaking it; the pending request is cancelled.
       }
@@ -758,6 +765,7 @@ export class Instance implements TexylaEditor {
                   first.code,
                   first.message,
                   messageParams(first),
+                  this.languageSource(),
                 ),
           );
           return;
@@ -787,7 +795,7 @@ export class Instance implements TexylaEditor {
           this.addError(err.code, err.message, 'error', source);
           preview.setError(
             strings.errorTitle,
-            localizeMessage(this.language, err.code, err.message),
+            localizeMessage(this.language, err.code, err.message, {}, this.languageSource()),
           );
           return;
         }
@@ -830,7 +838,7 @@ export class Instance implements TexylaEditor {
 
     const used = new TextEncoder().encode(this.textarea.value).length;
     const remaining = maxBytes - used;
-    const translations = getTranslations(this.language);
+    const translations = getTranslations(this.language, this.languageSource());
     const format = new Intl.NumberFormat(this.language);
 
     counter.dataset.used = String(used);
@@ -847,7 +855,7 @@ export class Instance implements TexylaEditor {
   }
 
   private previewStrings(): PreviewStrings {
-    const translations = getTranslations(this.language);
+    const translations = getTranslations(this.language, this.languageSource());
 
     return {
       show: translations['preview.show'] ?? 'Preview',
@@ -870,7 +878,7 @@ export class Instance implements TexylaEditor {
     system: HTMLElement,
     dialogs: DialogManager,
   ): void {
-    const translations = getTranslations(this.language);
+    const translations = getTranslations(this.language, this.languageSource());
 
     const errors = document.createElement('button');
     errors.type = 'button';
@@ -935,7 +943,7 @@ export class Instance implements TexylaEditor {
       // A pack may name its language in itself (e.g. Deutsch); that name
       // is the most recognizable title for the switch button.
       language.title =
-        getLanguageName(this.language) ??
+        getLanguageName(this.language, this.languageSource()) ??
         translations['language.switch'] ??
         'Change language';
       language.setAttribute('aria-label', language.title);
@@ -985,7 +993,7 @@ export class Instance implements TexylaEditor {
     }
 
     const count = this.errors.length;
-    const translations = getTranslations(this.language);
+    const translations = getTranslations(this.language, this.languageSource());
     const title = translations['errors.title'] ?? 'Errors and warnings';
 
     button.hidden = count === 0;
@@ -1004,7 +1012,7 @@ export class Instance implements TexylaEditor {
   }
 
   private showErrors(dialogs: DialogManager): void {
-    const translations = getTranslations(this.language);
+    const translations = getTranslations(this.language, this.languageSource());
     const hasServerWarning = this.errors.some((error) =>
       error.code.startsWith('SERVER_'),
     );
@@ -1033,7 +1041,7 @@ export class Instance implements TexylaEditor {
   }
 
   private showAbout(dialogs: DialogManager): void {
-    const translations = getTranslations(this.language);
+    const translations = getTranslations(this.language, this.languageSource());
 
     const docsLanguage = this.language === 'cs' ? 'cs' : 'en';
     const docPages: Array<[string, string]> = [
@@ -1123,6 +1131,7 @@ export class Instance implements TexylaEditor {
         error.code,
         error.message,
         messageParams(error),
+        this.languageSource(),
       ),
     }));
   }

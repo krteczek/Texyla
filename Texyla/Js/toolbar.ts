@@ -13,6 +13,7 @@ import { executeAction } from './actions.js';
 import { isTextareaEditable } from './selection.js';
 import type { DialogManager } from './dialog.js';
 import type { TexylaConfigPayload } from './types.js';
+import type { LanguageSource } from './language.js';
 
 /**
  * Builds the toolbar from the available buttons according to the arranged layout.
@@ -69,12 +70,13 @@ export function buildToolbar(
   dialogs: DialogManager,
   onError: (code: string, message: string) => void,
   language: string = DEFAULT_LANGUAGE,
+  languageSource?: LanguageSource,
 ): ToolbarElements {
   const toolbar = document.createElement('div');
   toolbar.className = 'texyla-toolbar';
   toolbar.setAttribute('role', 'toolbar');
 
-  const translations = getTranslations(language);
+  const translations = getTranslations(language, languageSource);
   const map = getToolbarMap(config.toolbar);
   const available = getAvailableButtons(config.allowedSyntax, true, config.toolbar);
 

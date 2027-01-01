@@ -69,8 +69,23 @@ const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}$/;
 const baked = translations as Record<string, Translations>;
 const english: Translations = baked[DEFAULT_LANGUAGE] ?? {};
 
-/** Packs loaded on this page, by language code, shared by all instances. */
+/** Where an instance's language packs come from: its assets base + version. */
+export interface LanguageSource {
+  assetsBase: string;
+  assetsVersion?: string | null;
+}
+
+/**
+ * Packs loaded on this page, by assets base + version + language code —
+ * the same key as the request cache. Two instances serving packs from
+ * different bases or versions must not see each other's translations
+ * for the same language.
+ */
 const loadedPacks = new Map<string, LanguagePack>();
+
+function packKey(source: LanguageSource, code: string): string {
+  return `${source.assetsBase}\n${source.assetsVersion ?? ''}\n${code}`;
+}
 
 /**
  * In-flight (and finished) pack loads, by assets base + version + code,
@@ -105,10 +120,18 @@ export function isBakedLanguage(code: string): boolean {
 
 /**
  * Can the editor speak this language right now, without fetching?
- * True for baked languages and for packs already loaded on this page.
+ * True for baked languages and for a pack already loaded from the
+ * given source. Without a source only baked languages are ready: a
+ * pack loaded for another instance's assets is not this one's.
  */
-export function isLanguageReady(code: string): boolean {
-  return isBakedLanguage(code) || loadedPacks.has(code);
+export function isLanguageReady(
+  code: string,
+  source?: LanguageSource,
+): boolean {
+  return (
+    isBakedLanguage(code) ||
+    (source !== undefined && loadedPacks.has(packKey(source, code)))
+  );
 }
 
 /**
@@ -120,13 +143,24 @@ export function resolveLanguage(requested: string | null | undefined): string {
   return normalizeLanguageCode(requested) ?? DEFAULT_LANGUAGE;
 }
 
-/** Languages the editor can speak right now: baked + loaded packs. */
-export function getAvailableLanguages(): string[] {
+/**
+ * Languages the editor can speak right now: baked + packs loaded from
+ * the given source (without one, only the baked languages).
+ */
+export function getAvailableLanguages(source?: LanguageSource): string[] {
   const languages = [...BAKED_LANGUAGES];
 
-  for (const code of loadedPacks.keys()) {
-    if (!languages.includes(code)) {
-      languages.push(code);
+  if (source !== undefined) {
+    const prefix = `${source.assetsBase}\n${source.assetsVersion ?? ''}\n`;
+
+    for (const key of loadedPacks.keys()) {
+      if (key.startsWith(prefix)) {
+        const code = key.slice(prefix.length);
+
+        if (!languages.includes(code)) {
+          languages.push(code);
+        }
+      }
     }
   }
 
@@ -138,11 +172,17 @@ export function getAvailableLanguages(): string[] {
  * dictionary, a baked dictionary, or — for a language that is not (yet)
  * available — English, so the editor always has complete texts.
  */
-export function getTranslations(language: string): Translations {
+export function getTranslations(
+  language: string,
+  source?: LanguageSource,
+): Translations {
   const code = normalizeLanguageCode(language);
 
   if (code !== null) {
-    const pack = loadedPacks.get(code);
+    const pack =
+      source === undefined
+        ? undefined
+        : loadedPacks.get(packKey(source, code));
 
     if (pack !== undefined) {
       return pack.translations;
@@ -162,10 +202,17 @@ export function getTranslations(language: string): Translations {
  * Name of a loaded pack's language in itself (e.g. `Deutsch`), for the
  * switch button's title. Null for baked and not-yet-loaded languages.
  */
-export function getLanguageName(language: string): string | null {
+export function getLanguageName(
+  language: string,
+  source?: LanguageSource,
+): string | null {
   const code = normalizeLanguageCode(language);
 
-  return code === null ? null : (loadedPacks.get(code)?.name ?? null);
+  if (code === null || source === undefined) {
+    return null;
+  }
+
+  return loadedPacks.get(packKey(source, code))?.name ?? null;
 }
 
 /**
@@ -234,7 +281,7 @@ export function loadLanguagePack(
     });
   }
 
-  const key = `${assetsBase}\n${assetsVersion ?? ''}\n${normalized}`;
+  const key = packKey({ assetsBase, assetsVersion }, normalized);
   const existing = packRequests.get(key);
 
   if (existing !== undefined) {
@@ -276,7 +323,7 @@ async function fetchLanguagePack(
     return null;
   }
 
-  loadedPacks.set(code, pack);
+  loadedPacks.set(packKey({ assetsBase, assetsVersion }, code), pack);
 
   return pack;
 }
@@ -563,8 +610,9 @@ export function localizeMessage(
   code: string,
   fallback: string,
   params: Readonly<Record<string, string | number>> = {},
+  source?: LanguageSource,
 ): string {
-  const dictionary = getTranslations(language);
+  const dictionary = getTranslations(language, source);
   const reason = params.reason;
   const template =
     (typeof reason === 'string'

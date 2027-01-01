@@ -577,20 +577,33 @@ describe('jazykové balíčky: modul language', () => {
       Object.keys(en).sort(),
     );
 
-    expect(lang.getTranslations('de')['button.bold']).toBe('Fett');
-    expect(lang.getLanguageName('de')).toBe('Deutsch');
-    expect(lang.getAvailableLanguages()).toEqual(['cs', 'en', 'de']);
-    expect(lang.isLanguageReady('de')).toBe(true);
+    const source = { assetsBase: 'assets', assetsVersion: '123' };
+
+    expect(lang.getTranslations('de', source)['button.bold']).toBe('Fett');
+    expect(lang.getLanguageName('de', source)).toBe('Deutsch');
+    expect(lang.getAvailableLanguages(source)).toEqual(['cs', 'en', 'de']);
+    expect(lang.isLanguageReady('de', source)).toBe(true);
+    // Without the source (or with another one) the pack is not visible.
+    expect(lang.isLanguageReady('de')).toBe(false);
+    expect(lang.getTranslations('de')).toEqual(en);
     expect(
-      lang.localizeMessage('de', 'UNKNOWN_SYNTAX', 'fallback', {
-        syntax: 'x/y',
-      }),
+      lang.localizeMessage(
+        'de',
+        'UNKNOWN_SYNTAX',
+        'fallback',
+        { syntax: 'x/y' },
+        source,
+      ),
     ).toBe('Unbekannte Syntax „x/y“ wurde ignoriert.');
     // A message the pack does not translate comes from English.
     expect(
-      lang.localizeMessage('de', 'INVALID_REQUEST', 'fallback', {
-        reason: 'text_not_string',
-      }),
+      lang.localizeMessage(
+        'de',
+        'INVALID_REQUEST',
+        'fallback',
+        { reason: 'text_not_string' },
+        source,
+      ),
     ).toBe('The "text" field must be a string.');
   });
 
@@ -764,6 +777,41 @@ describe('jazykové balíčky: modul language', () => {
     await lang.loadLanguagePack('de', 'assets', '2');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchedUrls()[1]).toBe('assets/lang/de.json?v=2');
+  });
+
+  it('balíčky stejného jazyka z různých verzí se nemíchají', async () => {
+    const lang = await loadLanguageModule();
+    const first = { assetsBase: 'assets', assetsVersion: '1' };
+    const second = { assetsBase: 'assets', assetsVersion: '2' };
+    const otherBase = { assetsBase: 'other', assetsVersion: '1' };
+
+    fetchHandler = async (url) =>
+      jsonResponse(
+        url.includes('v=2')
+          ? packFor('de', { 'button.bold': 'Fett Zwei' }, { name: 'Deutsch Zwei' })
+          : packFor('de', { 'button.bold': 'Fett Eins' }, { name: 'Deutsch Eins' }),
+      );
+
+    await lang.loadLanguagePack('de', first.assetsBase, first.assetsVersion);
+
+    // The second instance has not loaded its own pack yet: the first
+    // instance's pack must not make the language ready for it.
+    expect(lang.isLanguageReady('de', first)).toBe(true);
+    expect(lang.isLanguageReady('de', second)).toBe(false);
+    expect(lang.getTranslations('de', second)).toEqual(en);
+    expect(lang.getAvailableLanguages(second)).toEqual(['cs', 'en']);
+
+    await lang.loadLanguagePack('de', second.assetsBase, second.assetsVersion);
+
+    // Each source keeps its own translations and name, both ways.
+    expect(lang.getTranslations('de', first)['button.bold']).toBe('Fett Eins');
+    expect(lang.getTranslations('de', second)['button.bold']).toBe('Fett Zwei');
+    expect(lang.getLanguageName('de', first)).toBe('Deutsch Eins');
+    expect(lang.getLanguageName('de', second)).toBe('Deutsch Zwei');
+    expect(lang.getAvailableLanguages(first)).toEqual(['cs', 'en', 'de']);
+    expect(lang.getAvailableLanguages(second)).toEqual(['cs', 'en', 'de']);
+    expect(lang.isLanguageReady('de', otherBase)).toBe(false);
+    expect(lang.getTranslations('de', otherBase)).toEqual(en);
   });
 
   it('selhání se z cache odstraní a další pokus může uspět', async () => {

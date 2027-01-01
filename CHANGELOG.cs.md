@@ -6,6 +6,8 @@ Významné změny projektu Texyla. Changelog byl zaveden až během práce na v�
 ## Nevydáno
 
 ### Opraveno
+- Konfigurační řetězce, které Texy opakovaně vkládá do výstupu (`headingIdPrefix`, `linkBaseUrl`/`imageBaseUrl`, generované třídy, uvozovky a `oneLetterWords` v `locales`), mají nově strukturální délkové limity v bajtech. Jeden obří řetězec uvnitř limitu těla požadavku tak už nemůže násobit velikost odpovědi ani paměť potřebnou k jejímu sestavení; nadlimitní hodnota se odmítne jako neplatná konfigurace.
+- Jazykové balíčky se nově drží podle zdroje (assets base + verze + jazyk): dvě instance editoru s různou verzí assetů si už nepřepisují překlady stejného jazyka a instance nepovažuje cizí balíček za svůj.
 - Limit 256 KiB pro jazykové balíčky a index se nově uplatňuje už během stahování: odpověď se čte po částech, počítají se skutečně přijaté bajty a po překročení limitu se stahování zruší, místo aby se celá odpověď nejdřív načetla do paměti.
 - Odkazy na dokumentaci v dialogu O Texyle míří na živou dokumentaci texyla.krteczek.cz podle jazyka editoru, ne relativně do `doc/cs/*.md`, které v publikovaném balíčku nejsou a vracely 404. Stejně tak odkaz na serverový strop u varování.
 

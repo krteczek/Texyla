@@ -47,6 +47,27 @@ final class TexyConfigRules
     public const MAX_BASE_INDENT = 100;
 
     /**
+     * Length limits (in bytes) for configuration strings Texy repeats
+     * into the output: the heading ID prefix goes into every generated
+     * heading ID, a base URL in front of every relative link/image,
+     * generated classes into every element that carries them, and the
+     * locale quotes replace every quote pair. Without a limit a client
+     * could send one huge string inside the endpoint's 160 KiB request
+     * cap and have it multiplied into a far larger HTML response (and
+     * the memory to build it). The limits are structural protection of
+     * the endpoint, generous for real use — not policy limits on what
+     * a host may configure in its own Texy instance.
+     */
+    public const MAX_HEADING_ID_PREFIX_BYTES = 256;
+    public const MAX_BASE_URL_BYTES = 2048;
+    public const MAX_CLASS_BYTES = 256;
+    public const MAX_QUOTE_BYTES = 64;
+    public const MAX_ONE_LETTER_WORDS_BYTES = 256;
+    public const MAX_LOCALE_NAME_BYTES = 64;
+    public const MAX_LOCALES = 64;
+    public const MAX_TAG_NAME_BYTES = 64;
+
+    /**
      * Supported items of the "config" block in the transfer contract.
      *
      * @var list<string>

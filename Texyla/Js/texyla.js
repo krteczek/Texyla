@@ -1502,6 +1502,7 @@
       "message.INVALID_TEXY_CONFIG_VALUE.locale": "config.locale mus\xED b\xFDt jedna z hodnot: {locales}.",
       "message.INVALID_TEXY_CONFIG_VALUE.min": "config.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo nejm\xE9n\u011B {min}.",
       "message.INVALID_TEXY_CONFIG_VALUE.range": "config.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od {min} do {max}.",
+      "message.INVALID_TEXY_CONFIG_VALUE.length": "config.{option} sm\xED m\xEDt nejv\xFD\u0161e {max} bajt\u016F.",
       "message.INVALID_HTML_POLICY": "htmlPolicy mus\xED b\xFDt objekt.",
       "message.UNKNOWN_HTML_POLICY_OPTION": "Nezn\xE1m\xE1 volba htmlPolicy \u201E{option}\u201C byla ignorov\xE1na.",
       "message.INVALID_HTML_POLICY_VALUE.allowed_tags": "htmlPolicy.allowedTags mus\xED b\xFDt boolean nebo objekt.",
@@ -1536,6 +1537,7 @@
       "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo.",
       "message.INVALID_HTML_OUTPUT_VALUE.min": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo nejm\xE9n\u011B {min}.",
       "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} mus\xED b\xFDt cel\xE9 \u010D\xEDslo od {min} do {max}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.length": "htmlOutput.{option} sm\xED m\xEDt nejv\xFD\u0161e {max} bajt\u016F.",
       "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} mus\xED b\xFDt n\xE1zev HTML zna\u010Dky.",
       "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} mus\xED b\xFDt seznam n\xE1zv\u016F zna\u010Dek.",
       "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} mus\xED b\xFDt objekt mapuj\xEDc\xED \u0159et\u011Bzce na \u0159et\u011Bzce nebo null.",
@@ -1725,6 +1727,7 @@
       "message.INVALID_TEXY_CONFIG_VALUE.locale": "config.locale must be one of: {locales}.",
       "message.INVALID_TEXY_CONFIG_VALUE.min": "config.{option} must be an integer of at least {min}.",
       "message.INVALID_TEXY_CONFIG_VALUE.range": "config.{option} must be an integer between {min} and {max}.",
+      "message.INVALID_TEXY_CONFIG_VALUE.length": "config.{option} must be at most {max} bytes.",
       "message.INVALID_HTML_POLICY": "htmlPolicy must be an object.",
       "message.UNKNOWN_HTML_POLICY_OPTION": 'Unknown htmlPolicy option "{option}" was ignored.',
       "message.INVALID_HTML_POLICY_VALUE.allowed_tags": "htmlPolicy.allowedTags must be a boolean or object.",
@@ -1759,6 +1762,7 @@
       "message.INVALID_HTML_OUTPUT_VALUE.integer": "htmlOutput.{option} must be an integer.",
       "message.INVALID_HTML_OUTPUT_VALUE.min": "htmlOutput.{option} must be an integer of at least {min}.",
       "message.INVALID_HTML_OUTPUT_VALUE.range": "htmlOutput.{option} must be an integer between {min} and {max}.",
+      "message.INVALID_HTML_OUTPUT_VALUE.length": "htmlOutput.{option} must be at most {max} bytes.",
       "message.INVALID_HTML_OUTPUT_VALUE.tag": "htmlOutput.{option} must be an HTML tag name.",
       "message.INVALID_HTML_OUTPUT_VALUE.list": "htmlOutput.{option} must be a list of tag names.",
       "message.INVALID_HTML_OUTPUT_VALUE.map": "htmlOutput.{option} must be an object mapping strings to strings or null.",
@@ -1842,6 +1846,11 @@
   var baked = translations_default;
   var english = baked[DEFAULT_LANGUAGE] ?? {};
   var loadedPacks = /* @__PURE__ */ new Map();
+  function packKey(source, code) {
+    return `${source.assetsBase}
+${source.assetsVersion ?? ""}
+${code}`;
+  }
   var packRequests = /* @__PURE__ */ new Map();
   var indexRequests = /* @__PURE__ */ new Map();
   function normalizeLanguageCode(requested) {
@@ -1854,16 +1863,16 @@
   function isBakedLanguage(code) {
     return BAKED_LANGUAGES.includes(code);
   }
-  function isLanguageReady(code) {
-    return isBakedLanguage(code) || loadedPacks.has(code);
+  function isLanguageReady(code, source) {
+    return isBakedLanguage(code) || source !== void 0 && loadedPacks.has(packKey(source, code));
   }
   function resolveLanguage(requested) {
     return normalizeLanguageCode(requested) ?? DEFAULT_LANGUAGE;
   }
-  function getTranslations(language) {
+  function getTranslations(language, source) {
     const code = normalizeLanguageCode(language);
     if (code !== null) {
-      const pack = loadedPacks.get(code);
+      const pack = source === void 0 ? void 0 : loadedPacks.get(packKey(source, code));
       if (pack !== void 0) {
         return pack.translations;
       }
@@ -1874,9 +1883,12 @@
     }
     return english;
   }
-  function getLanguageName(language) {
+  function getLanguageName(language, source) {
     const code = normalizeLanguageCode(language);
-    return code === null ? null : loadedPacks.get(code)?.name ?? null;
+    if (code === null || source === void 0) {
+      return null;
+    }
+    return loadedPacks.get(packKey(source, code))?.name ?? null;
   }
   function parseLanguageList(raw) {
     if (raw === null || raw === void 0) {
@@ -1911,9 +1923,7 @@
         translations: getTranslations(normalized)
       });
     }
-    const key = `${assetsBase}
-${assetsVersion ?? ""}
-${normalized}`;
+    const key = packKey({ assetsBase, assetsVersion }, normalized);
     const existing = packRequests.get(key);
     if (existing !== void 0) {
       return existing;
@@ -1940,7 +1950,7 @@ ${normalized}`;
       );
       return null;
     }
-    loadedPacks.set(code, pack);
+    loadedPacks.set(packKey({ assetsBase, assetsVersion }, code), pack);
     return pack;
   }
   function loadLanguageIndex(assetsBase, assetsVersion = null) {
@@ -2105,8 +2115,8 @@ ${assetsVersion ?? ""}`;
   function placeholdersOf(text) {
     return [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1] ?? "");
   }
-  function localizeMessage(language, code, fallback, params = {}) {
-    const dictionary = getTranslations(language);
+  function localizeMessage(language, code, fallback, params = {}, source) {
+    const dictionary = getTranslations(language, source);
     const reason = params.reason;
     const template = (typeof reason === "string" ? dictionary[`message.${code}.${reason}`] : void 0) ?? dictionary[`message.${code}`];
     if (template === void 0) {
@@ -2831,11 +2841,11 @@ ${assetsVersion ?? ""}`;
 
   // Texyla/Js/toolbar.ts
   var toolbarCounter = 0;
-  function buildToolbar(container, config, textarea, iconUrl2, dialogs, onError, language = DEFAULT_LANGUAGE) {
+  function buildToolbar(container, config, textarea, iconUrl2, dialogs, onError, language = DEFAULT_LANGUAGE, languageSource) {
     const toolbar = document.createElement("div");
     toolbar.className = "texyla-toolbar";
     toolbar.setAttribute("role", "toolbar");
-    const translations = getTranslations(language);
+    const translations = getTranslations(language, languageSource);
     const map = getToolbarMap(config.toolbar);
     const available = getAvailableButtons(config.allowedSyntax, true, config.toolbar);
     const headingTop = Math.min(6, Math.max(1, config.config.headingTop));
@@ -3880,7 +3890,7 @@ ${assetsVersion ?? ""}`;
       );
       this.assetsVersion = textarea.getAttribute("data-assets-version");
       this.initialLanguage = resolveLanguage(textarea.getAttribute("data-lang"));
-      this.language = isLanguageReady(this.initialLanguage) ? this.initialLanguage : DEFAULT_LANGUAGE;
+      this.language = isLanguageReady(this.initialLanguage, this.languageSource()) ? this.initialLanguage : DEFAULT_LANGUAGE;
       const languageList = parseLanguageList(
         textarea.getAttribute("data-lang-list")
       );
@@ -3892,6 +3902,10 @@ ${assetsVersion ?? ""}`;
         textarea.getAttribute("data-texyla-max-bytes")
       );
       this.originalHidden = textarea.hidden;
+    }
+    /** This instance's language-pack source (its own assets base + version). */
+    languageSource() {
+      return { assetsBase: this.assetsBase, assetsVersion: this.assetsVersion };
     }
     init() {
       this.lifecycle.transitionTo("initializing");
@@ -3921,7 +3935,7 @@ ${assetsVersion ?? ""}`;
         throw err;
       }
       this.loadLanguageIndexInBackground();
-      if (isLanguageReady(this.initialLanguage)) {
+      if (isLanguageReady(this.initialLanguage, this.languageSource())) {
         this.language = this.initialLanguage;
         this.finishInit();
         return;
@@ -4038,7 +4052,8 @@ ${assetsVersion ?? ""}`;
         (code, message) => {
           this.addError(code, message, "error", "instance");
         },
-        this.language
+        this.language,
+        this.languageSource()
       );
       wrapper.insertBefore(built.element, this.textarea);
       this.toolbar = built.element;
@@ -4152,11 +4167,11 @@ ${assetsVersion ?? ""}`;
       const requestId = ++this.languageRequestCounter;
       if (this.lifecycle.is("created")) {
         this.initialLanguage = requested;
-        this.language = isLanguageReady(requested) ? requested : DEFAULT_LANGUAGE;
+        this.language = isLanguageReady(requested, this.languageSource()) ? requested : DEFAULT_LANGUAGE;
         this.includeInLanguageList(requested);
         return;
       }
-      if (isLanguageReady(requested)) {
+      if (isLanguageReady(requested, this.languageSource())) {
         if (this.lifecycle.is("ready") && requested === this.language) {
           return;
         }
@@ -4323,7 +4338,8 @@ ${assetsVersion ?? ""}`;
               this.language,
               first.code,
               first.message,
-              messageParams(first)
+              messageParams(first),
+              this.languageSource()
             )
           );
           return;
@@ -4341,7 +4357,7 @@ ${assetsVersion ?? ""}`;
           this.addError(err.code, err.message, "error", source);
           preview.setError(
             strings.errorTitle,
-            localizeMessage(this.language, err.code, err.message)
+            localizeMessage(this.language, err.code, err.message, {}, this.languageSource())
           );
           return;
         }
@@ -4374,7 +4390,7 @@ ${assetsVersion ?? ""}`;
       }
       const used = new TextEncoder().encode(this.textarea.value).length;
       const remaining = maxBytes - used;
-      const translations = getTranslations(this.language);
+      const translations = getTranslations(this.language, this.languageSource());
       const format = new Intl.NumberFormat(this.language);
       counter.dataset.used = String(used);
       counter.dataset.remaining = String(remaining);
@@ -4382,7 +4398,7 @@ ${assetsVersion ?? ""}`;
       counter.textContent = remaining >= 0 ? (translations["counter.remaining"] ?? "{remaining} B left of {max} B").replace("{remaining}", format.format(remaining)).replace("{max}", format.format(maxBytes)) : (translations["counter.over"] ?? "{over} B over the {max} B limit").replace("{over}", format.format(-remaining)).replace("{max}", format.format(maxBytes));
     }
     previewStrings() {
-      const translations = getTranslations(this.language);
+      const translations = getTranslations(this.language, this.languageSource());
       return {
         show: translations["preview.show"] ?? "Preview",
         hide: translations["preview.hide"] ?? "Edit",
@@ -4396,7 +4412,7 @@ ${assetsVersion ?? ""}`;
     }
     // ── Toolbar status elements ───────────────────────────────────
     buildSystemButtons(system, dialogs) {
-      const translations = getTranslations(this.language);
+      const translations = getTranslations(this.language, this.languageSource());
       const errors = document.createElement("button");
       errors.type = "button";
       errors.className = "texyla-toolbar__btn texyla-toolbar__btn--errors";
@@ -4449,7 +4465,7 @@ ${assetsVersion ?? ""}`;
         const language = document.createElement("button");
         language.type = "button";
         language.className = "texyla-toolbar__btn texyla-toolbar__btn--language";
-        language.title = getLanguageName(this.language) ?? translations["language.switch"] ?? "Change language";
+        language.title = getLanguageName(this.language, this.languageSource()) ?? translations["language.switch"] ?? "Change language";
         language.setAttribute("aria-label", language.title);
         language.dataset.action = "language";
         const flag = document.createElement("img");
@@ -4487,7 +4503,7 @@ ${assetsVersion ?? ""}`;
         return;
       }
       const count = this.errors.length;
-      const translations = getTranslations(this.language);
+      const translations = getTranslations(this.language, this.languageSource());
       const title = translations["errors.title"] ?? "Errors and warnings";
       button.hidden = count === 0;
       button.title = title;
@@ -4502,7 +4518,7 @@ ${assetsVersion ?? ""}`;
       }
     }
     showErrors(dialogs) {
-      const translations = getTranslations(this.language);
+      const translations = getTranslations(this.language, this.languageSource());
       const hasServerWarning = this.errors.some(
         (error) => error.code.startsWith("SERVER_")
       );
@@ -4525,7 +4541,7 @@ ${assetsVersion ?? ""}`;
       });
     }
     showAbout(dialogs) {
-      const translations = getTranslations(this.language);
+      const translations = getTranslations(this.language, this.languageSource());
       const docsLanguage = this.language === "cs" ? "cs" : "en";
       const docPages = [
         ["doc.editor", "editor.html"],
@@ -4587,7 +4603,8 @@ ${assetsVersion ?? ""}`;
           this.language,
           error.code,
           error.message,
-          messageParams(error)
+          messageParams(error),
+          this.languageSource()
         )
       }));
     }

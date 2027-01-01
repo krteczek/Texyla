@@ -7,6 +7,7 @@ namespace Texyla\Tests;
 use PHPUnit\Framework\TestCase;
 use Texy\Texy;
 use Texyla\Config;
+use Texyla\Endpoint;
 
 final class ConfigTest extends TestCase
 {
@@ -476,23 +477,197 @@ final class ConfigTest extends TestCase
         self::assertSame(['span' => ['class']], $texy->htmlPolicy->allowedTags);
     }
 
-    public function testApplyAcceptsLongHeadingIdPrefix(): void
+    public function testApplyHeadingIdPrefixLengthLimit(): void
     {
         $texy = new Texy();
 
+        // The limit counts bytes: 128 two-byte characters are 256 bytes.
         $ok = Config::apply($texy, [
-            'config' => ['headingIdPrefix' => str_repeat('ú', 64)],
+            'config' => ['headingIdPrefix' => str_repeat('ú', 128)],
         ]);
 
         self::assertSame([], $ok['error']);
+        self::assertSame(str_repeat('ú', 128), $texy->config->headingIdPrefix);
 
-        // Texy has no length limit; Texyla does not add one.
+        // The prefix is repeated into every generated heading ID, so an
+        // overlong one is refused and the previous value stays.
         $long = Config::apply($texy, [
-            'config' => ['headingIdPrefix' => str_repeat('a', 500)],
+            'config' => ['headingIdPrefix' => str_repeat('a', 257)],
         ]);
 
-        self::assertSame([], $long['error']);
-        self::assertSame(str_repeat('a', 500), $texy->config->headingIdPrefix);
+        self::assertCount(1, $long['error']);
+        self::assertSame('INVALID_TEXY_CONFIG_VALUE', $long['error'][0]['code']);
+        self::assertSame('length', $long['error'][0]['params']['reason'] ?? null);
+        self::assertSame(str_repeat('ú', 128), $texy->config->headingIdPrefix);
+    }
+
+    /**
+     * Configuration strings Texy repeats into the output must have a
+     * structural length limit, or one huge string inside the request
+     * cap multiplies into a far larger response.
+     *
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function repeatedStringLimitProvider(): array
+    {
+        return [
+            'linkBaseUrl' => [
+                ['htmlOutput' => ['linkBaseUrl' => '/' . str_repeat('a', 2048)]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'imageBaseUrl' => [
+                ['htmlOutput' => ['imageBaseUrl' => '/' . str_repeat('a', 2048)]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'emoticonClass' => [
+                ['htmlOutput' => ['emoticonClass' => str_repeat('a', 257)]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'figureClass' => [
+                ['htmlOutput' => ['figureClass' => str_repeat('a', 257)]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'textAlignClasses' => [
+                ['htmlOutput' => ['textAlignClasses' => ['left' => str_repeat('a', 257)]]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'verticalAlignClasses' => [
+                ['htmlOutput' => ['verticalAlignClasses' => ['top' => str_repeat('a', 257)]]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'floatClasses' => [
+                ['htmlOutput' => ['floatClasses' => ['left' => str_repeat('a', 257)]]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'horizontalRuleClasses' => [
+                ['htmlOutput' => ['horizontalRuleClasses' => ['-' => str_repeat('a', 257)]]],
+                'INVALID_HTML_OUTPUT_VALUE',
+            ],
+            'locale quote' => [
+                ['config' => [
+                    'locale' => 'xx',
+                    'locales' => ['xx' => ['quotes' => [str_repeat('a', 65), '»', '‹', '›']]],
+                ]],
+                'INVALID_TEXY_CONFIG_VALUE',
+            ],
+            'oneLetterWords' => [
+                ['config' => [
+                    'locale' => 'xx',
+                    'locales' => ['xx' => [
+                        'quotes' => ['«', '»', '‹', '›'],
+                        'oneLetterWords' => str_repeat('a', 257),
+                    ]],
+                ]],
+                'INVALID_TEXY_CONFIG_VALUE',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $config */
+    #[\PHPUnit\Framework\Attributes\DataProvider('repeatedStringLimitProvider')]
+    public function testApplyRejectsOverlongRepeatedStrings(
+        array $config,
+        string $code,
+    ): void {
+        $texy = new Texy();
+        $messages = Config::apply($texy, $config);
+
+        // A rejected locales map also makes the custom locale invalid,
+        // so there may be a second error; the first is the length one.
+        self::assertNotEmpty($messages['error']);
+        self::assertSame($code, $messages['error'][0]['code']);
+    }
+
+    public function testApplyAcceptsRepeatedStringsAtLimit(): void
+    {
+        $texy = new Texy();
+        $messages = Config::apply($texy, [
+            'htmlOutput' => [
+                'linkBaseUrl' => '/' . str_repeat('a', 2047),
+                'emoticonClass' => str_repeat('a', 256),
+                'textAlignClasses' => ['left' => str_repeat('b', 256)],
+            ],
+            'config' => [
+                'locale' => 'xx',
+                'locales' => ['xx' => [
+                    'quotes' => [str_repeat('a', 64), '»', '‹', '›'],
+                    'oneLetterWords' => str_repeat('a', 256),
+                ]],
+            ],
+        ]);
+
+        self::assertSame([], $messages['error']);
+    }
+
+    public function testApplyRejectsTooManyLocales(): void
+    {
+        $locales = [];
+
+        for ($i = 0; $i < 65; $i++) {
+            $locales['l' . $i] = ['quotes' => ['«', '»', '‹', '›']];
+        }
+
+        $texy = new Texy();
+        $messages = Config::apply($texy, [
+            'config' => ['locale' => 'l0', 'locales' => $locales],
+        ]);
+
+        self::assertNotEmpty($messages['error']);
+        self::assertSame('INVALID_TEXY_CONFIG_VALUE', $messages['error'][0]['code']);
+    }
+
+    public function testEndpointHugeHeadingPrefixDoesNotMultiplyOutput(): void
+    {
+        // Generating heading IDs needs ext-intl (Texy Helpers::toAscii);
+        // CI always installs it.
+        if (!extension_loaded('intl')) {
+            if (getenv('CI') !== false) {
+                self::fail('CI musí mít ext-intl, aby se cvičilo generování id nadpisů.');
+            }
+
+            self::markTestSkipped('ext-intl není k dispozici.');
+        }
+
+        $endpoint = new Endpoint(serverConfig: []);
+        $headings = str_repeat("### Nadpis ###\n\n", 1000);
+        $html = $endpoint->render($headings, [
+            'allowedSyntax' => ['blocks', 'heading/surrounded'],
+            'config' => [
+                'headingIds' => true,
+                'headingIdPrefix' => str_repeat('a', 100 * 1024),
+            ],
+        ]);
+
+        // The overlong prefix is refused, so the output stays in the
+        // order of the input instead of repeating 100 KiB per heading.
+        self::assertLessThan(200 * 1024, strlen($html));
+        self::assertStringNotContainsString(str_repeat('a', 1000), $html);
+    }
+
+    public function testEndpointHugeQuoteDoesNotMultiplyOutput(): void
+    {
+        $endpoint = new Endpoint(serverConfig: []);
+        $html = $endpoint->render(str_repeat('"text" ', 1000), [
+            'allowedSyntax' => ['blocks', 'phrase/quote'],
+            'config' => [
+                'locale' => 'xx',
+                'locales' => ['xx' => [
+                    'quotes' => [str_repeat('a', 100 * 1024), '»', '‹', '›'],
+                ]],
+            ],
+        ]);
+
+        self::assertLessThan(200 * 1024, strlen($html));
+        self::assertStringNotContainsString(str_repeat('a', 1000), $html);
+    }
+
+    public function testConstrainRejectsOverlongServerHeadingIdPrefix(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain([], [
+            'config' => ['headingIdPrefix' => str_repeat('a', 257)],
+        ]);
     }
 
     /**
@@ -545,7 +720,7 @@ final class ConfigTest extends TestCase
         $result = Config::constrain([], [
             'config' => [
                 'hyphenationWordLimit' => 5000,
-                'headingIdPrefix' => str_repeat('a', 500),
+                'headingIdPrefix' => str_repeat('a', 256),
             ],
         ]);
 
