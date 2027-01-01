@@ -19,7 +19,13 @@ constraint move to 2.0.
   `TEXYLA_MAX_INPUT_LENGTH` keeps working — the constant is simply not read.
   The size of the application's database field is guarded purely on the
   client by the editor's byte counter (`$maxBytes` /
-  `data-texyla-max-bytes`); it is never sent to the endpoint.
+  `data-texyla-max-bytes`); it is never sent to the endpoint. After the
+  transferred configuration (about 4 KB with a default Texy), roughly
+  75 KB of the body limit remains for the text itself: a 65535 B field
+  usually fits, but longer texts are refused by the preview. The limit
+  can be raised (`TEXYLA_MAX_REQUEST_SIZE`), only together with a
+  proportionally higher `memory_limit` (processing dense markup costs
+  roughly 1 MB of memory per 1 KB of input).
 - **Emoticons have their own server-side file.** The emoticon map is no
   longer part of the transferred configuration. It lives in
   `texyla-emoticons.json` in the same external directory as

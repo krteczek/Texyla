@@ -8,3 +8,5 @@ parameters:
         - tests/PHP
     treatPhpDocTypesAsCertain: true
     tmpDir: var/phpstan
+    bootstrapFiles:
+        - tests/PHP/bootstrap.php

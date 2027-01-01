@@ -630,12 +630,13 @@ final class EndpointTest extends TestCase
         self::assertGreaterThan(3 * 1024 * 1024, strlen($response['html']));
     }
 
-    public function testIdenticalMessagesAreDeduplicatedAndCapped(): void
+    public function testIdenticalMessagesAreDeduplicated(): void
     {
         // Tens of thousands of identical invalid allowedSyntax items
         // must not turn the response into megabytes of repeated
-        // errors: identical messages collapse into one, plus a single
-        // MESSAGES_TRUNCATED summary.
+        // errors: identical messages collapse into one. Deduplication
+        // alone is not truncation, so no MESSAGES_TRUNCATED summary
+        // is appended.
         $output = $this->runEndpoint([
             'version' => 2,
             'text' => 'x',
@@ -649,17 +650,73 @@ final class EndpointTest extends TestCase
         self::assertIsArray($response['messages']);
         self::assertIsArray($response['messages']['error']);
         $errors = $response['messages']['error'];
-        self::assertLessThanOrEqual(101, count($errors));
+        self::assertCount(1, $errors);
         $codes = array_column($errors, 'code');
-        self::assertContains('MESSAGES_TRUNCATED', $codes);
+        self::assertNotContains('MESSAGES_TRUNCATED', $codes);
+    }
+
+    public function testSingleDuplicateMessageIsNotTruncation(): void
+    {
+        // Two identical warnings collapse into one, without a
+        // MESSAGES_TRUNCATED summary claiming anything was omitted
+        // past the ceiling.
+        $output = $this->runEndpoint([
+            'version' => 2,
+            'text' => 'x',
+            'texyConfig' => (object) [
+                'allowedSyntax' => ['aa', 'aa'],
+            ],
+        ]);
+
+        $response = $this->decodeResponse($output);
+        self::assertIsArray($response['messages']);
+        self::assertIsArray($response['messages']['warning']);
+        $warnings = $response['messages']['warning'];
+        self::assertCount(1, $warnings);
+        $codes = array_column($warnings, 'code');
+        self::assertNotContains('MESSAGES_TRUNCATED', $codes);
+    }
+
+    public function testMessagesPastCeilingAreTruncated(): void
+    {
+        // More than 100 unique warnings: the first 100 are sent and
+        // the rest is replaced by one MESSAGES_TRUNCATED summary
+        // carrying the omitted count.
+        $syntaxes = [];
+
+        for ($i = 0; $i < 150; $i++) {
+            $syntaxes[] = 'unknown-' . $i;
+        }
+
+        $output = $this->runEndpoint([
+            'version' => 2,
+            'text' => 'x',
+            'texyConfig' => (object) [
+                'allowedSyntax' => $syntaxes,
+            ],
+        ]);
+
+        $response = $this->decodeResponse($output);
+        self::assertIsArray($response['messages']);
+        self::assertIsArray($response['messages']['warning']);
+        $warnings = $response['messages']['warning'];
+        self::assertCount(101, $warnings);
+        $last = $warnings[100];
+        self::assertIsArray($last);
+        self::assertSame('MESSAGES_TRUNCATED', $last['code']);
+        self::assertIsArray($last['params']);
+        self::assertSame(50, $last['params']['omitted']);
     }
 
     public function testDenseMarkupAtBodyLimitFits128MbMemory(): void
     {
         // Texy processing dense markup costs roughly 1 MB of peak
-        // memory per 1 KB of input; the 80 KiB default body cap must
-        // keep a worst-case request inside the common 128M
-        // memory_limit. Runs in a subprocess so the limit is real;
+        // memory per 1 KB of input; the generated endpoint's default
+        // body cap must keep a worst-case request inside the common
+        // 128M memory_limit. The fixture reads the cap from the
+        // endpoint stub and sends a real Endpoint request filled
+        // with dense table markup, so raising the stub default is
+        // caught here. Runs in a subprocess so the limit is real;
         // PHP_BINARY is the same interpreter on Windows and Linux.
         $script = __DIR__ . '/fixtures/memory-endpoint.php';
         $process = proc_open(

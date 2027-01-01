@@ -43,8 +43,8 @@ final class Endpoint
      * response. A hostile configuration can otherwise produce tens of
      * thousands of identical validation messages and turn a request
      * at the body cap into a multi-MB response. Identical messages
-     * are deduplicated first; anything past the ceiling is dropped
-     * and replaced by one MESSAGES_TRUNCATED entry.
+     * are deduplicated first; only unique messages past the ceiling
+     * are dropped and replaced by one MESSAGES_TRUNCATED entry.
      */
     private const MAX_MESSAGES = 100;
 
@@ -327,7 +327,8 @@ final class Endpoint
     /**
      * Deduplicates identical messages and caps the list at
      * MAX_MESSAGES entries, appending one MESSAGES_TRUNCATED entry
-     * (with the dropped count) when anything was dropped.
+     * (with the dropped count) only when unique messages past the
+     * ceiling were dropped — deduplication alone is not truncation.
      *
      * @param list<array{code: string, message: string, params?: array<string, int|string>}> $messages
      * @return list<array{code: string, message: string, params?: array<string, int|string>}>
@@ -346,17 +347,12 @@ final class Endpoint
             }
         }
 
-        $dropped = count($messages) - count($unique);
-
         if (count($unique) > self::MAX_MESSAGES) {
-            $dropped += count($unique) - self::MAX_MESSAGES;
+            $dropped = count($unique) - self::MAX_MESSAGES;
             $unique = array_slice($unique, 0, self::MAX_MESSAGES);
-        }
-
-        if ($dropped > 0) {
             $unique[] = [
                 'code' => 'MESSAGES_TRUNCATED',
-                'message' => 'Further identical or excess messages were omitted.',
+                'message' => 'Further messages were omitted.',
                 'params' => ['omitted' => $dropped],
             ];
         }

@@ -18,7 +18,11 @@ zůstane na 1.0.1; na 2.0 přejde jen ten, kdo si omezení vědomě přepíše.
   `TEXYLA_MAX_INPUT_LENGTH` definuje, funguje dál — konstanta se jen nečte.
   Velikost databázového pole aplikace si editor hlídá čistě na klientovi přes
   počítadlo bajtů (`$maxBytes` / `data-texyla-max-bytes`), do endpointu se
-  neposílá.
+  neposílá. Po odečtení přenášené konfigurace (u výchozího Texy asi 4 KB)
+  zbývá z limitu těla na samotný text zhruba 75 KB: pole o 65535 B se
+  obvykle vejde, delší texty ale náhled odmítne. Limit lze zvednout
+  (`TEXYLA_MAX_REQUEST_SIZE`), jen spolu s úměrně vyšším `memory_limit`
+  (zpracování hustého značkování stojí zhruba 1 MB paměti na 1 KB vstupu).
 - **Emotikony mají vlastní serverový soubor.** Mapa emotikonů už není součástí
   přenášené konfigurace. Žije v souboru `texyla-emoticons.json` ve stejném
   externím adresáři jako `texyla-security.json`; endpoint z něj bere mapu pro
