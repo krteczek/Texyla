@@ -6,7 +6,8 @@
     created: ["initializing", "failed", "destroying"],
     initializing: ["ready", "failed", "destroying"],
     // destroy while waiting for a language pack
-    ready: ["destroying"],
+    ready: ["failed", "destroying"],
+    // failed: DOM rebuild (language switch) broke a running instance
     destroying: ["destroyed"],
     destroyed: [],
     failed: ["initializing", "destroying"]
@@ -3890,7 +3891,7 @@
     return message.syntax === void 0 ? { ...message.params } : { syntax: message.syntax, ...message.params };
   }
   var Instance = class {
-    constructor(textarea, config, options, onDestroyed, onInitFailed) {
+    constructor(textarea, config, options, onDestroyed, onInitFailed, onRebuildFailed) {
       this.errors = [];
       /**
        * Counter of language requests. Every new request (and destroy) bumps
@@ -3916,6 +3917,13 @@
       this.addedTexylaMarker = false;
       /** Is the preview shown? The textarea is hidden because of it. */
       this.previewVisible = false;
+      /**
+       * Did Texyla remove `required` from the textarea for the preview?
+       * A hidden required field blocks form submission with nowhere to show
+       * the validation message, so it is suspended while the preview is
+       * shown and restored when editing resumes (or on destroy).
+       */
+      this.requiredSuspended = false;
       /** Byte counter under the textarea (only when maxBytes is set). */
       this.byteCounter = null;
       this.onTextareaInput = () => {
@@ -3927,6 +3935,7 @@
       this.lifecycle = new Lifecycle();
       this.onDestroyed = onDestroyed;
       this.onInitFailed = onInitFailed;
+      this.onRebuildFailed = onRebuildFailed;
       this.endpoint = textarea.getAttribute("data-endpoint");
       this.theme = normalizeThemeName(textarea.getAttribute("data-theme"));
       this.assetsBase = normalizeAssetsBase(
@@ -4129,6 +4138,7 @@
         this.textarea.hidden = this.originalHidden;
         this.previewVisible = false;
       }
+      this.restoreRequired();
       this.preview = null;
       this.textarea.removeEventListener("input", this.onTextareaInput);
       this.byteCounter = null;
@@ -4270,8 +4280,12 @@
         this.destroyDom();
         this.buildDom();
       } catch (err) {
-        this.cleanupAfterFailedInit();
+        try {
+          this.cleanupAfterFailedInit();
+        } catch {
+        }
         this.lifecycle.transitionTo("failed");
+        this.onRebuildFailed?.(this, err);
         throw err;
       }
     }
@@ -4308,11 +4322,28 @@
       this.previewVisible = visible;
       preview.setVisible(visible);
       this.textarea.hidden = visible ? true : this.originalHidden;
+      if (visible) {
+        this.suspendRequired();
+      } else {
+        this.restoreRequired();
+      }
       if (this.byteCounter !== null) {
         this.byteCounter.hidden = visible;
       }
       if (this.toolbar !== null) {
         this.toolbar.hidden = visible;
+      }
+    }
+    suspendRequired() {
+      if (!this.requiredSuspended && this.textarea.required) {
+        this.textarea.required = false;
+        this.requiredSuspended = true;
+      }
+    }
+    restoreRequired() {
+      if (this.requiredSuspended) {
+        this.textarea.required = true;
+        this.requiredSuspended = false;
       }
     }
     loadPreview() {
@@ -4813,6 +4844,22 @@
   }
 
   // Texyla/Js/config.ts
+  var MAX_HEADING_ID_PREFIX_BYTES = 128;
+  var MAX_BASE_URL_BYTES = 512;
+  var MAX_CLASS_BYTES = 128;
+  var MAX_QUOTE_BYTES = 64;
+  var MAX_ONE_LETTER_WORDS_BYTES = 256;
+  var MAX_LOCALE_NAME_BYTES = 64;
+  var MAX_LOCALES = 64;
+  var MAX_TAG_NAME_BYTES = 64;
+  var utf8Encoder = new TextEncoder();
+  function assertMaxBytes(value, path, maxBytes) {
+    if (utf8Encoder.encode(value).length > maxBytes) {
+      throw new Error(
+        `Texyla: ${path} sm\xED m\xEDt nejv\xFD\u0161e ${maxBytes} bajt\u016F.`
+      );
+    }
+  }
   function readConfigFromTextarea(textarea) {
     const raw = textarea.getAttribute("data-texyla-config");
     if (raw === null) {
@@ -5006,6 +5053,11 @@
       value.headingIdPrefix,
       "config.headingIdPrefix"
     );
+    assertMaxBytes(
+      headingIdPrefix,
+      "config.headingIdPrefix",
+      MAX_HEADING_ID_PREFIX_BYTES
+    );
     if (value.headingBalancing !== "dynamic" && value.headingBalancing !== "fixed") {
       throw new Error(
         'Texyla: config.headingBalancing mus\xED b\xFDt "dynamic" nebo "fixed".'
@@ -5032,8 +5084,15 @@
   }
   function parseLocales(value) {
     const map = parseMapObject(value, "config.locales");
+    const entries = Object.entries(map);
+    if (entries.length > MAX_LOCALES) {
+      throw new Error(
+        `Texyla: config.locales sm\xED m\xEDt nejv\xFD\u0161e ${MAX_LOCALES} polo\u017Eek.`
+      );
+    }
     const result = {};
-    for (const [locale, definition] of Object.entries(map)) {
+    for (const [locale, definition] of entries) {
+      assertMaxBytes(locale, "config.locales", MAX_LOCALE_NAME_BYTES);
       if (locale.length === 0 || !isObject3(definition)) {
         throw new Error(
           "Texyla: config.locales mus\xED mapovat n\xE1zvy locale na objekty."
@@ -5046,6 +5105,13 @@
           `Texyla: config.locales.${locale}.quotes mus\xED b\xFDt seznam \u010Dty\u0159 \u0159et\u011Bzc\u016F.`
         );
       }
+      for (const quote of quotes) {
+        assertMaxBytes(
+          quote,
+          `config.locales.${locale}.quotes`,
+          MAX_QUOTE_BYTES
+        );
+      }
       const entry = {
         quotes
       };
@@ -5053,6 +5119,11 @@
         entry.oneLetterWords = parseString(
           definition.oneLetterWords,
           `config.locales.${locale}.oneLetterWords`
+        );
+        assertMaxBytes(
+          entry.oneLetterWords,
+          `config.locales.${locale}.oneLetterWords`,
+          MAX_ONE_LETTER_WORDS_BYTES
         );
       }
       result[locale] = entry;
@@ -5151,14 +5222,16 @@
         "htmlOutput.imageParagraphTag"
       ),
       shortenUrls: parseBoolean(value.shortenUrls, "htmlOutput.shortenUrls"),
-      emoticonClass: parseNullableString(
+      emoticonClass: parseNullableStringWithMaxBytes(
         value.emoticonClass,
-        "htmlOutput.emoticonClass"
+        "htmlOutput.emoticonClass",
+        MAX_CLASS_BYTES
       ),
       figureTag: parseTagName(value.figureTag, "htmlOutput.figureTag"),
-      figureClass: parseNullableString(
+      figureClass: parseNullableStringWithMaxBytes(
         value.figureClass,
-        "htmlOutput.figureClass"
+        "htmlOutput.figureClass",
+        MAX_CLASS_BYTES
       ),
       horizontalRuleClasses: parseStringMap(
         value.horizontalRuleClasses,
@@ -5169,14 +5242,16 @@
         value.passHtmlComments,
         "htmlOutput.passHtmlComments"
       ),
-      imageBaseUrl: parseNullableString(
+      imageBaseUrl: parseNullableStringWithMaxBytes(
         value.imageBaseUrl,
-        "htmlOutput.imageBaseUrl"
+        "htmlOutput.imageBaseUrl",
+        MAX_BASE_URL_BYTES
       ),
       linkNoFollow: parseBoolean(value.linkNoFollow, "htmlOutput.linkNoFollow"),
-      linkBaseUrl: parseNullableString(
+      linkBaseUrl: parseNullableStringWithMaxBytes(
         value.linkBaseUrl,
-        "htmlOutput.linkBaseUrl"
+        "htmlOutput.linkBaseUrl",
+        MAX_BASE_URL_BYTES
       ),
       phraseTags: parsePhraseTags(value.phraseTags)
     };
@@ -5199,6 +5274,7 @@
     if (typeof value !== "string" || !TAG_NAME_PATTERN.test(value)) {
       throw new Error(`Texyla: ${path} mus\xED b\xFDt n\xE1zev HTML zna\u010Dky.`);
     }
+    assertMaxBytes(value, path, MAX_TAG_NAME_BYTES);
     return value;
   }
   function parseStringMap(value, path, nullable) {
@@ -5208,7 +5284,11 @@
       if (key.length === 0) {
         throw new Error(`Texyla: ${path} obsahuje neplatn\xFD kl\xED\u010D.`);
       }
-      result[key] = nullable ? parseNullableString(item, `${path}.${key}`) : parseString(item, `${path}.${key}`);
+      assertMaxBytes(key, path, MAX_CLASS_BYTES);
+      result[key] = nullable ? parseNullableStringWithMaxBytes(item, `${path}.${key}`, MAX_CLASS_BYTES) : parseString(item, `${path}.${key}`);
+      if (!nullable && typeof result[key] === "string") {
+        assertMaxBytes(result[key], `${path}.${key}`, MAX_CLASS_BYTES);
+      }
     }
     return result;
   }
@@ -5238,6 +5318,13 @@
       throw new Error(`Texyla: ${path} mus\xED b\xFDt \u0159et\u011Bzec nebo null.`);
     }
     return value;
+  }
+  function parseNullableStringWithMaxBytes(value, path, maxBytes) {
+    const result = parseNullableString(value, path);
+    if (result !== null) {
+      assertMaxBytes(result, path, maxBytes);
+    }
+    return result;
   }
   function parseIntegerInRange(value, path, min, max) {
     const result = parseInteger(value, path);
@@ -5292,6 +5379,7 @@
     }
     const result = {};
     for (const [tag, attributes] of Object.entries(value)) {
+      assertMaxBytes(tag, "htmlPolicy.allowedTags", MAX_TAG_NAME_BYTES);
       if (!TAG_NAME_PATTERN.test(tag)) {
         throw new Error(
           "Texyla: htmlPolicy.allowedTags obsahuje neplatn\xFD n\xE1zev zna\u010Dky."
@@ -5378,6 +5466,9 @@
             timestamp: Date.now(),
             element: textarea
           });
+        },
+        (inst) => {
+          this.removeFromRegistry(textarea, inst);
         }
       );
       this.instancesByTextarea.set(textarea, instance);

@@ -87,6 +87,13 @@ neuvádí. Při jazyku mimo `cs`/`en` se toolbar postaví až po načtení
 balíčku, aby se neobjevil napůl přeložený; při selhání načtení se postaví
 anglicky.
 
+Načtené balíčky si editor drží v paměti stránky podle zdroje
+(`data-assets-base` + `data-assets-version` + jazyk), každý nejvýše
+256 KiB. Celkový strop cache zatím není: v dlouho běžící SPA, která
+opakovaně vytváří editory s mnoha různými zdroji, může cache postupně
+růst. Je to známá věc k řešení v 2.1 (například LRU), běžné stránky
+se netýká.
+
 ### Formát balíčku
 
 ```json

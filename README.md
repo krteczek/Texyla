@@ -1,5 +1,7 @@
 # Texyla
 
+![Texyla](Texyla/assets/icon-256x256.png)
+
 PHP/JavaScript editor a náhled pro formátovací jazyk [Texy! 4](https://texy.deegee.dev).
 
 ## Co Texyla umí

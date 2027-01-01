@@ -90,6 +90,13 @@ With a language other than `cs`/`en`, the toolbar is built only after the
 package has loaded, so it never appears half-translated; if loading fails,
 it is built in English.
 
+Loaded packages are kept in page memory keyed by source
+(`data-assets-base` + `data-assets-version` + language), each at most
+256 KiB. There is no overall cache ceiling yet: in a long-running SPA
+that repeatedly creates editors with many different sources, the cache
+can grow gradually. This is a known item for 2.1 (for example an LRU);
+ordinary pages are not affected.
+
 ### Package format
 
 ```json

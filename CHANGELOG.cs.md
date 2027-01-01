@@ -3,9 +3,15 @@
 Významné změny projektu Texyla. Changelog byl zaveden až během práce na větvi
 `develop`, proto sekce 2.0.0 shrnuje všechny změny od vydání 1.0.1.
 
-## Nevydáno
+## 2.0.1 – 2027-01-01
+
+### Přidáno
+- Značkové assety v `Texyla/assets/` (ikona a banner, SVG a PNG) jsou součástí Composer balíčku a `publish` je kopíruje do `assets/` ve webrootu, takže je hostitelský web může používat.
 
 ### Opraveno
+- Délkové limity konfigurace nově vynucuje i JavaScript při načtení `data-texyla-config`, ve stejných bajtových hranicích jako PHP (`headingIdPrefix` a generované třídy 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, názvy tagů 64 B, název locale 64 B, nejvýše 64 locales, uvozovky 64 B, `oneLetterWords` 256 B, klíče a hodnoty map tříd 128 B; počítají se UTF-8 bajty). Editor tak už nepřijme konfiguraci, kterou by endpoint odmítl až při náhledu.
+- Selhaná přestavba editoru při přepnutí jazyka už nezůstane viset v evidenci: instance přejde do stavu `failed`, odstraní se z registru a opakované `init()` zkusí inicializaci znovu. Původní chyba přestavby se neztratí — synchronní přepnutí ji vyhodí volajícímu, asynchronní ji vypíše do konzole.
+- Textarea s atributem `required` už při zapnutém náhledu neblokuje odeslání formuláře: editor `required` po dobu náhledu (kdy je textarea skrytá a prohlížeč nemá kde ukázat validační hlášku) dočasně odebere a při návratu k editaci i při `destroy()` ho vrátí.
 - Výchozí limit těla požadavku vygenerovaného endpointu klesá ze 160 KiB na 80 KiB (`TEXYLA_MAX_REQUEST_SIZE` = 81920 B). Zpracování hustého značkování v Texy stojí zhruba 1 MB špičkové paměti na 1 KB vstupu, takže požadavek na starém limitu mohl shodit PHP s běžným `memory_limit=128M` fatal chybou ještě před kontrolou stropu výstupu; 80 KiB vrcholí kolem 90 MiB. Hostitel limit může zvednout, musí ale úměrně zvednout i `memory_limit`. Po aktualizaci spusťte `publish` a slučte `texyla-endpoint.php.new`, jinak zůstává starý limit.
 - Pole `messages` v odpovědi endpointu je omezené: stejné zprávy se deduplikují a z každého druhu se posílá nejvýše 100 různých zpráv; teprve nad tento strop zbytek nahradí jedna zpráva `MESSAGES_TRUNCATED`. Konfigurace s desítkami tisíc stejných chyb tak už nevyrobí megabajtovou odpověď a samotná deduplikace zprávu o vynechání nevyvolá.
 - Konfigurační řetězce, které Texy opakovaně vkládá do výstupu (`headingIdPrefix`, `linkBaseUrl`/`imageBaseUrl`, generované třídy, uvozovky a `oneLetterWords` v `locales`), mají nově strukturální délkové limity v bajtech. Jeden obří řetězec uvnitř limitu těla požadavku tak už nemůže násobit velikost odpovědi ani paměť potřebnou k jejímu sestavení; nadlimitní hodnota se odmítne jako neplatná konfigurace. Limity jsou `headingIdPrefix` a generované třídy 128 B a `linkBaseUrl`/`imageBaseUrl` 512 B.

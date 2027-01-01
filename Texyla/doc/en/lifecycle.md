@@ -236,7 +236,7 @@ Each instance manages its requests independently.
 - **An unknown language is silently ignored**: the method ends without an exception or warning, and neither the language nor the DOM changes. Switching to the already set language is likewise without effect.
 - Switching to a different known language rebuilds the toolbar, dialogs, and preview. The textarea content is preserved.
 - The rebuild **cancels any in-flight preview request and ends preview mode**: the editor returns to edit mode, the shown preview is discarded, and a new one is not loaded automatically. The preview must be requested again by switching to it or by calling `refreshPreview()`.
-- If the rebuild fails, the instance's DOM is cleaned up, but **the original rebuild error never reaches the caller**: it is masked by an invalid state-transition error (`ready → failed`), or by an error from the cleanup itself. The language has already been switched by then (`getLanguage()` returns the new language), and the instance remains in the registry, so a repeated `init()` on the same textarea returns this non-functional instance instead of retrying. The remedy is `editor.destroy()` followed by a new initialization.
+- If the rebuild fails, the instance's DOM is cleaned up, the instance moves to the `failed` state and is removed from the registry, so a repeated `init()` on the same textarea retries the initialization. The original rebuild error is not lost: with a synchronous switch the caller receives it as an exception, with an asynchronous pack load it is logged to the console. The language has already been switched by then (`getLanguage()` returns the new language).
 
 ## 9. Terminating an instance
 
@@ -323,7 +323,7 @@ A late asynchronous response must not change the DOM of a terminated instance or
 
 1. `initAll()` returns an array of instances for the successfully processed textareas, including already existing ones; errors from the bulk initialization are collected by `getGlobalErrors()` and cleared by `clearGlobalErrors()`.
 2. The `INIT_FAILED` error carries a reference to the specific textarea in the `element` field.
-3. Repeated `init()` after a failed initialization retries the initialization; the failed instance is removed from the registry. The exception is a failed rebuild during `setLanguage()`, after which the instance remains in the registry (see 8.1).
+3. Repeated `init()` after a failed initialization and after a failed rebuild during `setLanguage()` retries the initialization; the failed instance is removed from the registry (see 8.1).
 4. `destroy()` removes only the `data-texyla` marker that it added itself and restores `hidden` only when the preview is shown; it does not change the textarea's classes, styles, or other attributes, leaves the theme `<link>` on the page, and, if the wrapper was removed by the surrounding application, leaves the textarea detached outside the document (see 9.1).
 
 ---

@@ -7,7 +7,7 @@ import type { LifecycleState } from './types.js';
 const ALLOWED_TRANSITIONS: Record<LifecycleState, readonly LifecycleState[]> = {
   created:      ['initializing', 'failed', 'destroying'],
   initializing: ['ready', 'failed', 'destroying'], // destroy while waiting for a language pack
-  ready:        ['destroying'],
+  ready:        ['failed', 'destroying'], // failed: DOM rebuild (language switch) broke a running instance
   destroying:   ['destroyed'],
   destroyed:    [],
   failed:       ['initializing', 'destroying'] // destroy even after an initialization error

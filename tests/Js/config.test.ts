@@ -615,3 +615,207 @@ describe('readConfigFromTextarea – nové bloky kontraktu V2', () => {
   });
 
 });
+
+describe('readConfigFromTextarea – délkové limity jako PHP', () => {
+  // PHP counts bytes (strlen); JS must count UTF-8 bytes too.
+  // 'č' is 2 bytes, so 64 of them are exactly 128 bytes.
+  it('headingIdPrefix: 128 B projde, 129 B throw, vícebajtově', () => {
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, headingIdPrefix: 'č'.repeat(64) },
+    });
+    expect(
+      readConfigFromTextarea(makeTextarea(atMax)).config.headingIdPrefix,
+    ).toBe('č'.repeat(64));
+
+    const tooBig = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        headingIdPrefix: 'č'.repeat(64) + 'a',
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+      .toThrow(/headingIdPrefix/);
+  });
+
+  it('linkBaseUrl a imageBaseUrl: 512 B projde, 513 B throw', () => {
+    for (const field of ['linkBaseUrl', 'imageBaseUrl'] as const) {
+      const atMax = JSON.stringify({
+        ...VALID_CONFIG,
+        htmlOutput: {
+          ...VALID_CONFIG.htmlOutput,
+          [field]: '/' + 'a'.repeat(511),
+        },
+      });
+      expect(
+        readConfigFromTextarea(makeTextarea(atMax)).htmlOutput[field],
+      ).toBe('/' + 'a'.repeat(511));
+
+      const tooBig = JSON.stringify({
+        ...VALID_CONFIG,
+        htmlOutput: {
+          ...VALID_CONFIG.htmlOutput,
+          [field]: '/' + 'a'.repeat(512),
+        },
+      });
+      expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+        .toThrow(new RegExp(field));
+    }
+  });
+
+  it('generované třídy: 128 B projde, 129 B throw', () => {
+    for (const field of ['emoticonClass', 'figureClass'] as const) {
+      const tooBig = JSON.stringify({
+        ...VALID_CONFIG,
+        htmlOutput: {
+          ...VALID_CONFIG.htmlOutput,
+          [field]: 'č'.repeat(65),
+        },
+      });
+      expect(() => readConfigFromTextarea(makeTextarea(tooBig)))
+        .toThrow(new RegExp(field));
+    }
+
+    const mapValue = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: {
+        ...VALID_CONFIG.htmlOutput,
+        textAlignClasses: { left: 'a'.repeat(129) },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(mapValue)))
+      .toThrow(/textAlignClasses/);
+
+    const mapKey = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: {
+        ...VALID_CONFIG.htmlOutput,
+        horizontalRuleClasses: { ['a'.repeat(129)]: null },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(mapKey)))
+      .toThrow(/horizontalRuleClasses/);
+  });
+
+  it('názvy značek: 64 B projde, 65 B throw', () => {
+    const atMax = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlOutput: {
+        ...VALID_CONFIG.htmlOutput,
+        figureTag: 'a'.repeat(64),
+      },
+    });
+    expect(readConfigFromTextarea(makeTextarea(atMax)).htmlOutput.figureTag)
+      .toBe('a'.repeat(64));
+
+    for (const htmlOutput of [
+      { figureTag: 'a'.repeat(65) },
+      { imageParagraphTag: 'a'.repeat(65) },
+      { preserveSpaces: ['a'.repeat(65)] },
+      { phraseTags: { strong: 'a'.repeat(65) } },
+    ]) {
+      const raw = JSON.stringify({
+        ...VALID_CONFIG,
+        htmlOutput: { ...VALID_CONFIG.htmlOutput, ...htmlOutput },
+      });
+      expect(() => readConfigFromTextarea(makeTextarea(raw)))
+        .toThrow(/nejvýše 64 bajtů/);
+    }
+
+    const allowedTags = JSON.stringify({
+      ...VALID_CONFIG,
+      htmlPolicy: {
+        ...VALID_CONFIG.htmlPolicy,
+        allowedTags: { ['a'.repeat(65)]: true },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(allowedTags)))
+      .toThrow(/allowedTags/);
+  });
+
+  it('locales: počet, název, uvozovky a oneLetterWords', () => {
+    const many: Record<string, { quotes: string[] }> = {};
+    for (let i = 0; i < 65; i++) {
+      many[`l${i}`] = { quotes: ['„', '“', '‚', '‘'] };
+    }
+    many['cs'] = { quotes: ['„', '“', '‚', '‘'] };
+    const tooMany = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, locales: many },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(tooMany)))
+      .toThrow(/locales/);
+
+    const exactlyMax: Record<string, { quotes: string[] }> = {
+      cs: { quotes: ['„', '“', '‚', '‘'] },
+    };
+    for (let i = 0; i < 63; i++) {
+      exactlyMax[`l${i}`] = { quotes: ['„', '“', '‚', '‘'] };
+    }
+    const atMaxCount = JSON.stringify({
+      ...VALID_CONFIG,
+      config: { ...VALID_CONFIG.config, locales: exactlyMax },
+    });
+    expect(
+      Object.keys(
+        readConfigFromTextarea(makeTextarea(atMaxCount)).config.locales,
+      ),
+    ).toHaveLength(64);
+
+    const longName = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        locales: {
+          cs: { quotes: ['„', '“', '‚', '‘'] },
+          ['č'.repeat(33)]: { quotes: ['„', '“', '‚', '‘'] },
+        },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(longName)))
+      .toThrow(/locales/);
+
+    const longQuote = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        locales: { cs: { quotes: ['č'.repeat(33), '“', '‚', '‘'] } },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(longQuote)))
+      .toThrow(/quotes/);
+
+    const atQuoteMax = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        locales: {
+          cs: {
+            quotes: ['č'.repeat(32), '“', '‚', '‘'],
+            oneLetterWords: 'č'.repeat(128),
+          },
+        },
+      },
+    });
+    expect(
+      readConfigFromTextarea(makeTextarea(atQuoteMax)).config.locales['cs']
+        ?.oneLetterWords,
+    ).toBe('č'.repeat(128));
+
+    const longWords = JSON.stringify({
+      ...VALID_CONFIG,
+      config: {
+        ...VALID_CONFIG.config,
+        locales: {
+          cs: {
+            quotes: ['„', '“', '‚', '‘'],
+            oneLetterWords: 'č'.repeat(128) + 'a',
+          },
+        },
+      },
+    });
+    expect(() => readConfigFromTextarea(makeTextarea(longWords)))
+      .toThrow(/oneLetterWords/);
+  });
+});

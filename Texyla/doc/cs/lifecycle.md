@@ -233,7 +233,7 @@ Každá instance spravuje své požadavky nezávisle.
 - **Neznámý jazyk se tiše ignoruje**: metoda skončí bez výjimky i varování, jazyk ani DOM se nezmění. Stejně tak je bez účinku přepnutí na již nastavený jazyk.
 - Přepnutí na jiný známý jazyk přestaví toolbar, dialogy a náhled. Obsah textarey zůstává zachován.
 - Přestavba **ruší běžící požadavek na náhled a ukončuje režim náhledu**: editor se vrátí do režimu editace, zobrazený náhled se zahodí a nový se automaticky nenačte. Náhled je třeba znovu vyžádat přepnutím do náhledu nebo `refreshPreview()`.
-- Pokud přestavba selže, DOM instance se uklidí, ale **původní chyba přestavby se k volajícímu nedostane**: je překryta chybou neplatného přechodu stavu (`ready → failed`), případně chybou samotného úklidu. Jazyk přitom už je přepnutý (`getLanguage()` vrací nový jazyk) a instance zůstává v evidenci, takže opakované `init()` nad stejnou textareou vrátí tuto nefunkční instanci místo nového pokusu. Nápravou je `editor.destroy()` a následná nová inicializace.
+- Pokud přestavba selže, DOM instance se uklidí a instance přejde do stavu `failed` a odstraní se z evidence, takže opakované `init()` nad stejnou textareou zkusí inicializaci znovu. Původní chyba přestavby se neztratí: u synchronního přepnutí ji volající dostane jako výjimku, u asynchronního načtení balíčku se vypíše do konzole. Jazyk přitom už je přepnutý (`getLanguage()` vrací nový jazyk).
 
 ## 9. Ukončení instance
 
@@ -320,7 +320,7 @@ Pozdní asynchronní odpověď nesmí změnit DOM ukončené instance ani přeps
 
 1. `initAll()` vrací pole instancí pro úspěšně zpracované textarea, včetně již dříve existujících; chyby z hromadné inicializace sbírá `getGlobalErrors()` a `clearGlobalErrors()` je vymaže.
 2. Chyba `INIT_FAILED` nese v poli `element` odkaz na konkrétní textareu.
-3. Opakovaný `init()` po neúspěšné inicializaci zkouší inicializaci znovu; neúspěšná instance se z evidence odstraní. Výjimkou je selhaná přestavba při `setLanguage()`, po níž instance v evidenci zůstává (viz 8.1).
+3. Opakovaný `init()` po neúspěšné inicializaci i po selhané přestavbě při `setLanguage()` zkouší inicializaci znovu; neúspěšná instance se z evidence odstraní (viz 8.1).
 4. `destroy()` odstraní jen marker `data-texyla`, který sám přidal, a `hidden` obnoví jen při zobrazeném náhledu; třídy, styly ani ostatní atributy textarey nemění, `<link>` tématu nechává na stránce a při okolní aplikací odstraněném wrapperu nechá textarea odpojenou mimo dokument (viz 9.1).
 
 ---

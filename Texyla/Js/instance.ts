@@ -82,6 +82,15 @@ export class Instance implements TexylaEditor {
   private readonly onInitFailed:
     | ((instance: Instance, error: unknown) => void)
     | undefined;
+  /**
+   * Registry cleanup after a failed DOM rebuild of a running instance
+   * (language switch). Separate from onInitFailed: the caller of the
+   * synchronous switch gets the exception, the asynchronous one logs
+   * it, and neither is an initialization failure.
+   */
+  private readonly onRebuildFailed:
+    | ((instance: Instance, error: unknown) => void)
+    | undefined;
   private readonly errors: TexylaError[] = [];
 
   private readonly endpoint: string | null;
@@ -133,6 +142,13 @@ export class Instance implements TexylaEditor {
   private readonly originalHidden: boolean;
   /** Is the preview shown? The textarea is hidden because of it. */
   private previewVisible = false;
+  /**
+   * Did Texyla remove `required` from the textarea for the preview?
+   * A hidden required field blocks form submission with nowhere to show
+   * the validation message, so it is suspended while the preview is
+   * shown and restored when editing resumes (or on destroy).
+   */
+  private requiredSuspended = false;
   /** Byte counter under the textarea (only when maxBytes is set). */
   private byteCounter: HTMLElement | null = null;
   private readonly onTextareaInput = (): void => {
@@ -145,6 +161,7 @@ export class Instance implements TexylaEditor {
     options: TexylaOptions,
     onDestroyed?: (instance: Instance) => void,
     onInitFailed?: (instance: Instance, error: unknown) => void,
+    onRebuildFailed?: (instance: Instance, error: unknown) => void,
   ) {
     this.textarea = textarea;
     this.config = config;
@@ -152,6 +169,7 @@ export class Instance implements TexylaEditor {
     this.lifecycle = new Lifecycle();
     this.onDestroyed = onDestroyed;
     this.onInitFailed = onInitFailed;
+    this.onRebuildFailed = onRebuildFailed;
     this.endpoint = textarea.getAttribute('data-endpoint');
     this.theme = normalizeThemeName(textarea.getAttribute('data-theme'));
     this.assetsBase = normalizeAssetsBase(
@@ -432,6 +450,7 @@ export class Instance implements TexylaEditor {
       this.textarea.hidden = this.originalHidden;
       this.previewVisible = false;
     }
+    this.restoreRequired();
 
     this.preview = null;
     this.textarea.removeEventListener('input', this.onTextareaInput);
@@ -620,8 +639,19 @@ export class Instance implements TexylaEditor {
       this.destroyDom();
       this.buildDom();
     } catch (err) {
-      this.cleanupAfterFailedInit();
+      // A failed rebuild of a running instance is not a failed
+      // initialization: the DOM is already gone, so the instance
+      // cannot keep serving. Clean up without masking the original
+      // error, mark the instance failed and let the library drop it
+      // from the registry, so a repeated init() retries instead of
+      // returning this dead instance.
+      try {
+        this.cleanupAfterFailedInit();
+      } catch {
+        // The rebuild error below is the one the caller must see.
+      }
       this.lifecycle.transitionTo('failed');
+      this.onRebuildFailed?.(this, err);
       throw err;
     }
   }
@@ -672,12 +702,36 @@ export class Instance implements TexylaEditor {
     preview.setVisible(visible);
     this.textarea.hidden = visible ? true : this.originalHidden;
 
+    if (visible) {
+      this.suspendRequired();
+    } else {
+      this.restoreRequired();
+    }
+
     if (this.byteCounter !== null) {
       this.byteCounter.hidden = visible;
     }
 
     if (this.toolbar !== null) {
       this.toolbar.hidden = visible;
+    }
+  }
+
+  private suspendRequired(): void {
+    if (!this.requiredSuspended && this.textarea.required) {
+      this.textarea.required = false;
+      this.requiredSuspended = true;
+    }
+  }
+
+  private restoreRequired(): void {
+    if (this.requiredSuspended) {
+      // If the host re-added `required` during the preview it is already
+      // set and stays; otherwise put back what Texyla removed. A host
+      // clearing `required` during the preview cannot be told apart from
+      // Texyla's own removal, so the original state wins.
+      this.textarea.required = true;
+      this.requiredSuspended = false;
     }
   }
 

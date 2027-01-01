@@ -396,6 +396,57 @@ describe('jazyk editoru', () => {
     editor.destroy();
   });
 
+  it('selhaná přestavba při setLanguage: původní chyba, instance pryč z evidence', async () => {
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({ 'data-lang': 'cs' });
+    const editor = Texyla.init(ta);
+    ta.value = 'obsah';
+
+    // Detach the whole editor from the document: the rebuild then
+    // fails in buildDom() because the textarea has no parent.
+    ta.closest('.texyla')?.remove() ?? ta.parentElement?.remove();
+
+    expect(() => editor.setLanguage('en')).toThrow(/rodičovský element/);
+    expect(Texyla.getInstance(ta)).toBeNull();
+    expect(Texyla.getInstances()).toHaveLength(0);
+    expect(ta.value).toBe('obsah');
+
+    // A repeated init() retries instead of returning the dead instance.
+    document.body.appendChild(ta);
+    const retry = Texyla.init(ta);
+    expect(retry).not.toBe(editor);
+    expect(boldTitle()).toBe(cs['button.bold.title']);
+
+    retry.destroy();
+  });
+
+  it('selhaná asynchronní přestavba po načtení balíčku uklidí evidenci', async () => {
+    serveFiles({
+      'lang/de.json': packFor('de', {
+        'button.bold.title': 'Fett',
+      }),
+    });
+    const errorMock = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const Texyla = await loadLibrary();
+    const ta = makeTextarea({ 'data-lang': 'cs' });
+    const editor = Texyla.init(ta);
+
+    editor.setLanguage('de');
+    ta.parentElement?.remove();
+    await flush();
+
+    expect(errorMock).toHaveBeenCalledWith(
+      'Texyla: switching the language failed:',
+      expect.objectContaining({
+        message: expect.stringContaining('rodičovský element'),
+      }),
+    );
+    expect(Texyla.getInstance(ta)).toBeNull();
+    expect(Texyla.getInstances()).toHaveLength(0);
+  });
+
   it('setLanguage s jazykem bez balíčku nic nezmění', async () => {
     const Texyla = await loadLibrary();
     const editor = Texyla.init(makeTextarea({ 'data-lang': 'cs' }));

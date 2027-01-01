@@ -4,9 +4,15 @@ The notable changes to Texyla. The changelog was only introduced during work
 on the `develop` branch, so the 2.0.0 section summarizes all changes
 since the 1.0.1 release.
 
-## Unreleased
+## 2.0.1 – 2027-01-01
+
+### Added
+- Brand assets in `Texyla/assets/` (icon and banner, SVG and PNG) ship in the Composer package, and `publish` copies them to `assets/` in the webroot so the host site can use them.
 
 ### Fixed
+- The configuration length limits are now also enforced by JavaScript when loading `data-texyla-config`, at the same byte boundaries as PHP (`headingIdPrefix` and generated classes 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, tag names 64 B, locale name 64 B, at most 64 locales, quotes 64 B, `oneLetterWords` 256 B, class-map keys and values 128 B; UTF-8 bytes are counted). The editor no longer accepts a configuration the endpoint would refuse only at preview time.
+- A failed editor rebuild during a language switch no longer stays stuck in the registry: the instance moves to the `failed` state, is removed from the registry, and a repeated `init()` retries the initialization. The original rebuild error is not lost — a synchronous switch throws it to the caller, an asynchronous one logs it to the console.
+- A textarea with the `required` attribute no longer blocks form submission while the preview is shown: the editor temporarily removes `required` for the duration of the preview (when the textarea is hidden and the browser has nowhere to show the validation message) and restores it when editing resumes and on `destroy()`.
 - The generated endpoint's default request-body limit drops from 160 KiB to 80 KiB (`TEXYLA_MAX_REQUEST_SIZE` = 81920 B). Texy processing of dense markup costs roughly 1 MB of peak memory per 1 KB of input, so a request at the old cap could kill PHP under the common `memory_limit=128M` with a fatal error before the output ceiling was even checked; 80 KiB peaks around 90 MiB. A host may raise the limit but must raise `memory_limit` in proportion. After updating, run `publish` and merge `texyla-endpoint.php.new`, otherwise the old limit stays.
 - The `messages` field in the endpoint response is capped: identical messages are deduplicated and at most 100 distinct messages of each kind are sent; only past that ceiling is the rest replaced by one `MESSAGES_TRUNCATED` message. A configuration with tens of thousands of identical errors can no longer produce a multi-megabyte response, and deduplication alone no longer claims messages were omitted.
 - Configuration strings Texy repeats into the output (`headingIdPrefix`, `linkBaseUrl`/`imageBaseUrl`, generated classes, locale quotes and `oneLetterWords`) now have structural byte-length limits. One huge string inside the request-body cap can no longer multiply the response size or the memory needed to build it; an overlong value is refused as invalid configuration. The limits are 128 B for `headingIdPrefix` and generated classes and 512 B for `linkBaseUrl`/`imageBaseUrl`.

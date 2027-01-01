@@ -12,6 +12,31 @@ import { getValidSyntaxKeys } from './syntax-registry.js';
 import { validateUrlSchemeList } from './url-schemes.js';
 
 /**
+ * Length limits (in bytes) mirroring PHP TexyConfigRules, so a
+ * configuration the editor accepts is not refused by the endpoint
+ * only at preview time. PHP counts bytes (strlen), so JS must count
+ * UTF-8 bytes too, not UTF-16 code units (`.length`).
+ */
+const MAX_HEADING_ID_PREFIX_BYTES = 128;
+const MAX_BASE_URL_BYTES = 512;
+const MAX_CLASS_BYTES = 128;
+const MAX_QUOTE_BYTES = 64;
+const MAX_ONE_LETTER_WORDS_BYTES = 256;
+const MAX_LOCALE_NAME_BYTES = 64;
+const MAX_LOCALES = 64;
+const MAX_TAG_NAME_BYTES = 64;
+
+const utf8Encoder = new TextEncoder();
+
+function assertMaxBytes(value: string, path: string, maxBytes: number): void {
+  if (utf8Encoder.encode(value).length > maxBytes) {
+    throw new Error(
+      `Texyla: ${path} smí mít nejvýše ${maxBytes} bajtů.`,
+    );
+  }
+}
+
+/**
  * Loads and validates the configuration from the data-texyla-config attribute.
  *
  * Missing attribute, invalid JSON or invalid structure → throw.
@@ -276,6 +301,11 @@ function parseConfig(value: unknown): TexylaTexyConfig {
     value.headingIdPrefix,
     'config.headingIdPrefix',
   );
+  assertMaxBytes(
+    headingIdPrefix,
+    'config.headingIdPrefix',
+    MAX_HEADING_ID_PREFIX_BYTES,
+  );
 
   if (
     value.headingBalancing !== 'dynamic' &&
@@ -315,9 +345,19 @@ function parseLocales(
   value: unknown,
 ): Record<string, TexylaLocaleDefinition> {
   const map = parseMapObject(value, 'config.locales');
+  const entries = Object.entries(map);
+
+  if (entries.length > MAX_LOCALES) {
+    throw new Error(
+      `Texyla: config.locales smí mít nejvýše ${MAX_LOCALES} položek.`,
+    );
+  }
+
   const result: Record<string, TexylaLocaleDefinition> = {};
 
-  for (const [locale, definition] of Object.entries(map)) {
+  for (const [locale, definition] of entries) {
+    assertMaxBytes(locale, 'config.locales', MAX_LOCALE_NAME_BYTES);
+
     if (locale.length === 0 || !isObject(definition)) {
       throw new Error(
         'Texyla: config.locales musí mapovat názvy locale na objekty.',
@@ -338,6 +378,14 @@ function parseLocales(
       );
     }
 
+    for (const quote of quotes as string[]) {
+      assertMaxBytes(
+        quote,
+        `config.locales.${locale}.quotes`,
+        MAX_QUOTE_BYTES,
+      );
+    }
+
     const entry: TexylaLocaleDefinition = {
       quotes: quotes as [string, string, string, string],
     };
@@ -346,6 +394,11 @@ function parseLocales(
       entry.oneLetterWords = parseString(
         definition.oneLetterWords,
         `config.locales.${locale}.oneLetterWords`,
+      );
+      assertMaxBytes(
+        entry.oneLetterWords,
+        `config.locales.${locale}.oneLetterWords`,
+        MAX_ONE_LETTER_WORDS_BYTES,
       );
     }
 
@@ -469,14 +522,16 @@ function parseHtmlOutput(value: unknown): TexylaHtmlOutput {
       'htmlOutput.imageParagraphTag',
     ),
     shortenUrls: parseBoolean(value.shortenUrls, 'htmlOutput.shortenUrls'),
-    emoticonClass: parseNullableString(
+    emoticonClass: parseNullableStringWithMaxBytes(
       value.emoticonClass,
       'htmlOutput.emoticonClass',
+      MAX_CLASS_BYTES,
     ),
     figureTag: parseTagName(value.figureTag, 'htmlOutput.figureTag'),
-    figureClass: parseNullableString(
+    figureClass: parseNullableStringWithMaxBytes(
       value.figureClass,
       'htmlOutput.figureClass',
+      MAX_CLASS_BYTES,
     ),
     horizontalRuleClasses: parseStringMap(
       value.horizontalRuleClasses,
@@ -487,14 +542,16 @@ function parseHtmlOutput(value: unknown): TexylaHtmlOutput {
       value.passHtmlComments,
       'htmlOutput.passHtmlComments',
     ),
-    imageBaseUrl: parseNullableString(
+    imageBaseUrl: parseNullableStringWithMaxBytes(
       value.imageBaseUrl,
       'htmlOutput.imageBaseUrl',
+      MAX_BASE_URL_BYTES,
     ),
     linkNoFollow: parseBoolean(value.linkNoFollow, 'htmlOutput.linkNoFollow'),
-    linkBaseUrl: parseNullableString(
+    linkBaseUrl: parseNullableStringWithMaxBytes(
       value.linkBaseUrl,
       'htmlOutput.linkBaseUrl',
+      MAX_BASE_URL_BYTES,
     ),
     phraseTags: parsePhraseTags(value.phraseTags),
   };
@@ -523,6 +580,8 @@ function parseTagName(value: unknown, path: string): string {
   if (typeof value !== 'string' || !TAG_NAME_PATTERN.test(value)) {
     throw new Error(`Texyla: ${path} musí být název HTML značky.`);
   }
+
+  assertMaxBytes(value, path, MAX_TAG_NAME_BYTES);
 
   return value;
 }
@@ -554,9 +613,15 @@ function parseStringMap(
       throw new Error(`Texyla: ${path} obsahuje neplatný klíč.`);
     }
 
+    assertMaxBytes(key, path, MAX_CLASS_BYTES);
+
     result[key] = nullable
-      ? parseNullableString(item, `${path}.${key}`)
+      ? parseNullableStringWithMaxBytes(item, `${path}.${key}`, MAX_CLASS_BYTES)
       : parseString(item, `${path}.${key}`);
+
+    if (!nullable && typeof result[key] === 'string') {
+      assertMaxBytes(result[key], `${path}.${key}`, MAX_CLASS_BYTES);
+    }
   }
 
   return result;
@@ -600,6 +665,20 @@ function parseNullableString(value: unknown, path: string): string | null {
   }
 
   return value;
+}
+
+function parseNullableStringWithMaxBytes(
+  value: unknown,
+  path: string,
+  maxBytes: number,
+): string | null {
+  const result = parseNullableString(value, path);
+
+  if (result !== null) {
+    assertMaxBytes(result, path, maxBytes);
+  }
+
+  return result;
 }
 
 function parseIntegerInRange(
@@ -687,6 +766,8 @@ function parseAllowedTags(
   const result: Record<string, boolean | string | string[]> = {};
 
   for (const [tag, attributes] of Object.entries(value)) {
+    assertMaxBytes(tag, 'htmlPolicy.allowedTags', MAX_TAG_NAME_BYTES);
+
     if (!TAG_NAME_PATTERN.test(tag)) {
       throw new Error(
         'Texyla: htmlPolicy.allowedTags obsahuje neplatný název značky.',

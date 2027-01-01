@@ -353,6 +353,93 @@ describe('náhled – zobrazení', () => {
   });
 });
 
+describe('náhled – required textarea', () => {
+  it('náhled required dočasně odebere a návrat ho vrátí', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>Ahoj</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    ta.required = true;
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.hidden).toBe(true);
+    expect(ta.required).toBe(false);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.hidden).toBe(false);
+    expect(ta.required).toBe(true);
+
+    // Opakované přepnutí se chová stejně.
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.required).toBe(false);
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.required).toBe(true);
+
+    editor.destroy();
+  });
+
+  it('textarea bez required zůstane bez required', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>Ahoj</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.required).toBe(false);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.required).toBe(false);
+
+    editor.destroy();
+    expect(ta.required).toBe(false);
+  });
+
+  it('destroy během náhledu required vrátí', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>Ahoj</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    ta.required = true;
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.required).toBe(false);
+
+    editor.destroy();
+    expect(ta.hidden).toBe(false);
+    expect(ta.required).toBe(true);
+  });
+
+  it('hostitelské vrácení required během náhledu zůstane', async () => {
+    const Texyla = await loadLibrary();
+    globalThis.fetch = vi.fn().mockResolvedValue(previewResponse('<p>Ahoj</p>')) as any;
+
+    const ta = makeTextarea('http://localhost/endpoint');
+    ta.required = true;
+    const editor = Texyla.init(ta);
+
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.required).toBe(false);
+
+    ta.required = true;
+    clickPreviewButton();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ta.required).toBe(true);
+
+    editor.destroy();
+  });
+});
+
 describe('náhled – načítání a zprávy', () => {
   it('během načítání jde tlačítkem zpět do editoru a požadavek se zruší', async () => {
     const Texyla = await loadLibrary();

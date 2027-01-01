@@ -46,6 +46,14 @@ export class Library {
           element: textarea,
         });
       },
+      (inst) => {
+        // Failed DOM rebuild (language switch): drop the dead
+        // instance from the registry so init() can retry. No global
+        // INIT_FAILED error — initialization had succeeded; the
+        // synchronous caller gets the exception, the asynchronous
+        // path logs it.
+        this.removeFromRegistry(textarea, inst);
+      },
     );
 
     this.instancesByTextarea.set(textarea, instance);

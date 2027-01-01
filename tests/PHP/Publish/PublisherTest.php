@@ -112,6 +112,8 @@ final class PublisherTest extends PublishTestCase
 
         file_put_contents($root . '/Js/texyla.js', "// bundle\n");
         file_put_contents($root . '/texyla.png', 'png');
+        mkdir($root . '/assets', 0775, true);
+        file_put_contents($root . '/assets/icon.svg', '<svg/>');
         file_put_contents($root . '/config/toolbar.json', '{"buttons":[]}');
         file_put_contents($root . '/config/required-icons.json', '{"icons":[]}');
         file_put_contents($root . '/themes/light/theme.css', "/* theme */\n");
@@ -140,6 +142,7 @@ final class PublisherTest extends PublishTestCase
 
         self::assertFileExists($this->target() . '/texyla.js');
         self::assertFileExists($this->target() . '/texyla.png');
+        self::assertFileExists($this->target() . '/assets/icon.svg');
         self::assertFileExists($this->target() . '/toolbar.json');
         self::assertFileExists($this->target() . '/themes/light/theme.css');
         self::assertFileExists($this->target() . '/texyla-endpoint.php');

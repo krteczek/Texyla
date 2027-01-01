@@ -427,6 +427,16 @@ final class Publisher
         $files['texyla.js'] = preg_replace(self::SOURCE_MAP_COMMENT, "\n", $bundle) ?? $bundle;
         $files['texyla.png'] = $this->read($this->libraryRoot . '/texyla.png');
 
+        // Brand assets (icon and banner, SVG and PNG) so the host site can
+        // use them from the webroot. The directory may be missing in an
+        // older package; then nothing extra is published.
+        $assetsRoot = $this->libraryRoot . '/assets';
+        if (is_dir($assetsRoot)) {
+            foreach ($this->scan($assetsRoot, 'assets') as $relative => $path) {
+                $files[$relative] = $this->read($path);
+            }
+        }
+
         // Human-editable toolbar settings. Published alongside texyla.js
         // so that the application can load it and pass it to the editor.
         $files['toolbar.json'] = $this->read($this->libraryRoot . '/config/toolbar.json');

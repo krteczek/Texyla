@@ -718,9 +718,27 @@ final class EndpointTest extends TestCase
         // with dense table markup, so raising the stub default is
         // caught here. Runs in a subprocess so the limit is real;
         // PHP_BINARY is the same interpreter on Windows and Linux.
+        $this->runMemoryProbe('tables');
+    }
+
+    public function testCombinedAmplificationAtBodyLimitFits128MbMemory(): void
+    {
+        // The output ceiling is only checked after rendering, so it
+        // cannot bound the peak spent building amplified HTML. This
+        // probe fills the body cap with dense rows repeating a link,
+        // an image, a quote pair and an emoticon, with every repeated
+        // configuration string at its length limit (base URLs 512 B,
+        // classes 128 B, quotes 64 B). Measured peak is around
+        // 51 MiB, well inside 128M; if a limit grows, this fails
+        // instead of the endpoint dying on a real host.
+        $this->runMemoryProbe('combined');
+    }
+
+    private function runMemoryProbe(string $mode): void
+    {
         $script = __DIR__ . '/fixtures/memory-endpoint.php';
         $process = proc_open(
-            [PHP_BINARY, '-d', 'memory_limit=128M', $script],
+            [PHP_BINARY, '-d', 'memory_limit=128M', $script, $mode],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );
@@ -732,7 +750,7 @@ final class EndpointTest extends TestCase
         $exitCode = proc_close($process);
 
         self::assertSame(0, $exitCode, (string) $stderr);
-        self::assertStringContainsString('OK', (string) $stdout);
+        self::assertStringContainsString('OK ' . $mode, (string) $stdout);
     }
 
     public function testLongTextWithinBodyLimitIsAccepted(): void

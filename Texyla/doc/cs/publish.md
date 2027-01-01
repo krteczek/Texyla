@@ -14,6 +14,7 @@ Bez voleb se všechno zapíše do **vlastního adresáře `public/texyla/`** ved
 public/texyla/
 ├── texyla.js                 JavaScript editoru (bez odkazu na source mapu)
 ├── texyla.png
+├── assets/                  ikona a banner Texyly (SVG a PNG) pro web
 ├── toolbar.json              nastavení toolbaru (můžete ho upravit)
 ├── lang/<kód>.json           jazykové balíčky dodávané s knihovnou
 ├── lang/index.json           seznam jazyků pro přepínač (generuje publish)
