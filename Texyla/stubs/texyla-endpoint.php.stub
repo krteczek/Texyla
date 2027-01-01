@@ -8,12 +8,16 @@ declare(strict_types=1);
 // have changed it; it saves the new version alongside as
 // texyla-endpoint.php.new.
 
-// Request body size limit in bytes (160 KiB). Both the text and the
+// Request body size limit in bytes (80 KiB). Both the text and the
 // configuration must fit into it; adjust it to the installation's needs.
+// The default is sized by memory: Texy processing of dense markup costs
+// roughly 1 MB of peak memory per 1 KB of input, so 80 KiB fits the
+// common memory_limit=128M. Raise memory_limit in proportion (about
+// 1 MB per extra KB) when raising this limit.
 // The constants can also be defined beforehand in the application's entry
 // script; predefined values are not overwritten.
 if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
-    define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+    define('TEXYLA_MAX_REQUEST_SIZE', 81920);
 }
 if (!defined('TEXYLA_LOG_ERRORS')) {
     define('TEXYLA_LOG_ERRORS', false);

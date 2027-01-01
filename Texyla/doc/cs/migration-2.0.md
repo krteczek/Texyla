@@ -13,7 +13,7 @@ zůstane na 1.0.1; na 2.0 přejde jen ten, kdo si omezení vědomě přepíše.
   sloučit s novou verzí uloženou vedle jako `*.new`.
 - **Limit velikosti je jen jeden.** Samostatný limit délky textu
   (`TEXYLA_MAX_INPUT_LENGTH`) byl zrušen. Jediným limitem endpointu je velikost
-  těla požadavku, ve vygenerovaném endpointu výchozích 160 KiB
+  těla požadavku, ve vygenerovaném endpointu výchozích 80 KiB
   (`TEXYLA_MAX_REQUEST_SIZE`). Starší vygenerovaný endpoint, který
   `TEXYLA_MAX_INPUT_LENGTH` definuje, funguje dál — konstanta se jen nečte.
   Velikost databázového pole aplikace si editor hlídá čistě na klientovi přes

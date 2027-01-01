@@ -46,7 +46,7 @@
   // Texyla/Js/endpoint-client.ts
   var SUPPORTED_CONTRACT_VERSION = 2;
   var ENDPOINT_TIMEOUT_MS = 15e3;
-  var MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+  var MAX_RESPONSE_BYTES = 9 * 1024 * 1024;
   var EndpointClientError = class extends Error {
     constructor(code, message) {
       super(message);
@@ -1524,6 +1524,7 @@
       "message.UNSUPPORTED_MEDIA_TYPE": "Po\u017Eadavek mus\xED m\xEDt Content-Type JSON.",
       "message.REQUEST_TOO_LARGE": "T\u011Blo po\u017Eadavku p\u0159ekra\u010Duje povolenou velikost.",
       "message.OUTPUT_TOO_LARGE": "Vykreslen\xFD v\xFDstup p\u0159ekra\u010Duje povolenou velikost.",
+      "message.MESSAGES_TRUNCATED": "Dal\u0161\xED stejn\xE9 nebo nadbyte\u010Dn\xE9 zpr\xE1vy byly vynech\xE1ny.",
       "message.INTERNAL_ERROR": "Do\u0161lo k vnit\u0159n\xED chyb\u011B.",
       "message.TEXY_INVALID_INPUT": "Neplatn\xFD vstupn\xED text.",
       "message.TEXY_ERROR": "Zpracov\xE1n\xED textu selhalo.",
@@ -1750,6 +1751,7 @@
       "message.UNSUPPORTED_MEDIA_TYPE": "The request must have a JSON Content-Type.",
       "message.REQUEST_TOO_LARGE": "Request body exceeds the allowed size.",
       "message.OUTPUT_TOO_LARGE": "Rendered output exceeds the allowed size.",
+      "message.MESSAGES_TRUNCATED": "Further identical or excess messages were omitted.",
       "message.INTERNAL_ERROR": "An internal error occurred.",
       "message.TEXY_INVALID_INPUT": "Invalid input text.",
       "message.TEXY_ERROR": "Text processing failed.",

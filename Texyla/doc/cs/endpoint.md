@@ -43,7 +43,7 @@ Samotné `(new Texyla\Endpoint())->handle();` jako kompletní endpoint nefunguje
 
 declare(strict_types=1);
 
-define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+define('TEXYLA_MAX_REQUEST_SIZE', 81920);
 define('TEXYLA_LOG_ERRORS', false);
 
 require __DIR__ . '/../../vendor/autoload.php';
@@ -53,7 +53,7 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 Povinné jsou **obě** konstanty. Vygenerovaný endpoint je definuje jen tehdy, když ještě nejsou definované, takže je lze definovat předem ve vstupním skriptu aplikace a předdefinované hodnoty zůstanou zachovány:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — kladné celé číslo menší než `PHP_INT_MAX`, maximální velikost těla požadavku v bajtech. Vygenerovaný endpoint ji definuje jako 160 KiB = 163840 B; text i konfigurace se do limitu musí vejít. Samostatný limit délky textu neexistuje; velikost vykresleného HTML navíc omezuje pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, viz níže).
+- `TEXYLA_MAX_REQUEST_SIZE` — kladné celé číslo menší než `PHP_INT_MAX`, maximální velikost těla požadavku v bajtech. Vygenerovaný endpoint ji definuje jako 80 KiB = 81920 B; text i konfigurace se do limitu musí vejít. Samostatný limit délky textu neexistuje; velikost vykresleného HTML navíc omezuje pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, viz níže). Výchozích 80 KiB je zvoleno podle paměti: zpracování hustého značkování v Texy stojí zhruba 1 MB špičkové paměti na 1 KB vstupu, takže se požadavek na limitu vejde do běžného `memory_limit=128M`. Při zvýšení limitu zvyšte úměrně i `memory_limit` (asi 1 MB na každý další KB).
 - `TEXYLA_LOG_ERRORS` — `bool`, zda se interní chyby logují.
 
 Dřívější konstanta `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nepoužívá: endpoint ji nevyžaduje ani nečte. Starší vygenerovaný endpoint, který ji dál definuje, funguje beze změny; definice navíc je neškodná a lze ji odstranit. Limit pro uživatele (velikost databázového pole) patří na textareu pro počítadlo bajtů, ne do endpointu (viz [Editor](editor.md)).
@@ -114,7 +114,7 @@ Na rozdíl od `handle()` metoda `render()`:
 ## Umístění
 
 Endpoint je součástí hostitelské aplikace. Může ležet kdekoli, kde ho aplikace
-zpřístupní. Příkaz `vendor/bin/texyla publish` ho vygeneruje jako `public/texyla/texyla-endpoint.php` (viz [Publikace](publish.md)) včetně definic povinných konstant (výchozí limit těla 163840 B) a načtení autoloadu. Publish aktualizuje JavaScript i endpoint spolu, aby zůstaly na stejné verzi JSON kontraktu; upravený endpoint ale nepřepíše a novou verzi uloží vedle jako `*.new`. Knihovna se načítá
+zpřístupní. Příkaz `vendor/bin/texyla publish` ho vygeneruje jako `public/texyla/texyla-endpoint.php` (viz [Publikace](publish.md)) včetně definic povinných konstant (výchozí limit těla 81920 B) a načtení autoloadu. Publish aktualizuje JavaScript i endpoint spolu, aby zůstaly na stejné verzi JSON kontraktu; upravený endpoint ale nepřepíše a novou verzi uloží vedle jako `*.new`. Knihovna se načítá
 z `vendor/autoload.php` mimo webroot.
 
 Knihovna (`Texyla/PHP/`) do webrootu nepatří; veřejný je pouze endpoint a statické assety. Document root by měl mířit na `public/` (nebo jiný adresář, který obsahuje jen veřejné soubory). Soubory v `Texyla/PHP/` obsahují jen definice tříd, takže ochranu zajišťuje právě toto umístění, žádná kontrola uvnitř kódu.

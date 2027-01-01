@@ -22,7 +22,7 @@ The Endpoint uses the following constants. **Both are required** and must be def
 
 | Constant | Type and range | Meaning |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= value < PHP_INT_MAX` | Maximum size of the entire HTTP body in bytes. The generated endpoint defines 160 KiB = 163840 B. There is no separate text-length limit; the rendered HTML has a fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`). |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= value < PHP_INT_MAX` | Maximum size of the entire HTTP body in bytes. The generated endpoint defines 80 KiB = 81920 B. There is no separate text-length limit; the rendered HTML has a fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Whether to log errors via `error_log()`. |
 
 The former `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read since contract version 2, and the `INPUT_TOO_LARGE` code no longer occurs; an older generated endpoint defining it keeps working and the definition can be removed.
@@ -34,7 +34,7 @@ The constants are checked first, before the method and the Content-Type: a missi
 **Example definition** (in `texyla-endpoint.php` or the entry script):
 
 ```php
-define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+define('TEXYLA_MAX_REQUEST_SIZE', 81920);
 define('TEXYLA_LOG_ERRORS', false);
 ```
 
@@ -216,8 +216,8 @@ The security constants are checked before both of these (see above).
 
 The Endpoint has two size limits:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — maximum size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration. The generated endpoint defines 160 KiB = 163840 B.
-- `Endpoint::MAX_OUTPUT_BYTES` — a fixed 4 MiB ceiling on the rendered HTML. Over it the endpoint answers HTTP 413 with the `OUTPUT_TOO_LARGE` code and `html: null`. Configuration strings repeated into the output have their own length limits (`headingIdPrefix` and generated classes 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, quotes 64 B) so the peak memory while rendering stays proportionate, and the client reads the response in chunks under a 5 MiB ceiling.
+- `TEXYLA_MAX_REQUEST_SIZE` — maximum size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration. The generated endpoint defines 80 KiB = 81920 B. The limit is also a memory limit: Texy processing of dense markup costs roughly 1 MB of peak memory per 1 KB of input (80 KiB of list or table markup peaks around 90 MiB), so the 80 KiB default fits the common `memory_limit=128M` with room for the host application. Raising the limit requires raising `memory_limit` in proportion (about 1 MB per extra KB), otherwise a request at the cap dies with a memory-exhaustion fatal error before the output ceiling is even checked.
+- `Endpoint::MAX_OUTPUT_BYTES` — a fixed 4 MiB ceiling on the rendered HTML. Over it the endpoint answers HTTP 413 with the `OUTPUT_TOO_LARGE` code and `html: null`. Configuration strings repeated into the output have their own length limits (`headingIdPrefix` and generated classes 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, quotes 64 B) so the peak memory while rendering stays proportionate, and the client reads the response in chunks under a 9 MiB ceiling.
 
 There is no separate text-length limit and `TEXYLA_MAX_INPUT_LENGTH` is not used. The user-facing limit – the application's database field size – belongs on the textarea (`data-texyla-max-bytes`) for the editor's byte counter; the counter only warns, the limit is not sent to the endpoint, and the endpoint does not enforce it. The textarea is the one place of configuration: it carries the configuration from Texy and, optionally, the byte limit.
 
@@ -253,7 +253,7 @@ mechanism of its own to it. Before deploying, go through:
 
 ## Deployment recommendations
 
-1. **Define the security constants** in `texyla-endpoint.php` (or the entry script) – the generated endpoint already contains the default body limit of 163840 B. After updating the library, run `publish` so that the JavaScript and the endpoint stay on the same contract version; a modified endpoint is not overwritten, the new version appears as `*.new`, and you must merge it.
+1. **Define the security constants** in `texyla-endpoint.php` (or the entry script) – the generated endpoint already contains the default body limit of 81920 B. After updating the library, run `publish` so that the JavaScript and the endpoint stay on the same contract version; a modified endpoint is not overwritten, the new version appears as `*.new`, and you must merge it.
 2. **Define the server ceiling** in `texyla-security.json` (or via `TEXYLA_CONFIG_DIR`); if you want a custom emoticon map, put `texyla-emoticons.json` in the same directory too (without it, the bundled native Texy map applies). After changing either file under a long-running worker, restart or reload the workers — the loaded values are cached by file path.
 3. **Provide authentication and CSRF** at the application level.
 4. **Limit the rate** at the web server or application level.
@@ -268,7 +268,7 @@ The following items were audited and are resolved:
 
 | # | Area | Status |
 |---|---|---|
-| 1 | Input and output size limits | ✅ Resolved — a request-body limit (`TEXYLA_MAX_REQUEST_SIZE`, 163840 B by default) and a 4 MiB ceiling on the rendered HTML (`OUTPUT_TOO_LARGE`, HTTP 413); the text is not truncated, the request is rejected. The separate text-length limit was removed. |
+| 1 | Input and output size limits | ✅ Resolved — a request-body limit (`TEXYLA_MAX_REQUEST_SIZE`, 81920 B by default) and a 4 MiB ceiling on the rendered HTML (`OUTPUT_TOO_LARGE`, HTTP 413); the text is not truncated, the request is rejected. The separate text-length limit was removed. |
 | 2 | Error logging (`error_log()`, prefix, disabling) | ✅ Resolved. |
 | 3 | HTML policy per editor | ✅ Resolved — the configuration is part of the request. |
 | 4 | Message structure in JSON (`messages.error`, `messages.warning`) | ✅ Resolved. |

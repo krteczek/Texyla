@@ -20,13 +20,15 @@ export const ENDPOINT_TIMEOUT_MS = 15_000;
 
 /**
  * Ceiling on the endpoint response body, in bytes. The endpoint caps
- * the rendered HTML at 4 MiB (Endpoint::MAX_OUTPUT_BYTES); this leaves
- * room for the JSON envelope and messages around it. The body is read
- * in chunks and the download is cancelled once the ceiling is crossed,
- * so a broken or hostile endpoint cannot make the editor buffer an
- * unbounded response.
+ * the rendered HTML at 4 MiB (Endpoint::MAX_OUTPUT_BYTES), but this
+ * ceiling measures the whole JSON body: JSON escaping can double the
+ * HTML size (every quote or backslash becomes two bytes), so 9 MiB
+ * leaves room for a fully escaped 4 MiB of HTML plus the envelope
+ * and messages. The body is read in chunks and the download is
+ * cancelled once the ceiling is crossed, so a broken or hostile
+ * endpoint cannot make the editor buffer an unbounded response.
  */
-export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+export const MAX_RESPONSE_BYTES = 9 * 1024 * 1024;
 
 export class EndpointClientError extends Error {
   constructor(

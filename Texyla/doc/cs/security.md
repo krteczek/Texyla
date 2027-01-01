@@ -22,7 +22,7 @@ Endpoint používá tyto konstanty. **Obě jsou povinné** a musí být definova
 
 | Konstanta | Typ a rozsah | Význam |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= hodnota < PHP_INT_MAX` | Max. velikost celého HTTP těla v bajtech. Vygenerovaný endpoint definuje 160 KiB = 163840 B. Samostatný limit délky textu neexistuje; vykreslené HTML má pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`). |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= hodnota < PHP_INT_MAX` | Max. velikost celého HTTP těla v bajtech. Vygenerovaný endpoint definuje 80 KiB = 81920 B. Samostatný limit délky textu neexistuje; vykreslené HTML má pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat chyby přes `error_log()`. |
 
 Dřívější `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nevyžaduje ani nečte a kód `INPUT_TOO_LARGE` už nevzniká; starší vygenerovaný endpoint s její definicí funguje dál a definici lze odstranit.
@@ -34,7 +34,7 @@ Konstanty se kontrolují jako první, ještě před metodou a Content-Type: chyb
 **Příklad definice** (v `texyla-endpoint.php` nebo vstupním skriptu):
 
 ```php
-define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+define('TEXYLA_MAX_REQUEST_SIZE', 81920);
 define('TEXYLA_LOG_ERRORS', false);
 ```
 
@@ -216,8 +216,8 @@ Bezpečnostní konstanty se přitom kontrolují ještě před obojím (viz výš
 
 Endpoint má dva limity velikosti:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — max. velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace. Vygenerovaný endpoint definuje 160 KiB = 163840 B.
-- `Endpoint::MAX_OUTPUT_BYTES` — pevný strop 4 MiB na vykreslené HTML. Nad ním endpoint odpoví HTTP 413 s kódem `OUTPUT_TOO_LARGE` a `html: null`. Konfigurační řetězce opakované do výstupu mají vlastní délkové limity (`headingIdPrefix` a generované třídy 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, uvozovky 64 B), aby špička paměti při renderování zůstala úměrná, a klient odpověď čte po částech se stropem 5 MiB.
+- `TEXYLA_MAX_REQUEST_SIZE` — max. velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace. Vygenerovaný endpoint definuje 80 KiB = 81920 B. Limit je zároveň limit paměti: zpracování hustého značkování v Texy stojí zhruba 1 MB špičkové paměti na 1 KB vstupu (80 KiB seznamu či tabulky vrcholí kolem 90 MiB), takže výchozích 80 KiB se vejde do běžného `memory_limit=128M` i s rezervou pro hostitelskou aplikaci. Kdo limit zvedne, musí úměrně zvednout i `memory_limit` (asi 1 MB na každý další KB), jinak požadavek na limitu skončí fatal chybou nedostatku paměti ještě před kontrolou stropu výstupu.
+- `Endpoint::MAX_OUTPUT_BYTES` — pevný strop 4 MiB na vykreslené HTML. Nad ním endpoint odpoví HTTP 413 s kódem `OUTPUT_TOO_LARGE` a `html: null`. Konfigurační řetězce opakované do výstupu mají vlastní délkové limity (`headingIdPrefix` a generované třídy 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, uvozovky 64 B), aby špička paměti při renderování zůstala úměrná, a klient odpověď čte po částech se stropem 9 MiB.
 
 Samostatný limit délky textu neexistuje a `TEXYLA_MAX_INPUT_LENGTH` se nepoužívá. Limit pro uživatele – velikost databázového pole aplikace – patří na textareu (`data-texyla-max-bytes`) pro počítadlo bajtů v editoru; počítadlo jen varuje, do endpointu se limit neposílá a endpoint ho nevynucuje. Jedno místo nastavení je textarea: nese konfiguraci z Texy i případný limit bajtů.
 
@@ -253,7 +253,7 @@ vlastní mechanismus nepřidává. Před nasazením si projděte:
 
 ## Doporučení pro nasazení
 
-1. **Definujte bezpečnostní konstanty** v `texyla-endpoint.php` (nebo vstupním skriptu) – vygenerovaný endpoint už obsahuje výchozí limit těla 163840 B. Po aktualizaci knihovny spusťte `publish`, aby JavaScript a endpoint zůstaly na stejné verzi kontraktu; upravený endpoint se nepřepíše, nová verze vznikne jako `*.new` a musíte ji sloučit.
+1. **Definujte bezpečnostní konstanty** v `texyla-endpoint.php` (nebo vstupním skriptu) – vygenerovaný endpoint už obsahuje výchozí limit těla 81920 B. Po aktualizaci knihovny spusťte `publish`, aby JavaScript a endpoint zůstaly na stejné verzi kontraktu; upravený endpoint se nepřepíše, nová verze vznikne jako `*.new` a musíte ji sloučit.
 2. **Definujte serverový strop** v `texyla-security.json` (nebo přes `TEXYLA_CONFIG_DIR`); chcete-li vlastní mapu emotikonů, položte do téhož adresáře i `texyla-emoticons.json` (bez něj platí dodávaná nativní mapa Texy). Po změně kteréhokoli z obou souborů v dlouho běžícím workeru workery restartujte, případně reloadněte — načtené hodnoty se cachují podle cesty souboru.
 3. **Zajistěte autentizaci a CSRF** na úrovni aplikace.
 4. **Omezte rate limiting** na úrovni webserveru nebo aplikace.
@@ -268,7 +268,7 @@ Následující body byly auditovány a jsou vyřešeny:
 
 | # | Oblast | Stav |
 |---|---|---|
-| 1 | Omezení velikosti vstupu a výstupu | ✅ Vyřešeno — limit těla požadavku (`TEXYLA_MAX_REQUEST_SIZE`, výchozí 163840 B) a strop 4 MiB na vykreslené HTML (`OUTPUT_TOO_LARGE`, HTTP 413); text se nezkracuje, požadavek se odmítne. Samostatný limit délky textu byl zrušen. |
+| 1 | Omezení velikosti vstupu a výstupu | ✅ Vyřešeno — limit těla požadavku (`TEXYLA_MAX_REQUEST_SIZE`, výchozí 81920 B) a strop 4 MiB na vykreslené HTML (`OUTPUT_TOO_LARGE`, HTTP 413); text se nezkracuje, požadavek se odmítne. Samostatný limit délky textu byl zrušen. |
 | 2 | Logování chyb (`error_log()`, prefix, vypnutí) | ✅ Vyřešeno. |
 | 3 | HTML policy pro jednotlivé editory | ✅ Vyřešeno — konfigurace je součástí requestu. |
 | 4 | Struktura zpráv v JSON (`messages.error`, `messages.warning`) | ✅ Vyřešeno. |

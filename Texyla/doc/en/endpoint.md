@@ -45,7 +45,7 @@ On its own, `(new Texyla\Endpoint())->handle();` does not work as a complete end
 
 declare(strict_types=1);
 
-define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+define('TEXYLA_MAX_REQUEST_SIZE', 81920);
 define('TEXYLA_LOG_ERRORS', false);
 
 require __DIR__ . '/../../vendor/autoload.php';
@@ -55,7 +55,7 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 **Both** constants are required. The generated endpoint defines them only when they are not defined yet, so they can be defined beforehand in the application's entry script and the predefined values are kept:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — a positive integer smaller than `PHP_INT_MAX`, the maximum request body size in bytes. The generated endpoint defines it as 160 KiB = 163840 B; the text and the configuration must both fit in the limit. There is no separate text-length limit; the size of the rendered HTML is additionally capped at a fixed 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, see below).
+- `TEXYLA_MAX_REQUEST_SIZE` — a positive integer smaller than `PHP_INT_MAX`, the maximum request body size in bytes. The generated endpoint defines it as 80 KiB = 81920 B; the text and the configuration must both fit in the limit. There is no separate text-length limit; the size of the rendered HTML is additionally capped at a fixed 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, see below). The 80 KiB default is sized by memory: Texy processing of dense markup costs roughly 1 MB of peak memory per 1 KB of input, so a request at the cap fits the common `memory_limit=128M`. When raising the limit, raise `memory_limit` in proportion (about 1 MB per extra KB).
 - `TEXYLA_LOG_ERRORS` — a `bool`, whether internal errors are logged.
 
 The former `TEXYLA_MAX_INPUT_LENGTH` constant is not used since contract version 2: the endpoint neither requires nor reads it. An older generated endpoint that still defines it keeps working unchanged; the extra definition is harmless and can be removed. The user-facing limit (the database field size) belongs on the textarea for the byte counter, not in the endpoint (see [Editor](editor.md)).
@@ -117,7 +117,7 @@ Unlike `handle()`, the `render()` method:
 ## Placement
 
 The endpoint is part of the host application. It can live anywhere the
-application exposes it. The `vendor/bin/texyla publish` command generates it as `public/texyla/texyla-endpoint.php` (see [Publishing](publish.md)), including the required constant definitions (the default body limit of 163840 B) and the autoloader loading. Publish updates the JavaScript and the endpoint together so that they stay on the same JSON contract version; it will not overwrite a modified endpoint, though, and saves the new version next to it as `*.new`. The
+application exposes it. The `vendor/bin/texyla publish` command generates it as `public/texyla/texyla-endpoint.php` (see [Publishing](publish.md)), including the required constant definitions (the default body limit of 81920 B) and the autoloader loading. Publish updates the JavaScript and the endpoint together so that they stay on the same JSON contract version; it will not overwrite a modified endpoint, though, and saves the new version next to it as `*.new`. The
 library is loaded from `vendor/autoload.php` outside the document root.
 
 The library (`Texyla/PHP/`) does not belong in the document root; only the endpoint and static assets are public. The document root should point to `public/` (or another directory that contains only public files). The files in `Texyla/PHP/` contain only class definitions, so protection comes from this placement and not from a check inside the code.

@@ -18,16 +18,35 @@ final class Endpoint
 
     /**
      * Structural ceiling on the rendered HTML, in bytes. The request
-     * body is capped (TEXYLA_MAX_REQUEST_SIZE, 160 KiB in the generated
+     * body is capped (TEXYLA_MAX_REQUEST_SIZE, 80 KiB in the generated
      * endpoint), but configuration strings Texy repeats into the output
      * can still amplify it many times over; without an output ceiling
      * one request at the body cap could produce tens of MiB of HTML
-     * and the memory to build and encode it. 4 MiB is 25x the default
+     * and the memory to build and encode it. 4 MiB is 50x the default
      * body cap — generous for any real preview — and the length limits
      * on the repeated strings (TexyConfigRules) bound the peak memory
      * spent before this check can refuse the result.
+     *
+     * The body cap itself is a memory limit, not just a size limit:
+     * Texy processing dense markup costs roughly 1 MB of peak memory
+     * per 1 KB of input (measured: 80 KiB of list/table markup peaks
+     * around 90 MiB, 160 KiB exhausts a 128M memory_limit), and this
+     * ceiling is only checked after rendering. The generated endpoint
+     * therefore defaults TEXYLA_MAX_REQUEST_SIZE to 80 KiB; a host
+     * raising it must raise memory_limit roughly in proportion
+     * (about 1 MB per extra KB, plus the host application's own use).
      */
     public const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+
+    /**
+     * Ceiling on messages of each kind (error, warning) in one
+     * response. A hostile configuration can otherwise produce tens of
+     * thousands of identical validation messages and turn a request
+     * at the body cap into a multi-MB response. Identical messages
+     * are deduplicated first; anything past the ceiling is dropped
+     * and replaced by one MESSAGES_TRUNCATED entry.
+     */
+    private const MAX_MESSAGES = 100;
 
     /**
      * @param array<string, mixed>|null $serverConfig Server cap; null = load
@@ -306,10 +325,63 @@ final class Endpoint
     }
 
     /**
-     * @param array<string, mixed> $data
+     * Deduplicates identical messages and caps the list at
+     * MAX_MESSAGES entries, appending one MESSAGES_TRUNCATED entry
+     * (with the dropped count) when anything was dropped.
+     *
+     * @param list<array{code: string, message: string, params?: array<string, int|string>}> $messages
+     * @return list<array{code: string, message: string, params?: array<string, int|string>}>
+     */
+    private static function capMessages(array $messages): array
+    {
+        $seen = [];
+        $unique = [];
+
+        foreach ($messages as $message) {
+            $key = json_encode($message, JSON_THROW_ON_ERROR);
+
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $unique[] = $message;
+            }
+        }
+
+        $dropped = count($messages) - count($unique);
+
+        if (count($unique) > self::MAX_MESSAGES) {
+            $dropped += count($unique) - self::MAX_MESSAGES;
+            $unique = array_slice($unique, 0, self::MAX_MESSAGES);
+        }
+
+        if ($dropped > 0) {
+            $unique[] = [
+                'code' => 'MESSAGES_TRUNCATED',
+                'message' => 'Further identical or excess messages were omitted.',
+                'params' => ['omitted' => $dropped],
+            ];
+        }
+
+        return $unique;
+    }
+
+    /**
+     * @param array{
+     *     version: int,
+     *     success: bool,
+     *     html: string|null,
+     *     messages: array{
+     *         error: list<array{code: string, message: string, params?: array<string, int|string>}>,
+     *         warning: list<array{code: string, message: string, params?: array<string, int|string>}>
+     *     }
+     * } $data
      */
     private function emit(int $status, array $data): void
     {
+        $data['messages'] = [
+            'error' => self::capMessages($data['messages']['error']),
+            'warning' => self::capMessages($data['messages']['warning']),
+        ];
+
         $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $contentTypes = Config::loadEndpointContentType();
         $this->output->emit(

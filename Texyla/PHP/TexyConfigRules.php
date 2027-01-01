@@ -52,7 +52,7 @@ final class TexyConfigRules
      * heading ID, a base URL in front of every relative link/image,
      * generated classes into every element that carries them, and the
      * locale quotes replace every quote pair. Without a limit a client
-     * could send one huge string inside the endpoint's 160 KiB request
+     * could send one huge string inside the endpoint's 80 KiB request
      * cap and have it multiplied into a far larger HTML response (and
      * the memory to build it). The limits are structural protection of
      * the endpoint, generous for real use — not policy limits on what

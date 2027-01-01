@@ -273,7 +273,7 @@ The endpoint uses these constants. **Both are required** and must be defined bef
 
 | Constant | Type | Meaning |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max size of the whole HTTP body in bytes, `1 <= value < PHP_INT_MAX`. The generated endpoint defines 160 KiB = 163840 B. There is no separate text-length limit; the rendered HTML has a fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`, code `OUTPUT_TOO_LARGE`). |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max size of the whole HTTP body in bytes, `1 <= value < PHP_INT_MAX`. The generated endpoint defines 80 KiB = 81920 B. There is no separate text-length limit; the rendered HTML has a fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`, code `OUTPUT_TOO_LARGE`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Whether to log internal errors through `error_log()`. |
 
 The former `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read since contract version 2; an older generated endpoint defining it keeps working and the definition can be removed.

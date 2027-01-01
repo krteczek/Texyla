@@ -273,7 +273,7 @@ Endpoint používá tyto konstanty. **Obě jsou povinné** a musí být definova
 
 | Konstanta | Typ | Význam |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max. velikost celého HTTP těla v bajtech, `1 <= hodnota < PHP_INT_MAX`. Vygenerovaný endpoint definuje 160 KiB = 163840 B. Samostatný limit délky textu neexistuje; vykreslené HTML má pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, kód `OUTPUT_TOO_LARGE`). |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max. velikost celého HTTP těla v bajtech, `1 <= hodnota < PHP_INT_MAX`. Vygenerovaný endpoint definuje 80 KiB = 81920 B. Samostatný limit délky textu neexistuje; vykreslené HTML má pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, kód `OUTPUT_TOO_LARGE`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat interní chyby přes `error_log()`. |
 
 Dřívější `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nevyžaduje ani nečte; starší vygenerovaný endpoint s její definicí funguje dál a definici lze odstranit.

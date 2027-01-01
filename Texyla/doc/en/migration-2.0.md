@@ -14,7 +14,7 @@ constraint move to 2.0.
   endpoint must be merged with the new version saved next to it as `*.new`.
 - **There is only one size limit.** The separate text-length limit
   (`TEXYLA_MAX_INPUT_LENGTH`) was removed. The endpoint's only limit is the
-  request body size, 160 KiB by default in the generated endpoint
+  request body size, 80 KiB by default in the generated endpoint
   (`TEXYLA_MAX_REQUEST_SIZE`). An older generated endpoint that defines
   `TEXYLA_MAX_INPUT_LENGTH` keeps working — the constant is simply not read.
   The size of the application's database field is guarded purely on the

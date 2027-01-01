@@ -608,14 +608,15 @@ final class EndpointTest extends TestCase
 
     public function testOutputExceedingLimitReturns413(): void
     {
-        // ~16000 links fit the 160 KiB body cap but render to roughly
-        // 8.5 MiB of HTML, over the 4 MiB output ceiling: the response
+        // ~8000 links fit the 80 KiB body cap (JSON-escaped quotes
+        // make each link 10 B in the body) but render to roughly
+        // 4.2 MiB of HTML, over the 4 MiB output ceiling: the response
         // is the structured limit error, not the huge HTML.
-        $output = $this->runEndpoint($this->amplifyingRequest(16000), serverConfig: []);
+        $output = $this->runEndpoint($this->amplifyingRequest(8000), serverConfig: []);
 
         self::assertSame(413, $output->statusCode);
         $this->assertErrorCode($this->decodeResponse($output), 'OUTPUT_TOO_LARGE');
-        self::assertLessThan(163840, strlen((string) $output->body));
+        self::assertLessThan(81920, strlen((string) $output->body));
     }
 
     public function testOutputJustUnderLimitIsAccepted(): void
@@ -629,13 +630,61 @@ final class EndpointTest extends TestCase
         self::assertGreaterThan(3 * 1024 * 1024, strlen($response['html']));
     }
 
+    public function testIdenticalMessagesAreDeduplicatedAndCapped(): void
+    {
+        // Tens of thousands of identical invalid allowedSyntax items
+        // must not turn the response into megabytes of repeated
+        // errors: identical messages collapse into one, plus a single
+        // MESSAGES_TRUNCATED summary.
+        $output = $this->runEndpoint([
+            'version' => 2,
+            'text' => 'x',
+            'texyConfig' => (object) [
+                'allowedSyntax' => array_fill(0, 30000, 0),
+            ],
+        ]);
+
+        self::assertLessThan(81920, strlen((string) $output->body));
+        $response = $this->decodeResponse($output);
+        self::assertIsArray($response['messages']);
+        self::assertIsArray($response['messages']['error']);
+        $errors = $response['messages']['error'];
+        self::assertLessThanOrEqual(101, count($errors));
+        $codes = array_column($errors, 'code');
+        self::assertContains('MESSAGES_TRUNCATED', $codes);
+    }
+
+    public function testDenseMarkupAtBodyLimitFits128MbMemory(): void
+    {
+        // Texy processing dense markup costs roughly 1 MB of peak
+        // memory per 1 KB of input; the 80 KiB default body cap must
+        // keep a worst-case request inside the common 128M
+        // memory_limit. Runs in a subprocess so the limit is real;
+        // PHP_BINARY is the same interpreter on Windows and Linux.
+        $script = __DIR__ . '/fixtures/memory-endpoint.php';
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'memory_limit=128M', $script],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($process);
+
+        self::assertSame(0, $exitCode, (string) $stderr);
+        self::assertStringContainsString('OK', (string) $stdout);
+    }
+
     public function testLongTextWithinBodyLimitIsAccepted(): void
     {
         // There has been no separate text-length limit since contract V2; only
         // the request-body ceiling decides.
         $output = $this->runEndpoint([
             'version' => 2,
-            'text' => str_repeat('a', 100000),
+            'text' => str_repeat('a', 70000),
             'texyConfig' => (object) [],
         ]);
 

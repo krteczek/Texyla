@@ -22,7 +22,7 @@ public/texyla/
 └── .texyla-manifest.json     otisky souborů (pro bezpečné aktualizace)
 ```
 
-Endpoint se vygeneruje se správnou cestou k `vendor/autoload.php` podle toho, kam publikujete, a s výchozím limitem těla požadavku 160 KiB = 163840 B (`TEXYLA_MAX_REQUEST_SIZE`). Limit a nastavení stropu (`TEXYLA_*`) si v něm upravíte přímo. Dřívější konstanta `TEXYLA_MAX_INPUT_LENGTH` se už negeneruje ani nepoužívá; ve starším upraveném endpointu ji můžete odstranit, její definice ale ničemu nevadí. Publikovaná kopie `texyla.js` nemá na konci komentář `//# sourceMappingURL=…`, protože source mapa se nepublikuje.
+Endpoint se vygeneruje se správnou cestou k `vendor/autoload.php` podle toho, kam publikujete, a s výchozím limitem těla požadavku 80 KiB = 81920 B (`TEXYLA_MAX_REQUEST_SIZE`). Limit a nastavení stropu (`TEXYLA_*`) si v něm upravíte přímo. Dřívější konstanta `TEXYLA_MAX_INPUT_LENGTH` se už negeneruje ani nepoužívá; ve starším upraveném endpointu ji můžete odstranit, její definice ale ničemu nevadí. Publikovaná kopie `texyla.js` nemá na konci komentář `//# sourceMappingURL=…`, protože source mapa se nepublikuje.
 
 V šabloně editoru pak uvedete:
 

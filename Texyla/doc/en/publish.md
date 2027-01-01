@@ -22,7 +22,7 @@ public/texyla/
 └── .texyla-manifest.json     file fingerprints (for safe updates)
 ```
 
-The endpoint is generated with the correct path to `vendor/autoload.php` for the place you publish to, and with the default request-body limit of 160 KiB = 163840 B (`TEXYLA_MAX_REQUEST_SIZE`). You adjust the limit and the ceiling settings (`TEXYLA_*`) right in it. The former `TEXYLA_MAX_INPUT_LENGTH` constant is no longer generated or used; in an older modified endpoint you can remove it, but its definition does no harm. The published copy of `texyla.js` has no trailing `//# sourceMappingURL=…` comment, because the source map is not published.
+The endpoint is generated with the correct path to `vendor/autoload.php` for the place you publish to, and with the default request-body limit of 80 KiB = 81920 B (`TEXYLA_MAX_REQUEST_SIZE`). You adjust the limit and the ceiling settings (`TEXYLA_*`) right in it. The former `TEXYLA_MAX_INPUT_LENGTH` constant is no longer generated or used; in an older modified endpoint you can remove it, but its definition does no harm. The published copy of `texyla.js` has no trailing `//# sourceMappingURL=…` comment, because the source map is not published.
 
 In your editor template, use:
 

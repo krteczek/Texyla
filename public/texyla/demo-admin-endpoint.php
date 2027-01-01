@@ -19,9 +19,9 @@ declare(strict_types=1);
 
 define('TEXYLA_CONFIG_DIR', __DIR__ . '/../../demo/config');
 
-// Same request body limit as the published endpoint (160 KiB).
+// Same request body limit as the published endpoint (80 KiB).
 if (!defined('TEXYLA_MAX_REQUEST_SIZE')) {
-    define('TEXYLA_MAX_REQUEST_SIZE', 163840);
+    define('TEXYLA_MAX_REQUEST_SIZE', 81920);
 }
 if (!defined('TEXYLA_LOG_ERRORS')) {
     define('TEXYLA_LOG_ERRORS', false);
