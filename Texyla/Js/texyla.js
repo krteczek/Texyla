@@ -1847,9 +1847,7 @@
   var english = baked[DEFAULT_LANGUAGE] ?? {};
   var loadedPacks = /* @__PURE__ */ new Map();
   function packKey(source, code) {
-    return `${source.assetsBase}
-${source.assetsVersion ?? ""}
-${code}`;
+    return JSON.stringify([source.assetsBase, source.assetsVersion ?? "", code]);
   }
   var packRequests = /* @__PURE__ */ new Map();
   var indexRequests = /* @__PURE__ */ new Map();
@@ -1954,8 +1952,7 @@ ${code}`;
     return pack;
   }
   function loadLanguageIndex(assetsBase, assetsVersion = null) {
-    const key = `${assetsBase}
-${assetsVersion ?? ""}`;
+    const key = JSON.stringify([assetsBase, assetsVersion ?? ""]);
     const existing = indexRequests.get(key);
     if (existing !== void 0) {
       return existing;

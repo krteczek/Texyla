@@ -1171,6 +1171,7 @@ final class ConfigApplier
         foreach ($value as $tag => $attrs) {
             if (
                 !is_string($tag)
+                || strlen($tag) > TexyConfigRules::MAX_TAG_NAME_BYTES
                 || preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1
             ) {
                 ConfigMessages::addError(

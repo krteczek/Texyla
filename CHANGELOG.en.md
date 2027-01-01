@@ -8,7 +8,8 @@ since the 1.0.1 release.
 
 ### Fixed
 - Configuration strings Texy repeats into the output (`headingIdPrefix`, `linkBaseUrl`/`imageBaseUrl`, generated classes, locale quotes and `oneLetterWords`) now have structural byte-length limits. One huge string inside the request-body cap can no longer multiply the response size or the memory needed to build it; an overlong value is refused as invalid configuration.
-- Language packs are now kept per source (assets base + version + language): two editor instances with different assets versions no longer overwrite each other's translations for the same language, and an instance does not treat another instance's pack as its own.
+- Language packs are now kept per source (assets base + version + language): two editor instances with different assets versions no longer overwrite each other's translations for the same language, and an instance does not treat another instance's pack as its own. The per-source cache key is an unambiguous tuple encoding, so sources differing only by a separator inside the assets base or version cannot collide either.
+- The 64-byte tag-name limit now also applies to `htmlPolicy.allowedTags` keys, in client configuration and in the server ceiling alike, not only to generated tag names.
 - The 256 KiB cap on language packs and the index now applies while downloading: the response is read in chunks, the bytes actually received are counted, and the download is cancelled once the cap is exceeded, instead of loading the whole response into memory first.
 - Documentation links in the About Texyla dialog now point to the live documentation at texyla.krteczek.cz in the editor language, not relatively into `doc/cs/*.md`, which is not part of the published package and returned 404. The server-ceiling help link follows suit.
 

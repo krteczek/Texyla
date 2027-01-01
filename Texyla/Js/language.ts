@@ -84,7 +84,9 @@ export interface LanguageSource {
 const loadedPacks = new Map<string, LanguagePack>();
 
 function packKey(source: LanguageSource, code: string): string {
-  return `${source.assetsBase}\n${source.assetsVersion ?? ''}\n${code}`;
+  // JSON tuple, not a joined string: a separator inside assetsBase or
+  // the version must not let two different sources share one key.
+  return JSON.stringify([source.assetsBase, source.assetsVersion ?? '', code]);
 }
 
 /**
@@ -151,15 +153,19 @@ export function getAvailableLanguages(source?: LanguageSource): string[] {
   const languages = [...BAKED_LANGUAGES];
 
   if (source !== undefined) {
-    const prefix = `${source.assetsBase}\n${source.assetsVersion ?? ''}\n`;
-
     for (const key of loadedPacks.keys()) {
-      if (key.startsWith(prefix)) {
-        const code = key.slice(prefix.length);
+      const [assetsBase, assetsVersion, code] = JSON.parse(key) as [
+        string,
+        string,
+        string,
+      ];
 
-        if (!languages.includes(code)) {
-          languages.push(code);
-        }
+      if (
+        assetsBase === source.assetsBase &&
+        assetsVersion === (source.assetsVersion ?? '') &&
+        !languages.includes(code)
+      ) {
+        languages.push(code);
       }
     }
   }
@@ -338,7 +344,7 @@ export function loadLanguageIndex(
   assetsBase: string,
   assetsVersion: string | null = null,
 ): Promise<string[] | null> {
-  const key = `${assetsBase}\n${assetsVersion ?? ''}`;
+  const key = JSON.stringify([assetsBase, assetsVersion ?? '']);
   const existing = indexRequests.get(key);
 
   if (existing !== undefined) {

@@ -813,6 +813,7 @@ final class ServerCap
                 // List shape: the value is a tag name without attributes.
                 if (
                     !is_string($attributes)
+                    || strlen($attributes) > TexyConfigRules::MAX_TAG_NAME_BYTES
                     || ($attributes !== '*'
                         && preg_match(TexyConfigRules::TAG_NAME_PATTERN, $attributes) !== 1)
                 ) {
@@ -825,8 +826,9 @@ final class ServerCap
             }
 
             if (
-                $tag !== '*'
-                && preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1
+                strlen($tag) > TexyConfigRules::MAX_TAG_NAME_BYTES
+                || ($tag !== '*'
+                    && preg_match(TexyConfigRules::TAG_NAME_PATTERN, $tag) !== 1)
             ) {
                 throw new \InvalidArgumentException(
                     'Server config "htmlPolicy.allowedTags" keys must be HTML tag names.',

@@ -814,6 +814,35 @@ describe('jazykové balíčky: modul language', () => {
     expect(lang.getTranslations('de', otherBase)).toEqual(en);
   });
 
+  it('zdroje lišící se jen posunem oddělovače nesdílejí balíček', async () => {
+    const lang = await loadLanguageModule();
+    // With a newline-joined cache key these two sources would collide:
+    // "x\nv" + "w" and "x" + "v\nw" join to the same string.
+    const first = { assetsBase: 'x\nv', assetsVersion: 'w' };
+    const second = { assetsBase: 'x', assetsVersion: 'v\nw' };
+
+    fetchHandler = async (url) =>
+      jsonResponse(
+        url.includes('%0A')
+          ? packFor('de', { 'button.bold': 'Fett Zwei' })
+          : packFor('de', { 'button.bold': 'Fett Eins' }),
+      );
+
+    await lang.loadLanguagePack('de', first.assetsBase, first.assetsVersion);
+
+    expect(lang.isLanguageReady('de', first)).toBe(true);
+    expect(lang.isLanguageReady('de', second)).toBe(false);
+    expect(lang.getAvailableLanguages(second)).toEqual(['cs', 'en']);
+
+    await lang.loadLanguagePack('de', second.assetsBase, second.assetsVersion);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(lang.getTranslations('de', first)['button.bold']).toBe('Fett Eins');
+    expect(lang.getTranslations('de', second)['button.bold']).toBe('Fett Zwei');
+    expect(lang.getAvailableLanguages(first)).toEqual(['cs', 'en', 'de']);
+    expect(lang.getAvailableLanguages(second)).toEqual(['cs', 'en', 'de']);
+  });
+
   it('selhání se z cache odstraní a další pokus může uspět', async () => {
     const lang = await loadLanguageModule();
 
@@ -941,6 +970,74 @@ describe('jazykové balíčky: instance', () => {
     ).toBe(en['button.italic.title']);
 
     editor.destroy();
+  });
+
+  it('dva editory s různými zdroji drží každý své překlady', async () => {
+    const Texyla = await loadLibrary();
+    fetchHandler = async (url) =>
+      jsonResponse(
+        url.includes('v=2')
+          ? packFor(
+              'de',
+              { 'button.bold.title': 'Fett Zwei (**Text**)' },
+              { name: 'Deutsch Zwei' },
+            )
+          : packFor(
+              'de',
+              { 'button.bold.title': 'Fett Eins (**Text**)' },
+              { name: 'Deutsch Eins' },
+            ),
+      );
+
+    const first = Texyla.init(
+      makeTextarea({
+        'data-lang': 'de',
+        'data-assets-base': 'assets',
+        'data-assets-version': '1',
+      }),
+    );
+    const second = Texyla.init(
+      makeTextarea({
+        'data-lang': 'de',
+        'data-assets-base': 'assets',
+        'data-assets-version': '2',
+      }),
+    );
+    await flush();
+
+    const boldTitles = (): (string | null)[] =>
+      [...document.querySelectorAll('.texyla-wrap')].map(
+        (wrap) =>
+          wrap
+            .querySelector('[data-button-id="bold"]')
+            ?.getAttribute('title') ?? null,
+      );
+
+    expect(first.getLanguage()).toBe('de');
+    expect(second.getLanguage()).toBe('de');
+    expect(boldTitles()).toEqual([
+      'Fett Eins (**Text**)',
+      'Fett Zwei (**Text**)',
+    ]);
+
+    // Switching one editor leaves the other's language and texts alone,
+    // and switching back reuses its own pack, not the other's.
+    first.setLanguage('cs');
+    expect(first.getLanguage()).toBe('cs');
+    expect(second.getLanguage()).toBe('de');
+    expect(boldTitles()).toEqual([
+      cs['button.bold.title'],
+      'Fett Zwei (**Text**)',
+    ]);
+
+    first.setLanguage('de');
+    expect(boldTitles()).toEqual([
+      'Fett Eins (**Text**)',
+      'Fett Zwei (**Text**)',
+    ]);
+
+    first.destroy();
+    second.destroy();
   });
 
   it('init s nedostupným balíčkem postaví editor anglicky', async () => {

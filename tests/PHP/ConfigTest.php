@@ -477,6 +477,47 @@ final class ConfigTest extends TestCase
         self::assertSame(['span' => ['class']], $texy->htmlPolicy->allowedTags);
     }
 
+    public function testApplyAllowedTagNameLengthLimit(): void
+    {
+        $texy = new Texy();
+        $atLimit = str_repeat('a', 64);
+
+        $ok = Config::apply($texy, [
+            'htmlPolicy' => ['allowedTags' => [$atLimit => true]],
+        ]);
+
+        self::assertSame([], $ok['error']);
+        self::assertSame([$atLimit => true], $texy->htmlPolicy->allowedTags);
+
+        // The same 64-byte ceiling as for generated tag names: an
+        // overlong key is refused, like any other invalid tag name.
+        $long = Config::apply($texy, [
+            'htmlPolicy' => ['allowedTags' => [str_repeat('a', 65) => true]],
+        ]);
+
+        self::assertCount(1, $long['error']);
+        self::assertSame('INVALID_HTML_POLICY_TAG', $long['error'][0]['code']);
+        self::assertSame([], $texy->htmlPolicy->allowedTags);
+    }
+
+    public function testConstrainRejectsOverlongServerAllowedTagName(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain([], [
+            'htmlPolicy' => ['allowedTags' => [str_repeat('a', 65) => true]],
+        ]);
+    }
+
+    public function testConstrainRejectsOverlongServerAllowedTagListName(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Config::constrain([], [
+            'htmlPolicy' => ['allowedTags' => [str_repeat('a', 65)]],
+        ]);
+    }
+
     public function testApplyHeadingIdPrefixLengthLimit(): void
     {
         $texy = new Texy();
