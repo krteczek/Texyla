@@ -160,7 +160,7 @@ When an error prevents HTML from being created, `success` is set to `false` and 
 | 200 | OK | Both the request and the configuration are processed. HTML is available. Warnings alone do not change the status. |
 | 400 | Bad Request | Invalid JSON, an invalid basic request, missing configuration, an unsupported version, `null` in `text`, or a Texy error. No further processing takes place. |
 | 405 | Method Not Allowed | A method other than POST. |
-| 413 | Content Too Large | The limit for the entire HTTP body size was exceeded. The text is not truncated; the request is rejected and HTML is `null`. |
+| 413 | Content Too Large | The limit for the entire HTTP body size, or for the rendered HTML size (4 MiB), was exceeded. The text is not truncated; the request is rejected and HTML is `null`. |
 | 415 | Unsupported Media Type | A Content-Type other than `application/json; charset=utf-8`. |
 | 422 | Unprocessable Content | Some configuration items are invalid. Invalid items are discarded, processing continues, and HTML may be available. |
 | 500 | Internal Server Error | Unexpected internal error, including a missing or invalid security configuration and a broken server ceiling. HTML is `null`; the client does not receive internal details or an exception trace. |
@@ -183,11 +183,11 @@ Empty or missing `text` is treated as an empty string. In that case, the Endpoin
 
 ## Exceeding the limit
 
-The Endpoint has a single size limit: `TEXYLA_MAX_REQUEST_SIZE` limits the size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration. The generated endpoint defines it as 160 KiB = 163840 B; the text and the configuration must both fit in it.
+The Endpoint has two size limits. `TEXYLA_MAX_REQUEST_SIZE` limits the size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration; the generated endpoint defines it as 160 KiB = 163840 B and the text and the configuration must both fit in it. The rendered HTML has a fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`): configuration Texy repeats into the output (for example `linkBaseUrl` in front of every relative link, itself limited to 512 B) cannot turn a request at the body cap into an unbounded response. The client reads the response in chunks under its own 5 MiB ceiling and cancels the download once it is crossed.
 
 There is no separate text-length limit. The former `TEXYLA_MAX_INPUT_LENGTH` constant is not used since contract version 2: the endpoint neither requires nor reads it, and the `INPUT_TOO_LARGE` code no longer occurs. An older generated endpoint that still defines the constant keeps working unchanged – the extra definition is harmless and can be removed. The limit that matters to the user (the application's database field size) belongs on the textarea as `data-texyla-max-bytes` for the editor's byte counter; it is not sent to the endpoint and the endpoint does not enforce it (see [Editor](editor.md)).
 
-If the body limit is exceeded, the request is rejected with HTTP 413. Text is never silently truncated and Texy is not run.
+If the body limit is exceeded, the request is rejected with HTTP 413 and Texy is not run. If the output limit is exceeded, the request is likewise rejected with HTTP 413 and the `OUTPUT_TOO_LARGE` code, with HTML `null`. Text is never silently truncated.
 
 ## Error codes
 
@@ -222,6 +222,7 @@ Codes are machine-readable message identifiers. The specific list may be extende
 | Code | Meaning |
 |---|---|
 | `REQUEST_TOO_LARGE` | The entire HTTP body exceeded the allowed size. |
+| `OUTPUT_TOO_LARGE` | The rendered HTML exceeded the 4 MiB ceiling; `params.max` carries the limit in bytes. |
 
 ### Configuration errors (HTTP 422)
 

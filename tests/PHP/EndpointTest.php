@@ -584,6 +584,51 @@ final class EndpointTest extends TestCase
         $this->assertErrorCode($response, 'REQUEST_TOO_LARGE');
     }
 
+    /**
+     * Request amplifying the output through the largest allowed
+     * linkBaseUrl (512 B) repeated in front of many short relative
+     * links. $links links produce roughly $links * 530 B of HTML.
+     *
+     * @return array<string, mixed>
+     */
+    private function amplifyingRequest(int $links): array
+    {
+        return [
+            'version' => 2,
+            'text' => str_repeat('"a":[x] ', $links),
+            'texyConfig' => (object) [
+                'allowedSyntax' => ['phrase/span', 'phrase/link', 'link/url'],
+                'urlPolicy' => (object) ['linkSchemes' => [], 'imageSchemes' => []],
+                'htmlOutput' => (object) [
+                    'linkBaseUrl' => '/' . str_repeat('a', 511),
+                ],
+            ],
+        ];
+    }
+
+    public function testOutputExceedingLimitReturns413(): void
+    {
+        // ~16000 links fit the 160 KiB body cap but render to roughly
+        // 8.5 MiB of HTML, over the 4 MiB output ceiling: the response
+        // is the structured limit error, not the huge HTML.
+        $output = $this->runEndpoint($this->amplifyingRequest(16000), serverConfig: []);
+
+        self::assertSame(413, $output->statusCode);
+        $this->assertErrorCode($this->decodeResponse($output), 'OUTPUT_TOO_LARGE');
+        self::assertLessThan(163840, strlen((string) $output->body));
+    }
+
+    public function testOutputJustUnderLimitIsAccepted(): void
+    {
+        // ~7000 links render to roughly 3.7 MiB, under the ceiling.
+        $output = $this->runEndpoint($this->amplifyingRequest(7000), serverConfig: []);
+
+        self::assertSame(200, $output->statusCode);
+        $response = $this->assertSuccessfulResponse($this->decodeResponse($output));
+        self::assertLessThanOrEqual(Endpoint::MAX_OUTPUT_BYTES, strlen($response['html']));
+        self::assertGreaterThan(3 * 1024 * 1024, strlen($response['html']));
+    }
+
     public function testLongTextWithinBodyLimitIsAccepted(): void
     {
         // There has been no separate text-length limit since contract V2; only

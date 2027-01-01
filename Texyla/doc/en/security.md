@@ -22,7 +22,7 @@ The Endpoint uses the following constants. **Both are required** and must be def
 
 | Constant | Type and range | Meaning |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= value < PHP_INT_MAX` | Maximum size of the entire HTTP body in bytes. The generated endpoint defines 160 KiB = 163840 B. The only size limit; there is no separate text-length limit. |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= value < PHP_INT_MAX` | Maximum size of the entire HTTP body in bytes. The generated endpoint defines 160 KiB = 163840 B. There is no separate text-length limit; the rendered HTML has a fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Whether to log errors via `error_log()`. |
 
 The former `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read since contract version 2, and the `INPUT_TOO_LARGE` code no longer occurs; an older generated endpoint defining it keeps working and the definition can be removed.
@@ -212,11 +212,12 @@ The security constants are checked before both of these (see above).
 - Ordinary request rejections (400, 405, 413, 415) are not logged. Internal errors (500) and the internal detail of a Texy error are logged if `TEXYLA_LOG_ERRORS` is `true`.
 - Warnings from `Config::apply()` are **not logged** — they go into `messages.warning` in the response.
 
-## Input limits
+## Input and output limits
 
-The Endpoint has a single size limit:
+The Endpoint has two size limits:
 
 - `TEXYLA_MAX_REQUEST_SIZE` — maximum size of the entire HTTP body in bytes, i.e. the JSON including the text and configuration. The generated endpoint defines 160 KiB = 163840 B.
+- `Endpoint::MAX_OUTPUT_BYTES` — a fixed 4 MiB ceiling on the rendered HTML. Over it the endpoint answers HTTP 413 with the `OUTPUT_TOO_LARGE` code and `html: null`. Configuration strings repeated into the output have their own length limits (`headingIdPrefix` and generated classes 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, quotes 64 B) so the peak memory while rendering stays proportionate, and the client reads the response in chunks under a 5 MiB ceiling.
 
 There is no separate text-length limit and `TEXYLA_MAX_INPUT_LENGTH` is not used. The user-facing limit – the application's database field size – belongs on the textarea (`data-texyla-max-bytes`) for the editor's byte counter; the counter only warns, the limit is not sent to the endpoint, and the endpoint does not enforce it. The textarea is the one place of configuration: it carries the configuration from Texy and, optionally, the byte limit.
 
@@ -267,7 +268,7 @@ The following items were audited and are resolved:
 
 | # | Area | Status |
 |---|---|---|
-| 1 | Input size limit | ✅ Resolved — a single request-body limit (`TEXYLA_MAX_REQUEST_SIZE`, 163840 B by default); the text is not truncated, the request is rejected. The separate text-length limit was removed. |
+| 1 | Input and output size limits | ✅ Resolved — a request-body limit (`TEXYLA_MAX_REQUEST_SIZE`, 163840 B by default) and a 4 MiB ceiling on the rendered HTML (`OUTPUT_TOO_LARGE`, HTTP 413); the text is not truncated, the request is rejected. The separate text-length limit was removed. |
 | 2 | Error logging (`error_log()`, prefix, disabling) | ✅ Resolved. |
 | 3 | HTML policy per editor | ✅ Resolved — the configuration is part of the request. |
 | 4 | Message structure in JSON (`messages.error`, `messages.warning`) | ✅ Resolved. |

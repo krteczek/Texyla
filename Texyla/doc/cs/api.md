@@ -259,7 +259,7 @@ $html = (new Texyla\Endpoint())->render($text, $config, $jinyStrop); // vlastní
 - `render()` nepoužívá HTTP — bere text a konfiguraci, vrací HTML.
 - Třetí parametr `$serverConfig` má přednost před konstruktorem i souborem: `[]` strop pro toto volání vypne, `null` použije strop z konstruktoru, případně ze souboru.
 - Čtvrtý parametr `$emoticons` se chová symetricky pro mapu emotikonů: předaná mapa má přednost před konstruktorem i souborem, `[]` pro toto volání znamená žádní smajlíci a `null` použije mapu z konstruktoru, případně ze souboru `texyla-emoticons.json`.
-- Nekontroluje bezpečnostní konstanty ani limity velikosti vstupu — ty platí jen pro `handle()`.
+- Nekontroluje bezpečnostní konstanty ani limity velikosti vstupu — ty platí jen pro `handle()`. Strop výstupu 4 MiB platí i pro `render()`: HTML nad ním vyvolá `EndpointException` s kódem `OUTPUT_TOO_LARGE`.
 - Zprávy z omezení stropem i z aplikace konfigurace zahazuje; vrací jen HTML. Výjimky (neplatný strop, rozbitý soubor stropu nebo emotikonů, chyba Texy) probublají volajícímu.
 - Prázdný text (i jen bílé znaky) vrací prázdné HTML bez spuštění Texy.
 
@@ -273,7 +273,7 @@ Endpoint používá tyto konstanty. **Obě jsou povinné** a musí být definova
 
 | Konstanta | Typ | Význam |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max. velikost celého HTTP těla v bajtech, `1 <= hodnota < PHP_INT_MAX`. Vygenerovaný endpoint definuje 160 KiB = 163840 B. Jediný limit velikosti; samostatný limit délky textu neexistuje. |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max. velikost celého HTTP těla v bajtech, `1 <= hodnota < PHP_INT_MAX`. Vygenerovaný endpoint definuje 160 KiB = 163840 B. Samostatný limit délky textu neexistuje; vykreslené HTML má pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, kód `OUTPUT_TOO_LARGE`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat interní chyby přes `error_log()`. |
 
 Dřívější `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nevyžaduje ani nečte; starší vygenerovaný endpoint s její definicí funguje dál a definici lze odstranit.

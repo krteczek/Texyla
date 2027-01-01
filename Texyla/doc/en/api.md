@@ -239,8 +239,8 @@ Processes an **HTTP request** and sends a JSON response. Call it **only from an 
 2. Checks the method (POST) → `405` for any other.
 3. Checks the Content-Type against the `request` value from `endpoint-content-type.json` → `415` for any other.
 4. Reads the input (max `TEXYLA_MAX_REQUEST_SIZE` bytes) → `413` when exceeded.
-5. Parses the JSON and checks the basic request, including the contract version (2) → `400` on error. There is no separate text-length limit; size is guarded by the body limit only.
-6. Renders the text through Texy 4 – taking the emoticon map from the `$emoticons` parameter, otherwise from the server file `texyla-emoticons.json` (an invalid existing file means HTTP `500`, never a silent fallback) – and sends the JSON response (see `json-contract.md`); a non-empty `messages.error` means HTTP `422`, warnings alone `200`.
+5. Parses the JSON and checks the basic request, including the contract version (2) → `400` on error. There is no separate text-length limit; input size is guarded by the body limit.
+6. Renders the text through Texy 4 – taking the emoticon map from the `$emoticons` parameter, otherwise from the server file `texyla-emoticons.json` (an invalid existing file means HTTP `500`, never a silent fallback) – checks the rendered HTML against the fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`, over it HTTP `413` with the `OUTPUT_TOO_LARGE` code), and sends the JSON response (see `json-contract.md`); a non-empty `messages.error` means HTTP `422`, warnings alone `200`.
 
 **Note:** `handle()` reads `php://input`, checks `$_SERVER`, and sends headers. **Do not call it from a PHP application** — use `render()` for that.
 
@@ -259,7 +259,7 @@ $html = (new Texyla\Endpoint())->render($text, $config, $otherCeiling); // custo
 - `render()` does not use HTTP — it takes text and configuration and returns HTML.
 - The third parameter `$serverConfig` takes precedence over the constructor and the file: `[]` disables the ceiling for this call, `null` uses the ceiling from the constructor, or from the file.
 - The fourth parameter `$emoticons` behaves symmetrically for the emoticon map: a passed map takes precedence over the constructor and the file, `[]` means no emoticons for this call, and `null` uses the map from the constructor, or from the `texyla-emoticons.json` file.
-- It does not check the security constants or the input size limits — those apply only to `handle()`.
+- It does not check the security constants or the input size limits — those apply only to `handle()`. The 4 MiB output ceiling does apply to `render()` too: HTML over it throws an `EndpointException` with the `OUTPUT_TOO_LARGE` code.
 - It discards the messages from ceiling restriction and configuration application; it returns only the HTML. Exceptions (invalid ceiling, broken ceiling or emoticons file, Texy error) propagate to the caller.
 - Empty text (including whitespace only) returns empty HTML without running Texy.
 
@@ -273,7 +273,7 @@ The endpoint uses these constants. **Both are required** and must be defined bef
 
 | Constant | Type | Meaning |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max size of the whole HTTP body in bytes, `1 <= value < PHP_INT_MAX`. The generated endpoint defines 160 KiB = 163840 B. The only size limit; there is no separate text-length limit. |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int` | Max size of the whole HTTP body in bytes, `1 <= value < PHP_INT_MAX`. The generated endpoint defines 160 KiB = 163840 B. There is no separate text-length limit; the rendered HTML has a fixed 4 MiB ceiling (`Endpoint::MAX_OUTPUT_BYTES`, code `OUTPUT_TOO_LARGE`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Whether to log internal errors through `error_log()`. |
 
 The former `TEXYLA_MAX_INPUT_LENGTH` is neither required nor read since contract version 2; an older generated endpoint defining it keeps working and the definition can be removed.

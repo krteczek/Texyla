@@ -70,7 +70,7 @@ describe('endpoint-client', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      text: async () => JSON.stringify({
         version: 2,
         success: true,
         html: '<p>hello</p>',
@@ -100,7 +100,7 @@ describe('endpoint-client', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => { throw new Error('invalid'); },
+      text: async () => 'invalid',
     }) as any;
 
     await expect(requestPreview('http://localhost/endpoint', makeRequest(), new AbortController().signal))
@@ -112,7 +112,7 @@ describe('endpoint-client', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 422,
-      json: async () => ({
+      text: async () => JSON.stringify({
         version: 2,
         success: true,
         html: '<p>hello</p>',
@@ -152,7 +152,7 @@ describe('endpoint-client', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: status >= 200 && status < 300,
         status,
-        json: async () => ({
+        text: async () => JSON.stringify({
           version: 2,
           success,
           html,
@@ -177,7 +177,7 @@ describe('endpoint-client', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ foo: 'bar' }),
+      text: async () => JSON.stringify({ foo: 'bar' }),
     }) as any;
 
     await expect(requestPreview('http://localhost/endpoint', makeRequest(), new AbortController().signal))
@@ -194,7 +194,7 @@ describe('endpoint-client', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({
+        text: async () => JSON.stringify({
           version: 2,
           success,
           html,
@@ -221,7 +221,7 @@ describe('endpoint-client', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({
+        text: async () => JSON.stringify({
           version,
           success: true,
           html: '<p>hello</p>',
@@ -248,7 +248,7 @@ describe('endpoint-client', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,
-      json: async () => ({
+      text: async () => JSON.stringify({
         version: 2,
         success: false,
         html: null,
@@ -279,7 +279,7 @@ describe('endpoint-client', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 500,
-      json: async () => ({ foo: 'bar' }),
+      text: async () => JSON.stringify({ foo: 'bar' }),
     }) as any;
 
     const error = await requestPreview(
@@ -336,7 +336,7 @@ describe('endpoint-client', () => {
           Promise.resolve({
             ok: true,
             status: 200,
-            json: () =>
+            text: () =>
               new Promise((_resolve, reject) => {
                 init.signal.addEventListener('abort', () => {
                   reject(new DOMException('Aborted', 'AbortError'));
@@ -361,6 +361,95 @@ describe('endpoint-client', () => {
     }
   });
 
+  it('příliš velká odpověď se přestane stahovat po překročení limitu', async () => {
+    const { requestPreview, MAX_RESPONSE_BYTES } =
+      await import('../../Texyla/Js/endpoint-client.js');
+    let pulls = 0;
+    let cancelled = false;
+    const chunk = new Uint8Array(256 * 1024).fill(120); // 'x'
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(body, { status: 200 }),
+    ) as any;
+
+    const error = await requestPreview(
+      'http://localhost/endpoint',
+      makeRequest(),
+      new AbortController().signal,
+    ).catch((err: unknown) => err);
+
+    expect(error).toMatchObject({ code: 'OUTPUT_TOO_LARGE' });
+    expect(cancelled).toBe(true);
+    // The endless stream must not be drained beyond the cap.
+    expect(pulls).toBeLessThanOrEqual(MAX_RESPONSE_BYTES / chunk.byteLength + 2);
+  });
+
+  it('deklarovaná příliš velká odpověď se vůbec nečte', async () => {
+    const { requestPreview, MAX_RESPONSE_BYTES } =
+      await import('../../Texyla/Js/endpoint-client.js');
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(new Uint8Array([120]));
+      },
+    });
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(body, {
+        status: 200,
+        headers: { 'content-length': String(MAX_RESPONSE_BYTES + 1) },
+      }),
+    ) as any;
+
+    const error = await requestPreview(
+      'http://localhost/endpoint',
+      makeRequest(),
+      new AbortController().signal,
+    ).catch((err: unknown) => err);
+
+    expect(error).toMatchObject({ code: 'OUTPUT_TOO_LARGE' });
+    expect(pulls).toBeLessThanOrEqual(1);
+  });
+
+  it('strukturovaná chyba OUTPUT_TOO_LARGE (413) vrátí zprávy kontraktu', async () => {
+    const { requestPreview } = await import('../../Texyla/Js/endpoint-client.js');
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          version: 2,
+          success: false,
+          html: null,
+          messages: {
+            error: [{
+              code: 'OUTPUT_TOO_LARGE',
+              message: 'Rendered output exceeds the allowed size.',
+              params: { max: 4194304 },
+            }],
+            warning: [],
+          },
+        }),
+        { status: 413 },
+      ),
+    ) as any;
+
+    const result = await requestPreview(
+      'http://localhost/endpoint',
+      makeRequest(),
+      new AbortController().signal,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.messages.error[0]?.code).toBe('OUTPUT_TOO_LARGE');
+  });
+
   it('network error → EndpointClientError', async () => {
     const { requestPreview, EndpointClientError } = await import('../../Texyla/Js/endpoint-client.js');
     globalThis.fetch = vi.fn().mockRejectedValue(new Error('network')) as any;
@@ -376,7 +465,7 @@ describe('endpoint-client: params ve zprávách', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ version: 2, success: true, html: '<p>x</p>', messages }),
+      text: async () => JSON.stringify({ version: 2, success: true, html: '<p>x</p>', messages }),
     }) as any;
 
     return requestPreview('http://localhost/endpoint', makeRequest(), new AbortController().signal);

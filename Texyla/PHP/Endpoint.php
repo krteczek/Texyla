@@ -17,6 +17,19 @@ final class Endpoint
     private const CONTRACT_VERSION = 2;
 
     /**
+     * Structural ceiling on the rendered HTML, in bytes. The request
+     * body is capped (TEXYLA_MAX_REQUEST_SIZE, 160 KiB in the generated
+     * endpoint), but configuration strings Texy repeats into the output
+     * can still amplify it many times over; without an output ceiling
+     * one request at the body cap could produce tens of MiB of HTML
+     * and the memory to build and encode it. 4 MiB is 25x the default
+     * body cap — generous for any real preview — and the length limits
+     * on the repeated strings (TexyConfigRules) bound the peak memory
+     * spent before this check can refuse the result.
+     */
+    public const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+
+    /**
      * @param array<string, mixed>|null $serverConfig Server cap; null = load
      *     from texyla-security.json.
      * @param array<string, string>|null $emoticons Emoticon map; null = load
@@ -88,7 +101,11 @@ final class Endpoint
                 $this->logInternalMessage($e, $securityConfig);
             }
 
-            $this->emitError(400, $e->errorCode, $e->getMessage(), $messages, $e->params);
+            // OUTPUT_TOO_LARGE is a size-limit refusal like
+            // REQUEST_TOO_LARGE, so it shares HTTP 413; the other
+            // endpoint exceptions are malformed requests (400).
+            $status = $e->errorCode === 'OUTPUT_TOO_LARGE' ? 413 : 400;
+            $this->emitError($status, $e->errorCode, $e->getMessage(), $messages, $e->params);
         } catch (\Throwable $e) {
             $this->logError($e, $securityConfig);
 
@@ -166,12 +183,22 @@ final class Endpoint
         }
 
         try {
-            return $texy->toHtml($text);
+            $html = $texy->toHtml($text);
         } catch (\Texy\InvalidInputException $e) {
             throw new EndpointException('TEXY_INVALID_INPUT', 'Invalid input text.', $e->getMessage());
         } catch (\Texy\Exception $e) {
             throw new EndpointException('TEXY_ERROR', 'Text processing failed.', $e->getMessage());
         }
+
+        if (strlen($html) > self::MAX_OUTPUT_BYTES) {
+            throw new EndpointException(
+                'OUTPUT_TOO_LARGE',
+                'Rendered output exceeds the allowed size.',
+                params: ['max' => self::MAX_OUTPUT_BYTES],
+            );
+        }
+
+        return $html;
     }
 
     private function logError(\Throwable $error, ?SecurityConfiguration $securityConfig): void

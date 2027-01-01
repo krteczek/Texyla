@@ -84,7 +84,7 @@ function previewResponse(html: string | null) {
   return {
     ok: true,
     status: 200,
-    json: async () => ({
+    text: async () => JSON.stringify({
       version: 2,
       success: true,
       html,
@@ -287,7 +287,7 @@ describe('náhled – zobrazení', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 400,
-      json: async () => ({
+      text: async () => JSON.stringify({
         version: 2,
         success: false,
         html: null,
@@ -393,7 +393,7 @@ describe('náhled – načítání a zprávy', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      text: async () => JSON.stringify({
         version: 2,
         success: true,
         html: '<p>hello</p>',
@@ -425,7 +425,7 @@ describe('integrační tok lokalizované zprávy', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      text: async () => JSON.stringify({
         version: 2,
         success: true,
         html: '<p>tucne</p>',

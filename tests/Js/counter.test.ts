@@ -152,7 +152,7 @@ describe('počítadlo bajtů', () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
+      text: async () => JSON.stringify({
         version: 2,
         success: true,
         html: '<p>text</p>',

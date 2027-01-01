@@ -158,7 +158,7 @@ When a limit is set, the editor shows a counter under the textarea (`.texyla-byt
 - The counter is recalculated while typing (the `input` event, including toolbar and dialog edits) and on a programmatic `setValue()`.
 - The counter only **warns**. It enforces nothing: it does not block typing, form submission, or the preview, and it does not truncate the text. Enforcing the limit on save is the application's concern.
 - Without a limit, no counter is shown at all. An invalid attribute value (non-numeric, zero, negative) simply does not turn the counter on; initialization does not fail because of it. The PHP `$maxBytes` parameter below 1, by contrast, throws `InvalidArgumentException`.
-- The limit is **not sent to the endpoint**, and the endpoint neither knows nor enforces it; the endpoint's only limit is the request body size (see [JSON contract](json-contract.md)).
+- The limit is **not sent to the endpoint**, and the endpoint neither knows nor enforces it; the endpoint's limits are the request body size and the 4 MiB ceiling on the rendered HTML (see [JSON contract](json-contract.md)).
 - In preview mode the counter is hidden together with the textarea and the toolbar; after `destroy()` it disappears with the rest of the instance DOM.
 
 ## Toolbar

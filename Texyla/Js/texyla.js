@@ -46,6 +46,7 @@
   // Texyla/Js/endpoint-client.ts
   var SUPPORTED_CONTRACT_VERSION = 2;
   var ENDPOINT_TIMEOUT_MS = 15e3;
+  var MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
   var EndpointClientError = class extends Error {
     constructor(code, message) {
       super(message);
@@ -99,8 +100,18 @@
       let data;
       let parsed = true;
       try {
-        data = await response.json();
+        const text = await readResponseBody(response);
+        if (text === null) {
+          throw new EndpointClientError(
+            "OUTPUT_TOO_LARGE",
+            "Rendered output exceeds the allowed size."
+          );
+        }
+        data = JSON.parse(text);
       } catch (err) {
+        if (err instanceof EndpointClientError) {
+          throw err;
+        }
         if (timedOut) {
           throw new EndpointClientError(
             "ENDPOINT_TIMEOUT",
@@ -159,6 +170,38 @@
       clearTimeout(timer);
       signal.removeEventListener("abort", abortFromCaller);
     }
+  }
+  async function readResponseBody(response) {
+    const declared = Number(response.headers?.get("content-length"));
+    if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
+      await response.body?.cancel().catch(() => void 0);
+      return null;
+    }
+    if (response.body == null) {
+      const text2 = await response.text();
+      return new TextEncoder().encode(text2).length > MAX_RESPONSE_BYTES ? null : text2;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let total = 0;
+    let text = "";
+    try {
+      for (; ; ) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        total += value.byteLength;
+        if (total > MAX_RESPONSE_BYTES) {
+          await reader.cancel();
+          return null;
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return text + decoder.decode();
   }
   function statusMatchesContent(status, data) {
     if (status === 200) {
@@ -1480,6 +1523,7 @@
       "message.METHOD_NOT_ALLOWED": "Povolena je jen metoda POST.",
       "message.UNSUPPORTED_MEDIA_TYPE": "Po\u017Eadavek mus\xED m\xEDt Content-Type JSON.",
       "message.REQUEST_TOO_LARGE": "T\u011Blo po\u017Eadavku p\u0159ekra\u010Duje povolenou velikost.",
+      "message.OUTPUT_TOO_LARGE": "Vykreslen\xFD v\xFDstup p\u0159ekra\u010Duje povolenou velikost.",
       "message.INTERNAL_ERROR": "Do\u0161lo k vnit\u0159n\xED chyb\u011B.",
       "message.TEXY_INVALID_INPUT": "Neplatn\xFD vstupn\xED text.",
       "message.TEXY_ERROR": "Zpracov\xE1n\xED textu selhalo.",
@@ -1705,6 +1749,7 @@
       "message.METHOD_NOT_ALLOWED": "Only POST is allowed.",
       "message.UNSUPPORTED_MEDIA_TYPE": "The request must have a JSON Content-Type.",
       "message.REQUEST_TOO_LARGE": "Request body exceeds the allowed size.",
+      "message.OUTPUT_TOO_LARGE": "Rendered output exceeds the allowed size.",
       "message.INTERNAL_ERROR": "An internal error occurred.",
       "message.TEXY_INVALID_INPUT": "Invalid input text.",
       "message.TEXY_ERROR": "Text processing failed.",

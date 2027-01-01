@@ -18,6 +18,16 @@ const SUPPORTED_CONTRACT_VERSION = 2;
 /** Timeout for waiting for the endpoint response; after it, the request is aborted. */
 export const ENDPOINT_TIMEOUT_MS = 15_000;
 
+/**
+ * Ceiling on the endpoint response body, in bytes. The endpoint caps
+ * the rendered HTML at 4 MiB (Endpoint::MAX_OUTPUT_BYTES); this leaves
+ * room for the JSON envelope and messages around it. The body is read
+ * in chunks and the download is cancelled once the ceiling is crossed,
+ * so a broken or hostile endpoint cannot make the editor buffer an
+ * unbounded response.
+ */
+export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
 export class EndpointClientError extends Error {
   constructor(
     public readonly code: string,
@@ -103,8 +113,20 @@ export async function requestPreview(
     let parsed = true;
 
     try {
-      data = await response.json();
+      const text = await readResponseBody(response);
+
+      if (text === null) {
+        throw new EndpointClientError(
+          'OUTPUT_TOO_LARGE',
+          'Rendered output exceeds the allowed size.',
+        );
+      }
+
+      data = JSON.parse(text) as unknown;
     } catch (err) {
+      if (err instanceof EndpointClientError) {
+        throw err;
+      }
       // Both the timeout and the caller's abort can arrive while reading the
       // response body; they must not be mistaken for invalid JSON.
       if (timedOut) {
@@ -183,6 +205,61 @@ export async function requestPreview(
     clearTimeout(timer);
     signal.removeEventListener('abort', abortFromCaller);
   }
+}
+
+/**
+ * Reads the response body up to MAX_RESPONSE_BYTES, counting the bytes
+ * as they arrive so an oversized body is refused without first
+ * downloading it whole into memory. `Content-Length` is only a
+ * preliminary check — it may be missing or lie — so the streamed count
+ * is what decides. Returns the decoded text, or null when the cap is
+ * exceeded. Same pattern as the language-pack reader in language.ts.
+ */
+async function readResponseBody(response: Response): Promise<string | null> {
+  const declared = Number(response.headers?.get('content-length'));
+
+  if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+
+  if (response.body == null) {
+    // No readable stream (very old engines): the body is already
+    // buffered by text(), so only the size check remains.
+    const text = await response.text();
+
+    return new TextEncoder().encode(text).length > MAX_RESPONSE_BYTES
+      ? null
+      : text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = '';
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        break;
+      }
+
+      total += value.byteLength;
+
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return text + decoder.decode();
 }
 
 /**

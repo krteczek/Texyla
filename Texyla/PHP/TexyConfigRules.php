@@ -58,9 +58,9 @@ final class TexyConfigRules
      * the endpoint, generous for real use — not policy limits on what
      * a host may configure in its own Texy instance.
      */
-    public const MAX_HEADING_ID_PREFIX_BYTES = 256;
-    public const MAX_BASE_URL_BYTES = 2048;
-    public const MAX_CLASS_BYTES = 256;
+    public const MAX_HEADING_ID_PREFIX_BYTES = 128;
+    public const MAX_BASE_URL_BYTES = 512;
+    public const MAX_CLASS_BYTES = 128;
     public const MAX_QUOTE_BYTES = 64;
     public const MAX_ONE_LETTER_WORDS_BYTES = 256;
     public const MAX_LOCALE_NAME_BYTES = 64;

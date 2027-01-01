@@ -164,6 +164,7 @@
     "message.METHOD_NOT_ALLOWED": "Povolená je len metóda POST.",
     "message.UNSUPPORTED_MEDIA_TYPE": "Požiadavka musí mať Content-Type JSON.",
     "message.REQUEST_TOO_LARGE": "Telo požiadavky prekračuje povolenú veľkosť.",
+    "message.OUTPUT_TOO_LARGE": "Vykreslený výstup prekračuje povolenú veľkosť.",
     "message.INTERNAL_ERROR": "Došlo k vnútornej chybe.",
     "message.TEXY_INVALID_INPUT": "Neplatný vstupný text.",
     "message.TEXY_ERROR": "Spracovanie textu zlyhalo.",

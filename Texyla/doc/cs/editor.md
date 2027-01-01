@@ -152,7 +152,7 @@ Je-li limit nastavený, editor pod textareou zobrazí počítadlo (`.texyla-byte
 - Počítadlo se přepočítá při psaní (událost `input`, včetně úprav z toolbaru a dialogů) i při programovém `setValue()`.
 - Počítadlo jen **varuje**. Nic nevynucuje: psaní, odeslání formuláře ani náhled neblokuje a text neořezává. Vynucení limitu při uložení je starost aplikace.
 - Bez limitu se počítadlo nezobrazuje vůbec. Neplatná hodnota atributu (nečíselná, nula, záporná) počítadlo prostě nezapne; inicializace kvůli ní neselže. Naproti tomu PHP parametr `$maxBytes` menší než 1 vyhodí `InvalidArgumentException`.
-- Limit se **neposílá do endpointu** a endpoint ho nezná ani nevynucuje; jediný limit endpointu je velikost těla požadavku (viz [JSON kontrakt](json-contract.md)).
+- Limit se **neposílá do endpointu** a endpoint ho nezná ani nevynucuje; limity endpointu jsou velikost těla požadavku a strop 4 MiB na vykreslené HTML (viz [JSON kontrakt](json-contract.md)).
 - V režimu náhledu je počítadlo skryté spolu s textareou a toolbarem; po `destroy()` zmizí s ostatním DOM instance.
 
 ## Toolbar

@@ -53,7 +53,7 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 Povinné jsou **obě** konstanty. Vygenerovaný endpoint je definuje jen tehdy, když ještě nejsou definované, takže je lze definovat předem ve vstupním skriptu aplikace a předdefinované hodnoty zůstanou zachovány:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — kladné celé číslo menší než `PHP_INT_MAX`, maximální velikost těla požadavku v bajtech. Vygenerovaný endpoint ji definuje jako 160 KiB = 163840 B; text i konfigurace se do limitu musí vejít. Je to jediný limit velikosti – samostatný limit délky textu neexistuje.
+- `TEXYLA_MAX_REQUEST_SIZE` — kladné celé číslo menší než `PHP_INT_MAX`, maximální velikost těla požadavku v bajtech. Vygenerovaný endpoint ji definuje jako 160 KiB = 163840 B; text i konfigurace se do limitu musí vejít. Samostatný limit délky textu neexistuje; velikost vykresleného HTML navíc omezuje pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, viz níže).
 - `TEXYLA_LOG_ERRORS` — `bool`, zda se interní chyby logují.
 
 Dřívější konstanta `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nepoužívá: endpoint ji nevyžaduje ani nečte. Starší vygenerovaný endpoint, který ji dál definuje, funguje beze změny; definice navíc je neškodná a lze ji odstranit. Limit pro uživatele (velikost databázového pole) patří na textareu pro počítadlo bajtů, ne do endpointu (viz [Editor](editor.md)).
@@ -69,6 +69,7 @@ Volitelná konstanta `TEXYLA_CONFIG_DIR` určuje adresář se serverovými soubo
 - Protne konfiguraci se serverovým stropem (`Config::constrain()`).
 - Aplikuje konfiguraci (`Config::apply()`) a nastaví mapu emotikonů z parametru `$emoticons`, jinak ze souboru `texyla-emoticons.json`.
 - Vyrenderuje text přes Texy 4.
+- Zkontroluje velikost výsledného HTML: nad 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`) požadavek odmítne s HTTP 413 a kódem `OUTPUT_TOO_LARGE`, HTML je `null`. Konfigurační řetězce, které Texy do výstupu opakuje (`headingIdPrefix`, `linkBaseUrl`/`imageBaseUrl`, generované třídy), mají proto i vlastní délkové limity (128 B, resp. 512 B), aby špička paměti při renderování zůstala úměrná.
 - Vrátí JSON odpověď (viz `json-contract.md`).
 
 Chyby vzniklé při zpracování požadavku `handle()` zachytí a převede na JSON odpověď místo předání výjimky volajícímu.
@@ -97,7 +98,7 @@ $html = (new Texyla\Endpoint())->render($text, $texyConfig, null, []); // žádn
 
 Na rozdíl od `handle()` metoda `render()`:
 
-- **nekontroluje povinné konstanty** (`TEXYLA_MAX_REQUEST_SIZE` a `TEXYLA_LOG_ERRORS` nemusí být definované) **ani žádné limity** — délku textu neomezuje, metodu ani `Content-Type` neřeší. Omezit nedůvěryhodný vstup před voláním je odpovědnost volajícího,
+- **nekontroluje povinné konstanty** (`TEXYLA_MAX_REQUEST_SIZE` a `TEXYLA_LOG_ERRORS` nemusí být definované) **ani limity vstupu** — délku textu neomezuje, metodu ani `Content-Type` neřeší. Omezit nedůvěryhodný vstup před voláním je odpovědnost volajícího. Strop výstupu 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`) ale platí: HTML nad ním odmítne výjimkou `EndpointException` s kódem `OUTPUT_TOO_LARGE`,
 - **zprávy z `Config::constrain()` a `Config::apply()` zahazuje**: varování o omezení stropem i chyby a varování o neplatných položkách konfigurace se nevrací, nelogují ani nevyvolají výjimku. Neplatné položky konfigurace se ignorují a render pokračuje s platnými, případně bezpečnými výchozími hodnotami; z návratové hodnoty nelze poznat, že ke změně konfigurace došlo,
 - chyby nepřevede na JSON odpověď, ale předá je volajícímu jako výjimky (viz níže).
 
@@ -105,7 +106,7 @@ Na rozdíl od `handle()` metoda `render()`:
 
 **Výjimky:**
 
-- `Texyla\EndpointException` s kódem `TEXY_INVALID_INPUT` nebo `TEXY_ERROR`, pokud Texy zpracování textu odmítne; původní zpráva Texy je dostupná přes `getInternalMessage()`,
+- `Texyla\EndpointException` s kódem `TEXY_INVALID_INPUT` nebo `TEXY_ERROR`, pokud Texy zpracování textu odmítne, nebo `OUTPUT_TOO_LARGE`, pokud vykreslené HTML překročí 4 MiB; původní zpráva Texy je dostupná přes `getInternalMessage()`,
 - `\InvalidArgumentException`, je-li účinný serverový strop neplatný (neznámé klíče, neplatné tvary či hodnoty),
 - `\RuntimeException`, nelze-li načíst strop nebo mapu emotikonů ze souboru (neplatný `TEXYLA_CONFIG_DIR`, nečitelný nebo neplatný `texyla-security.json` či `texyla-emoticons.json`) nebo registr platných syntaxí,
 - ostatní výjimky z Texy a načítání konfigurace se předávají volajícímu bez obalení.

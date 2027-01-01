@@ -22,7 +22,7 @@ Endpoint používá tyto konstanty. **Obě jsou povinné** a musí být definova
 
 | Konstanta | Typ a rozsah | Význam |
 |---|---|---|
-| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= hodnota < PHP_INT_MAX` | Max. velikost celého HTTP těla v bajtech. Vygenerovaný endpoint definuje 160 KiB = 163840 B. Jediný limit velikosti; samostatný limit délky textu neexistuje. |
+| `TEXYLA_MAX_REQUEST_SIZE` | `int`, `1 <= hodnota < PHP_INT_MAX` | Max. velikost celého HTTP těla v bajtech. Vygenerovaný endpoint definuje 160 KiB = 163840 B. Samostatný limit délky textu neexistuje; vykreslené HTML má pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`). |
 | `TEXYLA_LOG_ERRORS` | `bool` | Zda logovat chyby přes `error_log()`. |
 
 Dřívější `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nevyžaduje ani nečte a kód `INPUT_TOO_LARGE` už nevzniká; starší vygenerovaný endpoint s její definicí funguje dál a definici lze odstranit.
@@ -212,11 +212,12 @@ Bezpečnostní konstanty se přitom kontrolují ještě před obojím (viz výš
 - Běžné odmítnutí požadavku (400, 405, 413, 415) se neloguje. Loguje se interní chyba (500) a interní detail chyby Texy, pokud je `TEXYLA_LOG_ERRORS` `true`.
 - Varování z `Config::apply()` se **nelogují** — jdou do `messages.warning` v odpovědi.
 
-## Omezení vstupu
+## Omezení vstupu a výstupu
 
-Endpoint má jediný limit velikosti:
+Endpoint má dva limity velikosti:
 
 - `TEXYLA_MAX_REQUEST_SIZE` — max. velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace. Vygenerovaný endpoint definuje 160 KiB = 163840 B.
+- `Endpoint::MAX_OUTPUT_BYTES` — pevný strop 4 MiB na vykreslené HTML. Nad ním endpoint odpoví HTTP 413 s kódem `OUTPUT_TOO_LARGE` a `html: null`. Konfigurační řetězce opakované do výstupu mají vlastní délkové limity (`headingIdPrefix` a generované třídy 128 B, `linkBaseUrl`/`imageBaseUrl` 512 B, uvozovky 64 B), aby špička paměti při renderování zůstala úměrná, a klient odpověď čte po částech se stropem 5 MiB.
 
 Samostatný limit délky textu neexistuje a `TEXYLA_MAX_INPUT_LENGTH` se nepoužívá. Limit pro uživatele – velikost databázového pole aplikace – patří na textareu (`data-texyla-max-bytes`) pro počítadlo bajtů v editoru; počítadlo jen varuje, do endpointu se limit neposílá a endpoint ho nevynucuje. Jedno místo nastavení je textarea: nese konfiguraci z Texy i případný limit bajtů.
 
@@ -267,7 +268,7 @@ Následující body byly auditovány a jsou vyřešeny:
 
 | # | Oblast | Stav |
 |---|---|---|
-| 1 | Omezení velikosti vstupu | ✅ Vyřešeno — jediný limit těla požadavku (`TEXYLA_MAX_REQUEST_SIZE`, výchozí 163840 B); text se nezkracuje, požadavek se odmítne. Samostatný limit délky textu byl zrušen. |
+| 1 | Omezení velikosti vstupu a výstupu | ✅ Vyřešeno — limit těla požadavku (`TEXYLA_MAX_REQUEST_SIZE`, výchozí 163840 B) a strop 4 MiB na vykreslené HTML (`OUTPUT_TOO_LARGE`, HTTP 413); text se nezkracuje, požadavek se odmítne. Samostatný limit délky textu byl zrušen. |
 | 2 | Logování chyb (`error_log()`, prefix, vypnutí) | ✅ Vyřešeno. |
 | 3 | HTML policy pro jednotlivé editory | ✅ Vyřešeno — konfigurace je součástí requestu. |
 | 4 | Struktura zpráv v JSON (`messages.error`, `messages.warning`) | ✅ Vyřešeno. |

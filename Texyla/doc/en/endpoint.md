@@ -55,7 +55,7 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 **Both** constants are required. The generated endpoint defines them only when they are not defined yet, so they can be defined beforehand in the application's entry script and the predefined values are kept:
 
-- `TEXYLA_MAX_REQUEST_SIZE` — a positive integer smaller than `PHP_INT_MAX`, the maximum request body size in bytes. The generated endpoint defines it as 160 KiB = 163840 B; the text and the configuration must both fit in the limit. It is the only size limit – there is no separate text-length limit.
+- `TEXYLA_MAX_REQUEST_SIZE` — a positive integer smaller than `PHP_INT_MAX`, the maximum request body size in bytes. The generated endpoint defines it as 160 KiB = 163840 B; the text and the configuration must both fit in the limit. There is no separate text-length limit; the size of the rendered HTML is additionally capped at a fixed 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`, see below).
 - `TEXYLA_LOG_ERRORS` — a `bool`, whether internal errors are logged.
 
 The former `TEXYLA_MAX_INPUT_LENGTH` constant is not used since contract version 2: the endpoint neither requires nor reads it. An older generated endpoint that still defines it keeps working unchanged; the extra definition is harmless and can be removed. The user-facing limit (the database field size) belongs on the textarea for the byte counter, not in the endpoint (see [Editor](editor.md)).
@@ -71,6 +71,7 @@ The optional `TEXYLA_CONFIG_DIR` constant sets the directory containing the serv
 - Intersects the configuration with the server ceiling (`Config::constrain()`).
 - Applies the configuration (`Config::apply()`) and sets the emoticon map from the `$emoticons` parameter, otherwise from the `texyla-emoticons.json` file.
 - Renders the text through Texy 4.
+- Checks the size of the resulting HTML: over 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`) the request is refused with HTTP 413 and the `OUTPUT_TOO_LARGE` code, with `html: null`. Configuration strings Texy repeats into the output (`headingIdPrefix`, `linkBaseUrl`/`imageBaseUrl`, generated classes) therefore also have their own length limits (128 B and 512 B respectively), so the peak memory while rendering stays proportionate.
 - Returns a JSON response (see `json-contract.md`).
 
 `handle()` catches errors arising while processing the request and converts them into a JSON response instead of passing an exception to the caller.
@@ -100,7 +101,7 @@ $html = (new Texyla\Endpoint())->render($text, $texyConfig, null, []); // no emo
 
 Unlike `handle()`, the `render()` method:
 
-- **does not check the required constants** (`TEXYLA_MAX_REQUEST_SIZE` and `TEXYLA_LOG_ERRORS` need not be defined) **or any limits** — it does not limit the text length and does not deal with the method or `Content-Type`. Limiting untrusted input before the call is the caller's responsibility,
+- **does not check the required constants** (`TEXYLA_MAX_REQUEST_SIZE` and `TEXYLA_LOG_ERRORS` need not be defined) **or the input limits** — it does not limit the text length and does not deal with the method or `Content-Type`. Limiting untrusted input before the call is the caller's responsibility. The 4 MiB output ceiling (`Endpoint::MAX_OUTPUT_BYTES`) does apply: HTML over it is refused with an `EndpointException` carrying the `OUTPUT_TOO_LARGE` code,
 - **discards the messages from `Config::constrain()` and `Config::apply()`**: warnings about ceiling restrictions and errors and warnings about invalid configuration items are not returned, logged, or thrown as an exception. Invalid configuration items are ignored and rendering continues with the valid, or safe default, values; the return value gives no indication that the configuration was changed,
 - does not convert errors into a JSON response, but passes them to the caller as exceptions (see below).
 
@@ -108,7 +109,7 @@ Unlike `handle()`, the `render()` method:
 
 **Exceptions:**
 
-- `Texyla\EndpointException` with the code `TEXY_INVALID_INPUT` or `TEXY_ERROR` if Texy rejects processing the text; Texy's original message is available via `getInternalMessage()`,
+- `Texyla\EndpointException` with the code `TEXY_INVALID_INPUT` or `TEXY_ERROR` if Texy rejects processing the text, or `OUTPUT_TOO_LARGE` if the rendered HTML exceeds 4 MiB; Texy's original message is available via `getInternalMessage()`,
 - `\InvalidArgumentException` if the effective server ceiling is invalid (unknown keys, invalid shapes or values),
 - `\RuntimeException` if the ceiling or the emoticon map cannot be loaded from its file (an invalid `TEXYLA_CONFIG_DIR`, an unreadable or invalid `texyla-security.json` or `texyla-emoticons.json`) or the registry of valid syntaxes cannot be loaded,
 - other exceptions from Texy and configuration loading are passed to the caller unwrapped.

@@ -160,7 +160,7 @@ Při chybě, která zabrání vytvoření HTML, je `success` nastavena na `false
 | 200 | OK | Požadavek i konfigurace jsou zpracovány. HTML je k dispozici. Samotná varování status nemění. |
 | 400 | Bad Request | Chybný JSON, chybný základní požadavek, chybějící konfigurace, nepodporovaná verze, `null` v `text`, nebo chyba Texy. Další zpracování neproběhne. |
 | 405 | Method Not Allowed | Jiná metoda než POST. |
-| 413 | Content Too Large | Překročen limit velikosti celého HTTP těla. Text se nezkracuje; požadavek se odmítne a HTML je `null`. |
+| 413 | Content Too Large | Překročen limit velikosti celého HTTP těla, nebo limit velikosti vykresleného HTML (4 MiB). Text se nezkracuje; požadavek se odmítne a HTML je `null`. |
 | 415 | Unsupported Media Type | Jiný Content-Type než `application/json; charset=utf-8`. |
 | 422 | Unprocessable Content | Některé položky konfigurace jsou neplatné. Neplatné položky se vyřadí, zpracování pokračuje a HTML může být k dispozici. |
 | 500 | Internal Server Error | Neočekávaná interní chyba, včetně chybějící nebo neplatné bezpečnostní konfigurace a rozbitého serverového stropu. HTML je `null`; klient nedostane interní podrobnosti ani výpis výjimky. |
@@ -183,11 +183,11 @@ Prázdný nebo chybějící `text` se považuje za prázdný řetězec. Endpoint
 
 ## Překročení limitu
 
-Endpoint má jediný limit velikosti: `TEXYLA_MAX_REQUEST_SIZE` omezuje velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace. Vygenerovaný endpoint ho definuje jako 160 KiB = 163840 B; text i konfigurace se do něj musí vejít.
+Endpoint má dva limity velikosti. `TEXYLA_MAX_REQUEST_SIZE` omezuje velikost celého HTTP těla v bajtech, tedy JSON včetně textu a konfigurace; vygenerovaný endpoint ho definuje jako 160 KiB = 163840 B a text i konfigurace se do něj musí vejít. Vykreslené HTML má pevný strop 4 MiB (`Endpoint::MAX_OUTPUT_BYTES`): konfigurace, kterou Texy do výstupu opakuje (např. `linkBaseUrl` před každým relativním odkazem, limit 512 B), tak nemůže z požadavku na limitu těla vyrobit neomezeně velkou odpověď. Klient odpověď čte po částech s vlastním stropem 5 MiB a stahování po jeho překročení zruší.
 
 Samostatný limit délky textu neexistuje. Dřívější konstanta `TEXYLA_MAX_INPUT_LENGTH` se od kontraktu verze 2 nepoužívá: endpoint ji nevyžaduje ani nečte a kód `INPUT_TOO_LARGE` už nevzniká. Starší vygenerovaný endpoint, který konstantu dál definuje, funguje beze změny – definice navíc je neškodná a lze ji odstranit. Limit, který má smysl pro uživatele (velikost databázového pole aplikace), patří na textareu jako `data-texyla-max-bytes` pro počítadlo bajtů v editoru; do endpointu se neposílá a endpoint ho nevynucuje (viz [Editor](editor.md)).
 
-Při překročení limitu těla se požadavek odmítne s HTTP 413. Text se nikdy tiše neořezává a Texy se nespouští.
+Při překročení limitu těla se požadavek odmítne s HTTP 413 a Texy se nespouští. Při překročení limitu výstupu se požadavek odmítne rovněž s HTTP 413 a kódem `OUTPUT_TOO_LARGE`, HTML je `null`. Text se nikdy tiše neořezává.
 
 ## Chybové kódy
 
@@ -222,6 +222,7 @@ Kódy jsou strojově čitelné identifikátory zpráv. Konkrétní seznam se mů
 | Kód | Význam |
 |---|---|
 | `REQUEST_TOO_LARGE` | Celé HTTP tělo překročilo povolenou velikost. |
+| `OUTPUT_TOO_LARGE` | Vykreslené HTML překročilo strop 4 MiB; `params.max` nese limit v bajtech. |
 
 ### Chyby konfigurace (HTTP 422)
 

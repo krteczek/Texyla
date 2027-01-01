@@ -522,24 +522,24 @@ final class ConfigTest extends TestCase
     {
         $texy = new Texy();
 
-        // The limit counts bytes: 128 two-byte characters are 256 bytes.
+        // The limit counts bytes: 64 two-byte characters are 128 bytes.
         $ok = Config::apply($texy, [
-            'config' => ['headingIdPrefix' => str_repeat('ú', 128)],
+            'config' => ['headingIdPrefix' => str_repeat('ú', 64)],
         ]);
 
         self::assertSame([], $ok['error']);
-        self::assertSame(str_repeat('ú', 128), $texy->config->headingIdPrefix);
+        self::assertSame(str_repeat('ú', 64), $texy->config->headingIdPrefix);
 
         // The prefix is repeated into every generated heading ID, so an
         // overlong one is refused and the previous value stays.
         $long = Config::apply($texy, [
-            'config' => ['headingIdPrefix' => str_repeat('a', 257)],
+            'config' => ['headingIdPrefix' => str_repeat('a', 129)],
         ]);
 
         self::assertCount(1, $long['error']);
         self::assertSame('INVALID_TEXY_CONFIG_VALUE', $long['error'][0]['code']);
         self::assertSame('length', $long['error'][0]['params']['reason'] ?? null);
-        self::assertSame(str_repeat('ú', 128), $texy->config->headingIdPrefix);
+        self::assertSame(str_repeat('ú', 64), $texy->config->headingIdPrefix);
     }
 
     /**
@@ -553,35 +553,35 @@ final class ConfigTest extends TestCase
     {
         return [
             'linkBaseUrl' => [
-                ['htmlOutput' => ['linkBaseUrl' => '/' . str_repeat('a', 2048)]],
+                ['htmlOutput' => ['linkBaseUrl' => '/' . str_repeat('a', 512)]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'imageBaseUrl' => [
-                ['htmlOutput' => ['imageBaseUrl' => '/' . str_repeat('a', 2048)]],
+                ['htmlOutput' => ['imageBaseUrl' => '/' . str_repeat('a', 512)]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'emoticonClass' => [
-                ['htmlOutput' => ['emoticonClass' => str_repeat('a', 257)]],
+                ['htmlOutput' => ['emoticonClass' => str_repeat('a', 129)]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'figureClass' => [
-                ['htmlOutput' => ['figureClass' => str_repeat('a', 257)]],
+                ['htmlOutput' => ['figureClass' => str_repeat('a', 129)]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'textAlignClasses' => [
-                ['htmlOutput' => ['textAlignClasses' => ['left' => str_repeat('a', 257)]]],
+                ['htmlOutput' => ['textAlignClasses' => ['left' => str_repeat('a', 129)]]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'verticalAlignClasses' => [
-                ['htmlOutput' => ['verticalAlignClasses' => ['top' => str_repeat('a', 257)]]],
+                ['htmlOutput' => ['verticalAlignClasses' => ['top' => str_repeat('a', 129)]]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'floatClasses' => [
-                ['htmlOutput' => ['floatClasses' => ['left' => str_repeat('a', 257)]]],
+                ['htmlOutput' => ['floatClasses' => ['left' => str_repeat('a', 129)]]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'horizontalRuleClasses' => [
-                ['htmlOutput' => ['horizontalRuleClasses' => ['-' => str_repeat('a', 257)]]],
+                ['htmlOutput' => ['horizontalRuleClasses' => ['-' => str_repeat('a', 129)]]],
                 'INVALID_HTML_OUTPUT_VALUE',
             ],
             'locale quote' => [
@@ -624,9 +624,9 @@ final class ConfigTest extends TestCase
         $texy = new Texy();
         $messages = Config::apply($texy, [
             'htmlOutput' => [
-                'linkBaseUrl' => '/' . str_repeat('a', 2047),
-                'emoticonClass' => str_repeat('a', 256),
-                'textAlignClasses' => ['left' => str_repeat('b', 256)],
+                'linkBaseUrl' => '/' . str_repeat('a', 511),
+                'emoticonClass' => str_repeat('a', 128),
+                'textAlignClasses' => ['left' => str_repeat('b', 128)],
             ],
             'config' => [
                 'locale' => 'xx',
@@ -707,7 +707,7 @@ final class ConfigTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         Config::constrain([], [
-            'config' => ['headingIdPrefix' => str_repeat('a', 257)],
+            'config' => ['headingIdPrefix' => str_repeat('a', 129)],
         ]);
     }
 
@@ -761,7 +761,7 @@ final class ConfigTest extends TestCase
         $result = Config::constrain([], [
             'config' => [
                 'hyphenationWordLimit' => 5000,
-                'headingIdPrefix' => str_repeat('a', 256),
+                'headingIdPrefix' => str_repeat('a', 128),
             ],
         ]);
 
